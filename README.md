@@ -9,7 +9,19 @@ Made to be played together with
 which it requires: what an automation takes away from a creature (a reaction,
 Multiattack) shows up on the HUD's bar.
 
-**Foundry v13–v14** · **dnd5e 5.x–6.x** · requires the HUD **1.21.0+** · MIT · `0.1.0`
+**Foundry v13–v14** · **dnd5e 5.x–6.x** · requires the HUD **1.21.0+** · MIT · `0.1.1`
+
+## Compatibility
+
+| | Version |
+| --- | --- |
+| Foundry VTT | 13–14 (verified 14.371) |
+| dnd5e system | 5.0.0+ (verified 6.1.2) |
+| Requires | [A DnD 5e HUD To Rule Them All](https://github.com/Domiknonf/dnd5e-hud-to-rule-them-all) 1.21.0+ |
+
+Plays alongside Midi QoL, DAE and Times Up. The effects this module makes carry no
+duration of their own, so neither DAE nor Times Up ends them early; the module ends
+them itself (see each automation).
 
 ## Automations
 
@@ -131,10 +143,11 @@ ln -s "$(pwd)/dnd5e-table-automations" <foundry-data>/Data/modules/dnd5e-table-a
   Foundry and dnd5e: chat-card previews, resistance and immunity, turns, hits that
   land together, the switch, the encounter ending.
 
-Neither replaces a try in a real world, and nothing here has been run in one yet. Two
-things to look at first, each with its console check in the file's comment: that dnd5e
-(and Midi QoL) hand the damage types to `dnd5e.calculateDamage` inside `applyDamage` the
-way `scripts/lib/damage-taken.mjs` expects, and that Foundry 14 takes effect changes as
+Neither replaces a try in a real world. The verified versions are the HUD's setup,
+which this module is built for. If something misbehaves there, two things to look at
+first, each with its console check in the file's comment: that dnd5e (and Midi QoL) hand
+the damage types to `dnd5e.calculateDamage` inside `applyDamage` the way
+`scripts/lib/damage-taken.mjs` expects, and that Foundry 14 takes effect changes as
 `scripts/lib/effects.mjs` writes them.
 
 Releases are cut by pushing a tag; the workflow stamps `module.json` and publishes the zip:
