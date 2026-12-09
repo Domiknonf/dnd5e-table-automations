@@ -1,0 +1,44 @@
+{
+  "id": "dnd5e-table-automations",
+  "title": "D&D 5e Table Automations",
+  "description": "A grab bag of rule automations for D&D 5e tables - monster traits, class features, house rules - each on its own switch. Companion to A DnD 5e HUD To Rule Them All.",
+  "version": "0.1.0",
+  "authors": [
+    {
+      "name": "Dominik Königseder"
+    }
+  ],
+  "compatibility": {
+    "minimum": "13"
+  },
+  "relationships": {
+    "systems": [
+      {
+        "id": "dnd5e",
+        "type": "system",
+        "compatibility": {
+          "minimum": "5.0.0"
+        }
+      }
+    ],
+    "requires": [
+      {
+        "id": "dnd5e-hud-to-rule-them-all",
+        "type": "module",
+        "manifest": "https://github.com/Domiknonf/dnd5e-hud-to-rule-them-all/releases/latest/download/module.json",
+        "compatibility": {
+          "minimum": "1.20.0"
+        }
+      }
+    ]
+  },
+  "esmodules": [
+    "scripts/module.mjs"
+  ],
+  "url": "https://github.com/Domiknonf/dnd5e-table-automations",
+  "manifest": "https://github.com/Domiknonf/dnd5e-table-automations/releases/latest/download/module.json",
+  "download": "https://github.com/Domiknonf/dnd5e-table-automations/releases/download/v0.1.0/module.zip",
+  "license": "LICENSE",
+  "readme": "README.md",
+  "bugs": "https://github.com/Domiknonf/dnd5e-table-automations/issues"
+}

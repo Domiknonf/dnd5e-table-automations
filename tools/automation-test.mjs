@@ -1,0 +1,335 @@
+#!/usr/bin/env node
+/**
+ * The automations against a stubbed Foundry and dnd5e, in plain Node:
+ *
+ *   node tools/automation-test.mjs
+ *
+ * The stubs copy what this module relies on - the order of dnd5e's damage hooks, the
+ * combat tracker's turn hook, embedded effects - not the whole of either. A pass here
+ * says the logic holds; it does not say dnd5e still fires its hooks that way. That
+ * part is the "TODO verify live" in lib/damage-taken.mjs.
+ */
+import assert from "node:assert/strict";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
+
+const MODULE_ID = "dnd5e-table-automations";
+const HUD_ID = "dnd5e-hud-to-rule-them-all";
+
+/* ------------------------------------------------------------------ */
+/*  Foundry, as little of it as the module touches                     */
+/* ------------------------------------------------------------------ */
+
+const hooks = new Map();
+globalThis.Hooks = {
+  on(name, fn) { (hooks.get(name) ?? hooks.set(name, []).get(name)).push(fn); },
+  once(name, fn) { this.on(name, fn); },
+  call(name, ...args) {
+    for (const fn of hooks.get(name) ?? []) if (fn(...args) === false) return false;
+    return true;
+  },
+  callAll(name, ...args) { for (const fn of hooks.get(name) ?? []) fn(...args); return true; }
+};
+
+const settings = new Map();
+const chat = [];
+globalThis.game = {
+  settings: {
+    register(scope, key, data) { settings.set(`${scope}.${key}`, data.default); },
+    get(scope, key) { return settings.get(`${scope}.${key}`); },
+    set(scope, key, value) { settings.set(`${scope}.${key}`, value); }
+  },
+  user: { isActiveGM: true },
+  users: [{ id: "gm", isGM: true }, { id: "player", isGM: false }],
+  modules: new Map([[MODULE_ID, {}]])
+};
+globalThis.CONST = { ACTIVE_EFFECT_MODES: { CUSTOM: 0, MULTIPLY: 1, ADD: 2, DOWNGRADE: 3, UPGRADE: 4, OVERRIDE: 5 } };
+globalThis.CONFIG = {
+  ActiveEffect: {
+    documentClass: { schema: { fields: { changes: { element: { fields: { key: {}, mode: {}, value: {}, priority: {} } } } } } }
+  },
+  DND5E: { movementTypes: { burrow: {}, climb: {}, fly: {}, swim: {}, walk: {} } }
+};
+globalThis.ChatMessage = {
+  getSpeaker: ({ actor }) => ({ alias: actor?.name }),
+  async create(data) { chat.push(data); return data; }
+};
+globalThis.Handlebars = { escapeExpression: (s) => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`) };
+globalThis.ui = { notifications: { warn() {} } };
+
+/** Writes a dotted update path into a plain object. */
+function setPath(target, dotted, value) {
+  const keys = dotted.split(".");
+  let node = target;
+  for (const key of keys.slice(0, -1)) node = node[key] ??= {};
+  node[keys.at(-1)] = value;
+}
+
+let nextId = 1;
+function makeActor({ name = "Froghemoth", feature = true, ac = "natural", hp = 184 } = {}) {
+  const effects = new Map();
+  const actor = {
+    name, uuid: `Actor.${name}${nextId++}`, isOwner: true, token: null,
+    system: { attributes: { hp: { value: hp }, ac: { calc: ac }, movement: { walk: 30, swim: 30, fly: 0, climb: null } } },
+    items: feature
+      ? [{ identifier: "shock-susceptibility", name: "Shock Susceptibility", img: "frog.webp", uuid: "Item.shock" },
+         { identifier: "multiattack", name: "Multiattack", uuid: "Item.multi" }]
+      : [],
+    effects: { [Symbol.iterator]: () => effects.values(), get size() { return effects.size; } },
+    async createEmbeddedDocuments(type, list) {
+      // A real round trip: what Foundry's create costs, and what lets two hits race.
+      await new Promise(r => setTimeout(r, 5));
+      return list.map(data => {
+        const effect = structuredClone(data);
+        effect.id = `fx${nextId++}`;
+        effect.update = async (changes) => { for (const [k, v] of Object.entries(changes)) setPath(effect, k, v); };
+        effects.set(effect.id, effect);
+        return effect;
+      });
+    },
+    async updateEmbeddedDocuments(type, updates) {
+      for (const { _id, ...changes } of updates) await effects.get(_id)?.update(changes);
+    },
+    async deleteEmbeddedDocuments(type, ids) { for (const id of ids) effects.delete(id); }
+  };
+  return actor;
+}
+
+const settle = () => new Promise(r => setTimeout(r, 30));
+
+/**
+ * dnd5e's Actor5e#applyDamage, in the order this module depends on: calculateDamage
+ * (with its hook), preApplyDamage, the HP write (an await), applyDamage.
+ */
+async function applyDamage(actor, damages, options = {}) {
+  const resist = new Set(actor.resist ?? []);
+  const immune = new Set(actor.immune ?? []);
+  const parts = damages.map(d => ({
+    ...d, value: immune.has(d.type) ? 0 : resist.has(d.type) ? Math.floor(d.value / 2) : d.value
+  }));
+  Hooks.call("dnd5e.calculateDamage", actor, parts, options);
+  const amount = parts.reduce((sum, d) => sum + d.value, 0);
+  if (Hooks.call("dnd5e.preApplyDamage", actor, amount, {}, options) === false) return;
+  await new Promise(r => setTimeout(r, 1));
+  actor.system.attributes.hp.value -= amount;
+  Hooks.callAll("dnd5e.applyDamage", actor, amount, options);
+  await settle();
+}
+
+/** The chat card's damage tray: it only ever calculates. */
+const preview = (actor, damages) => Hooks.call("dnd5e.calculateDamage", actor, damages, {});
+
+/** A combat with the given combatants, and the turn hook as the tracker fires it. */
+/** Foundry's Collection: a Map whose iterator yields the values, not the pairs. */
+class Collection extends Map {
+  [Symbol.iterator]() { return this.values(); }
+}
+
+function makeCombat(...actors) {
+  const combatants = new Collection(actors.map((actor, i) => [`c${i}`, { id: `c${i}`, actor }]));
+  return { combatants, ids: [...combatants.keys()] };
+}
+async function turn(combat, [r0, t0], [r1, t1]) {
+  Hooks.callAll("combatTurnChange", combat,
+    { round: r0, turn: t0, combatantId: combat.ids[t0] },
+    { round: r1, turn: t1, combatantId: combat.ids[t1] });
+  await settle();
+}
+
+const shocks = (actor) => [...actor.effects].filter(e => e.flags?.[MODULE_ID]?.automation === "froghemothShockSusceptibility");
+
+/* ------------------------------------------------------------------ */
+/*  Load the module the way Foundry does                               */
+/* ------------------------------------------------------------------ */
+
+await import(pathToFileURL(path.resolve("scripts/module.mjs")).href);
+Hooks.callAll("init");
+Hooks.callAll("ready");
+
+let passed = 0;
+async function test(name, fn) {
+  chat.length = 0;
+  await fn();
+  passed++;
+  console.log("ok    " + name);
+}
+
+/* ------------------------------------------------------------------ */
+/*  The cases                                                          */
+/* ------------------------------------------------------------------ */
+
+await test("the switch exists and is on by default", () => {
+  assert.equal(game.settings.get(MODULE_ID, "froghemothShockSusceptibility"), true);
+});
+
+await test("a preview on the chat card changes nothing", async () => {
+  const frog = makeActor();
+  preview(frog, [{ type: "lightning", value: 10 }]);
+  await settle();
+  // ...not even when a plain number is applied afterwards (HP typed into the token HUD).
+  await applyDamage(frog, [{ value: 5 }]);
+  assert.equal(shocks(frog).length, 0);
+  assert.equal(chat.length, 0);
+});
+
+await test("lightning through resistance: the effect, its changes and the HUD flag", async () => {
+  const frog = makeActor();
+  frog.resist = ["lightning"];
+  await applyDamage(frog, [{ type: "lightning", value: 9 }, { type: "piercing", value: 6 }]);
+  const [effect] = shocks(frog);
+  assert.ok(effect, "effect created");
+  assert.equal(shocks(frog).length, 1);
+  assert.equal(effect.name, "Shock Susceptibility");
+  assert.equal(effect.origin, "Item.shock");
+  const changes = Object.fromEntries(effect.changes.map(c => [c.key, [c.mode, c.value]]));
+  assert.deepEqual(changes, {
+    "system.attributes.movement.walk": [1, "0.5"],
+    "system.attributes.movement.swim": [1, "0.5"],
+    "system.attributes.ac.bonus": [2, "-2"],
+    "system.abilities.dex.bonuses.save": [2, "-2"]
+  });
+  assert.deepEqual(effect.flags[HUD_ID].restrictions, {
+    blocked: ["reaction"], exclusive: ["action", "bonus"], items: ["multiattack"]
+  });
+  assert.deepEqual(effect.flags[MODULE_ID].expiry, { until: "endOfNextTurn", armed: false });
+  assert.equal(chat.length, 1);
+  assert.deepEqual(chat[0].whisper, ["gm"]);
+  assert.match(chat[0].content, /until the end of its next turn/);
+});
+
+await test("a flat AC takes the penalty on the number itself", async () => {
+  const frog = makeActor({ ac: "flat" });
+  await applyDamage(frog, [{ type: "lightning", value: 4 }]);
+  const keys = shocks(frog)[0].changes.map(c => c.key);
+  assert.ok(keys.includes("system.attributes.ac.flat"));
+  assert.ok(!keys.includes("system.attributes.ac.bonus"));
+});
+
+await test("nothing without lightning, through immunity, without the feature, or on a corpse", async () => {
+  const fire = makeActor();
+  await applyDamage(fire, [{ type: "fire", value: 10 }]);
+  const immune = makeActor();
+  immune.immune = ["lightning"];
+  await applyDamage(immune, [{ type: "lightning", value: 10 }, { type: "slashing", value: 3 }]);
+  const plain = makeActor({ name: "Owlbear", feature: false });
+  await applyDamage(plain, [{ type: "lightning", value: 10 }]);
+  const dying = makeActor({ hp: 5 });
+  await applyDamage(dying, [{ type: "lightning", value: 10 }]);
+  for (const actor of [fire, immune, plain, dying]) assert.equal(shocks(actor).length, 0, actor.name);
+});
+
+await test("hit on somebody else's turn: lasts through its own next turn, then goes", async () => {
+  const pc = makeActor({ name: "Wizard", feature: false });
+  const frog = makeActor();
+  const combat = makeCombat(pc, frog);               // c0 wizard, c1 froghemoth
+  await applyDamage(frog, [{ type: "lightning", value: 8 }]);   // round 1, the wizard's turn
+  await turn(combat, [1, 0], [1, 1]);                // wizard ends, froghemoth starts
+  assert.equal(shocks(frog).length, 1, "still on during its turn");
+  assert.equal(shocks(frog)[0].flags[MODULE_ID].expiry.armed, true);
+  await turn(combat, [1, 1], [2, 0]);                // froghemoth ends
+  assert.equal(shocks(frog).length, 0, "gone at the end of its turn");
+});
+
+await test("hit on its own turn: survives that turn, goes at the end of the next", async () => {
+  const pc = makeActor({ name: "Wizard", feature: false });
+  const frog = makeActor();
+  const combat = makeCombat(pc, frog);
+  await turn(combat, [1, 0], [1, 1]);                // froghemoth's turn starts
+  await applyDamage(frog, [{ type: "lightning", value: 8 }]);   // a readied Shocking Grasp
+  await turn(combat, [1, 1], [2, 0]);                // that turn ends
+  assert.equal(shocks(frog).length, 1, "still on");
+  await turn(combat, [2, 0], [2, 1]);
+  await turn(combat, [2, 1], [3, 0]);
+  assert.equal(shocks(frog).length, 0);
+});
+
+await test("hit again while it lasts: it starts over", async () => {
+  const pc = makeActor({ name: "Wizard", feature: false });
+  const frog = makeActor();
+  const combat = makeCombat(pc, frog);
+  await applyDamage(frog, [{ type: "lightning", value: 8 }]);
+  await turn(combat, [1, 0], [1, 1]);                // armed
+  await applyDamage(frog, [{ type: "lightning", value: 8 }]);   // hit during its own turn
+  assert.equal(shocks(frog).length, 1, "one effect, not two");
+  assert.equal(shocks(frog)[0].flags[MODULE_ID].expiry.armed, false);
+  assert.match(chat.at(-1).content, /again/);
+  await turn(combat, [1, 1], [2, 0]);
+  assert.equal(shocks(frog).length, 1, "the new count runs to the end of the next turn");
+  await turn(combat, [2, 0], [2, 1]);
+  await turn(combat, [2, 1], [3, 0]);
+  assert.equal(shocks(frog).length, 0);
+});
+
+await test("alone in the encounter: ends one turn, starts the next, in that order", async () => {
+  const frog = makeActor();
+  const combat = makeCombat(frog);
+  await turn(combat, [0, 0], [1, 0]);
+  await applyDamage(frog, [{ type: "lightning", value: 8 }]);
+  await turn(combat, [1, 0], [2, 0]);
+  assert.equal(shocks(frog).length, 1);
+  await turn(combat, [2, 0], [3, 0]);
+  assert.equal(shocks(frog).length, 0);
+});
+
+await test("stepping the tracker back neither ends nor arms", async () => {
+  const pc = makeActor({ name: "Wizard", feature: false });
+  const frog = makeActor();
+  const combat = makeCombat(pc, frog);
+  await applyDamage(frog, [{ type: "lightning", value: 8 }]);
+  await turn(combat, [1, 0], [1, 1]);                // armed
+  await turn(combat, [1, 1], [1, 0]);                // back to the wizard
+  assert.equal(shocks(frog).length, 1);
+});
+
+await test("the end of the encounter takes it away", async () => {
+  const frog = makeActor();
+  const combat = makeCombat(frog);
+  await applyDamage(frog, [{ type: "lightning", value: 8 }]);
+  Hooks.callAll("deleteCombat", combat);
+  await settle();
+  assert.equal(shocks(frog).length, 0);
+});
+
+await test("two hits landing together make one effect", async () => {
+  const frog = makeActor();
+  await Promise.all([
+    applyDamage(frog, [{ type: "lightning", value: 8 }]),
+    applyDamage(frog, [{ type: "lightning", value: 6 }])
+  ]);
+  assert.equal(shocks(frog).length, 1);
+});
+
+await test("a calculation applied later still counts when the options are the same", async () => {
+  // Midi QoL may calculate first and apply after an await of its own.
+  const frog = makeActor();
+  const options = { midi: {} };
+  Hooks.call("dnd5e.calculateDamage", frog, [{ type: "lightning", value: 8 }], options);
+  await settle();
+  Hooks.call("dnd5e.preApplyDamage", frog, 8, {}, options);
+  Hooks.callAll("dnd5e.applyDamage", frog, 8, options);
+  await settle();
+  assert.equal(shocks(frog).length, 1);
+});
+
+await test("switched off: nothing happens, and an effect already on still ends", async () => {
+  const pc = makeActor({ name: "Wizard", feature: false });
+  const frog = makeActor();
+  const combat = makeCombat(pc, frog);
+  await applyDamage(frog, [{ type: "lightning", value: 8 }]);
+  game.settings.set(MODULE_ID, "froghemothShockSusceptibility", false);
+  const other = makeActor();
+  await applyDamage(other, [{ type: "lightning", value: 8 }]);
+  assert.equal(shocks(other).length, 0);
+  await turn(combat, [1, 0], [1, 1]);
+  await turn(combat, [1, 1], [2, 0]);
+  assert.equal(shocks(frog).length, 0);
+  game.settings.set(MODULE_ID, "froghemothShockSusceptibility", true);
+});
+
+await test("the api puts it on by hand", async () => {
+  const frog = makeActor();
+  await game.modules.get(MODULE_ID).api.froghemothShockSusceptibility.apply({ actor: frog });
+  assert.equal(shocks(frog).length, 1);
+});
+
+console.log(`\n${passed} passed`);
