@@ -347,16 +347,33 @@ await test("two hits landing together make one effect", async () => {
   assert.equal(shocks(frog).length, 1);
 });
 
-await test("a calculation applied later still counts when the options are the same", async () => {
-  // Midi QoL may calculate first and apply after an await of its own.
+await test("Midi QoL as seen live: one calculation, then its own hooks, own options, after an await", async () => {
+  // What the console showed: calc, pre, damageActor, applied - and only ONE calc, so
+  // not dnd5e's applyDamage (which calculates again). Options are Midi's own objects.
   const frog = makeActor();
-  const options = { midi: {} };
-  Hooks.call("dnd5e.calculateDamage", frog, [{ type: "lightning", value: 8 }], options);
+  frog.resist = ["lightning"];
+  Hooks.call("dnd5e.calculateDamage", frog, [{ type: "lightning", value: 2.5 }], { workflow: true });
   await settle();
-  Hooks.call("dnd5e.preApplyDamage", frog, 8, {}, options);
-  Hooks.callAll("dnd5e.applyDamage", frog, 8, options);
+  Hooks.call("dnd5e.preApplyDamage", frog, 2, {}, { midi: {} });
+  await writeHp(frog, 2);
+  Hooks.callAll("dnd5e.applyDamage", frog, 2, { midi: {} });
   await settle();
   assert.equal(shocks(frog).length, 1);
+});
+
+await test("a preview from a while ago is not picked up by a later application", async () => {
+  const frog = makeActor();
+  preview(frog, [{ type: "lightning", value: 8 }]);
+  const now = Date.now;
+  Date.now = () => now() + 60000;
+  try {
+    Hooks.call("dnd5e.preApplyDamage", frog, 5, {}, {});
+    await writeHp(frog, 5);
+    await settle();
+  } finally {
+    Date.now = now;
+  }
+  assert.equal(shocks(frog).length, 0);
 });
 
 await test("switched off: nothing happens, and an effect already on still ends", async () => {

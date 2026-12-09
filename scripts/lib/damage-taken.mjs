@@ -33,10 +33,17 @@
  *
  * THE TRAP: calculateDamage is also how the chat card's damage tray PREVIEWS what
  * each selected token would take, every time it renders - without ever applying it.
- * A calculation only counts once dnd5e.preApplyDamage confirms it, and only if it is
- * the one that preApplyDamage belongs to: the same options object, or computed in the
- * same synchronous run (applyDamage reaches preApplyDamage before its first await).
- * A preview is neither.
+ * A calculation only counts once dnd5e.preApplyDamage confirms it: the LATEST one for
+ * that creature, and only if it is a few seconds old at most. That is always the
+ * application's own: dnd5e's applyDamage calculates right before it confirms, and
+ * Midi QoL calculates for its workflow right before it does - so any preview has been
+ * replaced by then, and one left over from earlier is too old to be picked up.
+ *
+ * NOT "the same options object, or the same synchronous run", which this asked at
+ * first. Seen live under Midi QoL: ONE calculation, then preApplyDamage and
+ * applyDamage fired by Midi itself (dnd5e's applyDamage would have calculated a
+ * second time) - with options of Midi's own and after an await. Neither test ever
+ * held, the lightning was dropped, and nothing happened, without an error.
  *
  * Without Midi QoL, the chat card's Apply button: TODO verify live. Console check:
  *   Hooks.on("dnd5e.calculateDamage", (a, d, o) => console.log("calc", a.name, d.map(x => [x.type, x.value]), o));
@@ -46,8 +53,10 @@
  */
 
 const listeners = [];
-/** actor.uuid -> { options, types, sameRun } - the latest calculation per creature. */
+/** actor.uuid -> { types, at } - the latest calculation per creature. */
 const calculated = new Map();
+/** How old a calculation may be when its damage is confirmed (see THE TRAP above). */
+const CALC_TTL = 5000;
 /** actor.uuid -> { types, options, at } - confirmed by preApplyDamage, taken once. */
 const confirmed = new Map();
 /**
@@ -82,22 +91,19 @@ function typesOf(damages) {
   return types;
 }
 
-function onCalculate(actor, damages, options) {
+function onCalculate(actor, damages) {
   if (!actor?.uuid) return;
-  const entry = { options, types: typesOf(damages), sameRun: true };
-  calculated.set(actor.uuid, entry);
-  // Anything that runs after this microtask is no longer the same synchronous run.
-  queueMicrotask(() => { entry.sameRun = false; });
+  calculated.set(actor.uuid, { types: typesOf(damages), at: Date.now() });
 }
 
 function onPreApply(actor, amount, updates, options) {
   if (!actor?.uuid) return;
   const entry = calculated.get(actor.uuid);
   calculated.delete(actor.uuid);
-  const belongs = !!entry && (entry.options === options || entry.sameRun);
+  const fresh = !!entry && Date.now() - entry.at <= CALC_TTL;
   // Always written, empty or not: a damage application another module cancels never
-  // reaches onApplied, and what it left here must not be handed to the next one.
-  confirmed.set(actor.uuid, { types: belongs ? entry.types : {}, options, at: Date.now() });
+  // reaches the HP update, and what it left here must not be handed to the next one.
+  confirmed.set(actor.uuid, { types: fresh ? entry.types : {}, options, at: Date.now() });
 }
 
 /** The confirmation for this creature, once: whoever asks second gets nothing. */
