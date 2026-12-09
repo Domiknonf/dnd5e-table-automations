@@ -27,7 +27,7 @@
         "type": "module",
         "manifest": "https://github.com/Domiknonf/dnd5e-hud-to-rule-them-all/releases/latest/download/module.json",
         "compatibility": {
-          "minimum": "1.20.0"
+          "minimum": "1.21.0"
         }
       }
     ]
