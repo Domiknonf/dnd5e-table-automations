@@ -20,9 +20,16 @@
  *
  * HOW: Actor5e#applyDamage(damages, options) calls calculateDamage(damages, options)
  * - whose hook, dnd5e.calculateDamage, sees every part with its type and its final
- * value - then fires dnd5e.preApplyDamage, writes the hit points, and fires
- * dnd5e.applyDamage, which only knows the total. The parts are picked up on the way
- * in and handed over on the way out.
+ * value - then fires dnd5e.preApplyDamage and writes the hit points. The parts are
+ * picked up on the way in and handed over once the hit points have actually gone:
+ * at dnd5e.damageActor (fired by the HP update itself) or dnd5e.applyDamage
+ * (fired after it), whichever comes first - and only once.
+ *
+ * BOTH, because of Midi QoL. Verified live (Foundry 14, dnd5e 6, Midi QoL): Midi
+ * lets dnd5e calculate - calculateDamage shows ["lightning", 1] - and reach
+ * preApplyDamage, then takes over and writes the hit points itself (its
+ * "reverse damage" card). dnd5e.applyDamage never fires. The HP update does, and
+ * with it dnd5e.damageActor.
  *
  * THE TRAP: calculateDamage is also how the chat card's damage tray PREVIEWS what
  * each selected token would take, every time it renders - without ever applying it.
@@ -31,25 +38,30 @@
  * same synchronous run (applyDamage reaches preApplyDamage before its first await).
  * A preview is neither.
  *
- * TODO verify live, without and with Midi QoL. Console check, on the GM's client:
+ * Without Midi QoL, the chat card's Apply button: TODO verify live. Console check:
  *   Hooks.on("dnd5e.calculateDamage", (a, d, o) => console.log("calc", a.name, d.map(x => [x.type, x.value]), o));
  *   Hooks.on("dnd5e.preApplyDamage", (a, n, u, o) => console.log("pre", a.name, n, o));
  * Applying a lightning hit should log "calc" with ["lightning", <value>] and then
- * "pre" for the same creature. If Midi QoL hands applyDamage a bare number instead of
- * typed parts, "calc" shows [undefined, <value>] - then nothing here can see the type,
- * and Midi's own damage list has to be read instead.
+ * "pre" for the same creature - as it does under Midi QoL.
  */
 
 const listeners = [];
 /** actor.uuid -> { options, types, sameRun } - the latest calculation per creature. */
 const calculated = new Map();
-/** actor.uuid -> types - confirmed by preApplyDamage, delivered by applyDamage. */
+/** actor.uuid -> { types, options, at } - confirmed by preApplyDamage, taken once. */
 const confirmed = new Map();
+/**
+ * How long a confirmation waits for its hit points. Midi QoL builds a chat card
+ * between the two (a few hundred ms); the limit only exists so a damage application
+ * somebody cancelled cannot hand its types to an HP edit on the sheet a minute later.
+ */
+const CONFIRM_TTL = 10000;
 
 export function onDamageTaken(listener) {
   if (!listeners.length) {
     Hooks.on("dnd5e.calculateDamage", onCalculate);
     Hooks.on("dnd5e.preApplyDamage", onPreApply);
+    Hooks.on("dnd5e.damageActor", onDamaged);
     Hooks.on("dnd5e.applyDamage", onApplied);
   }
   listeners.push(listener);
@@ -85,14 +97,36 @@ function onPreApply(actor, amount, updates, options) {
   const belongs = !!entry && (entry.options === options || entry.sameRun);
   // Always written, empty or not: a damage application another module cancels never
   // reaches onApplied, and what it left here must not be handed to the next one.
-  confirmed.set(actor.uuid, belongs ? entry.types : {});
+  confirmed.set(actor.uuid, { types: belongs ? entry.types : {}, options, at: Date.now() });
+}
+
+/** The confirmation for this creature, once: whoever asks second gets nothing. */
+function take(actor) {
+  const entry = confirmed.get(actor?.uuid);
+  if (!entry) return null;
+  confirmed.delete(actor.uuid);
+  return Date.now() - entry.at <= CONFIRM_TTL ? entry : null;
+}
+
+/**
+ * The HP update, on every client - but only the one that confirmed the damage holds
+ * an entry, so only that one delivers. `changes.total` counts temporary hit points
+ * too: a blow they soak is still damage taken.
+ */
+function onDamaged(actor, changes) {
+  const amount = -(Number(changes?.total) || 0);
+  if (!(amount > 0)) return;
+  const entry = take(actor);
+  if (entry) deliver(actor, amount, entry.types, entry.options);
 }
 
 function onApplied(actor, amount, options) {
-  const types = confirmed.get(actor?.uuid);
-  if (!types) return;
-  confirmed.delete(actor.uuid);
-  if (!(amount > 0) || !Object.keys(types).length) return;
+  const entry = take(actor);
+  if (entry && amount > 0) deliver(actor, amount, entry.types, options);
+}
+
+function deliver(actor, amount, types, options) {
+  if (!Object.keys(types).length) return;
   const event = { actor, amount, types, options };
   for (const listener of listeners) listener(event);
 }

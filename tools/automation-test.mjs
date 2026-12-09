@@ -98,10 +98,22 @@ function makeActor({ name = "Froghemoth", feature = true, ac = "natural", hp = 1
 const settle = () => new Promise(r => setTimeout(r, 30));
 
 /**
- * dnd5e's Actor5e#applyDamage, in the order this module depends on: calculateDamage
- * (with its hook), preApplyDamage, the HP write (an await), applyDamage.
+ * The HP write, as Actor5e#_onUpdate reports it: dnd5e.damageActor with the change,
+ * fired by the update itself (on every client; this stub is the one that matters).
  */
-async function applyDamage(actor, damages, options = {}) {
+async function writeHp(actor, amount) {
+  await new Promise(r => setTimeout(r, 1));
+  actor.system.attributes.hp.value -= amount;
+  if (amount > 0) Hooks.callAll("dnd5e.damageActor", actor, { hp: -amount, temp: 0, total: -amount }, {}, "gm");
+}
+
+/**
+ * dnd5e's Actor5e#applyDamage, in the order this module depends on: calculateDamage
+ * (with its hook), preApplyDamage, the HP write (damageActor inside it), applyDamage.
+ * `midi: true` is what the console showed under Midi QoL: dnd5e calculates and reaches
+ * preApplyDamage, then Midi writes the hit points itself - no dnd5e.applyDamage.
+ */
+async function applyDamage(actor, damages, options = {}, { midi = false } = {}) {
   const resist = new Set(actor.resist ?? []);
   const immune = new Set(actor.immune ?? []);
   const parts = damages.map(d => ({
@@ -110,8 +122,13 @@ async function applyDamage(actor, damages, options = {}) {
   Hooks.call("dnd5e.calculateDamage", actor, parts, options);
   const amount = parts.reduce((sum, d) => sum + d.value, 0);
   if (Hooks.call("dnd5e.preApplyDamage", actor, amount, {}, options) === false) return;
-  await new Promise(r => setTimeout(r, 1));
-  actor.system.attributes.hp.value -= amount;
+  if (midi) {
+    await new Promise(r => setTimeout(r, 20));     // Midi's reverse-damage card first
+    await writeHp(actor, amount);
+    await settle();
+    return;
+  }
+  await writeHp(actor, amount);
   Hooks.callAll("dnd5e.applyDamage", actor, amount, options);
   await settle();
 }
@@ -143,6 +160,7 @@ const shocks = (actor) => [...actor.effects].filter(e => e.flags?.[MODULE_ID]?.a
 /* ------------------------------------------------------------------ */
 
 await import(pathToFileURL(path.resolve("scripts/module.mjs")).href);
+const { onDamageTaken } = await import(pathToFileURL(path.resolve("scripts/lib/damage-taken.mjs")).href);
 Hooks.callAll("init");
 Hooks.callAll("ready");
 
@@ -189,12 +207,43 @@ await test("lightning through resistance: the effect, its changes and the HUD fl
     "system.abilities.dex.bonuses.save": [2, "-2"]
   });
   assert.deepEqual(effect.flags[HUD_ID].restrictions, {
-    blocked: ["reaction"], exclusive: ["action", "bonus"], items: ["multiattack"]
+    blocked: ["reaction"], exclusive: ["action", "bonus"], items: ["multiattack"],
+    note: "Until the end of its next turn: speed halved, -2 to AC and Dexterity saving throws"
   });
   assert.deepEqual(effect.flags[MODULE_ID].expiry, { until: "endOfNextTurn", armed: false });
-  assert.equal(chat.length, 1);
-  assert.deepEqual(chat[0].whisper, ["gm"]);
-  assert.match(chat[0].content, /until the end of its next turn/);
+  assert.equal(chat.length, 0, "the notice is the HUD's, not the chat's");
+});
+
+await test("under Midi QoL: no dnd5e.applyDamage, the HP update is enough", async () => {
+  const frog = makeActor();
+  frog.resist = ["lightning"];
+  await applyDamage(frog, [{ type: "lightning", value: 3 }], { midi: {} }, { midi: true });
+  assert.equal(shocks(frog).length, 1);
+});
+
+await test("without Midi: damageActor and applyDamage both fire, the listener runs once", async () => {
+  const frog = makeActor({ name: "Counted" });
+  let calls = 0;
+  onDamageTaken(({ actor }) => { if (actor === frog) calls++; });
+  await applyDamage(frog, [{ type: "lightning", value: 8 }]);
+  await applyDamage(frog, [{ type: "lightning", value: 8 }], {}, { midi: true });
+  assert.equal(calls, 2, "one call per application");
+});
+
+await test("a damage application nobody finished does not leak into a later HP edit", async () => {
+  const frog = makeActor();
+  // Confirmed, then cancelled before any hit points went.
+  Hooks.call("dnd5e.calculateDamage", frog, [{ type: "lightning", value: 8 }], {});
+  Hooks.call("dnd5e.preApplyDamage", frog, 8, {}, {});
+  const now = Date.now;
+  Date.now = () => now() + 60000;                    // a minute later: HP typed on the sheet
+  try {
+    await writeHp(frog, 5);
+    await settle();
+  } finally {
+    Date.now = now;
+  }
+  assert.equal(shocks(frog).length, 0);
 });
 
 await test("a flat AC takes the penalty on the number itself", async () => {
@@ -252,7 +301,6 @@ await test("hit again while it lasts: it starts over", async () => {
   await applyDamage(frog, [{ type: "lightning", value: 8 }]);   // hit during its own turn
   assert.equal(shocks(frog).length, 1, "one effect, not two");
   assert.equal(shocks(frog)[0].flags[MODULE_ID].expiry.armed, false);
-  assert.match(chat.at(-1).content, /again/);
   await turn(combat, [1, 1], [2, 0]);
   assert.equal(shocks(frog).length, 1, "the new count runs to the end of the next turn");
   await turn(combat, [2, 0], [2, 1]);

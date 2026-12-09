@@ -9,7 +9,7 @@ Made to be played together with
 which it requires: what an automation takes away from a creature (a reaction,
 Multiattack) shows up on the HUD's bar.
 
-**Foundry v13–v14** · **dnd5e 5.x–6.x** · requires the HUD **1.21.0+** · MIT · `0.1.1`
+**Foundry v13–v14** · **dnd5e 5.x–6.x** · requires the HUD **1.22.0+** · MIT · `0.2.0`
 
 ## Compatibility
 
@@ -17,7 +17,7 @@ Multiattack) shows up on the HUD's bar.
 | --- | --- |
 | Foundry VTT | 13–14 (verified 14.371) |
 | dnd5e system | 5.0.0+ (verified 6.1.2) |
-| Requires | [A DnD 5e HUD To Rule Them All](https://github.com/Domiknonf/dnd5e-hud-to-rule-them-all) 1.21.0+ |
+| Requires | [A DnD 5e HUD To Rule Them All](https://github.com/Domiknonf/dnd5e-hud-to-rule-them-all) 1.22.0+ |
 
 Plays alongside Midi QoL, DAE and Times Up. The effects this module makes carry no
 duration of their own, so neither DAE nor Times Up ends them early; the module ends
@@ -37,11 +37,12 @@ named after the feature:
 
 - **On the effect, so the sheet and every roll know it:** every speed it has halved
   (a froghemoth's walk *and* swim), −2 AC, −2 to Dexterity saving throws.
-- **On the HUD's bar:** Multiattack is greyed and so are its reactions; the hover card
-  says *Not while Shock Susceptibility lasts*. Its actions and bonus actions say *an
-  action or a bonus action this turn, not both*. It is the GM's monster, so this is a
-  reminder, not a lock — a greyed slot still works.
-- **In the chat:** a whisper to the GM with all of the above.
+- **On the HUD's bar, for the GM:** a notice on top of the creature's bar — *Shock
+  Susceptibility: Until the end of its next turn: speed halved, −2 to AC and Dexterity
+  saving throws · No Reaction · No Multiattack · Action or Bonus Action, not both*.
+  Multiattack and the reactions are greyed, with *Not while Shock Susceptibility lasts*
+  on the hover card. It is the GM's monster, so this is a reminder, not a lock — a
+  greyed slot still works.
 
 It ends by itself at the end of the creature's next turn: hit on somebody else's turn,
 it lasts through its own next turn; hit on its own turn, it lasts through that one and
@@ -52,6 +53,8 @@ The details:
 
 - **"Takes lightning damage"** means lightning that got through: after resistance (a
   froghemoth resists lightning, and half still counts), not lightning it is immune to.
+  It counts once the hit points actually drop — with Midi QoL applying the damage, or
+  with *Apply* on dnd5e's chat card. Rolling the damage alone does nothing.
 - **Found by the feature, not the name.** Any creature with an item identified as
   `shock-susceptibility` (dnd5e's identifier, or simply an item named *Shock
   Susceptibility*) is covered, whatever its token is called. Multiattack is found the
@@ -115,6 +118,7 @@ What the helpers in `scripts/lib/` do:
 | `effectFrom(actor, MODULE_ID, id)` | the effect a given automation put on a creature. |
 | `featureOf(actor, identifier)` | an item by dnd5e identifier. |
 | `whisperToGM(actor, html)` | a chat line for the GMs, spoken by the creature. |
+| `displayName(actor)` | the token's name for an unlinked creature, the actor's otherwise. |
 
 To have the HUD show what an effect takes away, put the HUD's `restrictions` flag on the
 effect (see the HUD's README, *Effects that restrict*):
@@ -122,7 +126,10 @@ effect (see the HUD's README, *Effects that restrict*):
 ```js
 flags: {
   "dnd5e-hud-to-rule-them-all": {
-    restrictions: { blocked: ["reaction"], exclusive: ["action", "bonus"], items: ["multiattack"] }
+    restrictions: {
+      blocked: ["reaction"], exclusive: ["action", "bonus"], items: ["multiattack"],
+      note: "Speed halved"     // shown first in the notice on the bar
+    }
   }
 }
 ```
@@ -143,12 +150,13 @@ ln -s "$(pwd)/dnd5e-table-automations" <foundry-data>/Data/modules/dnd5e-table-a
   Foundry and dnd5e: chat-card previews, resistance and immunity, turns, hits that
   land together, the switch, the encounter ending.
 
-Neither replaces a try in a real world. The verified versions are the HUD's setup,
-which this module is built for. If something misbehaves there, two things to look at
-first, each with its console check in the file's comment: that dnd5e (and Midi QoL) hand
-the damage types to `dnd5e.calculateDamage` inside `applyDamage` the way
-`scripts/lib/damage-taken.mjs` expects, and that Foundry 14 takes effect changes as
-`scripts/lib/effects.mjs` writes them.
+Neither replaces a try in a real world. Seen live (Foundry 14, dnd5e 6, Midi QoL): dnd5e
+hands the damage types to `dnd5e.calculateDamage`, and Midi then writes the hit points
+itself, so `dnd5e.applyDamage` never fires — which is why `scripts/lib/damage-taken.mjs`
+also listens to the HP update (`dnd5e.damageActor`); the stubbed test plays that order
+through. Still to see live: dnd5e's own *Apply* button without Midi, and Foundry 14
+taking effect changes as `scripts/lib/effects.mjs` writes them. Both files' comments
+hold a console check.
 
 Releases are cut by pushing a tag; the workflow stamps `module.json` and publishes the zip:
 

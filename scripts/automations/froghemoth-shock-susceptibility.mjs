@@ -2,7 +2,7 @@ import { MODULE_ID, HUD_ID } from "../const.mjs";
 import { onDamageTaken } from "../lib/damage-taken.mjs";
 import { untilEndOfNextTurn, rearm } from "../lib/next-turn.mjs";
 import { change, effectFrom } from "../lib/effects.mjs";
-import { featureOf, displayName, whisperToGM } from "../lib/actors.mjs";
+import { featureOf } from "../lib/actors.mjs";
 
 /**
  * Froghemoth - Shock Susceptibility:
@@ -17,10 +17,11 @@ import { featureOf, displayName, whisperToGM } from "../lib/actors.mjs";
  *
  * What the effect does by itself: speed, AC, Dexterity saves. What no effect in
  * dnd5e can do - no reactions, no Multiattack, an action or a bonus action - goes
- * three places: the effect's description, a whisper to the GM, and the HUD's
- * `restrictions` flag, which greys Multiattack and the reactions on the bar and
- * puts "an action or a bonus action, not both" on the rest. It is the GM's monster,
- * so it is a reminder, not a lock.
+ * into the effect's description and the HUD's `restrictions` flag: the HUD puts all
+ * of it in a notice on top of the creature's bar for the GM, greys Multiattack and
+ * the reactions, and says "an action or a bonus action, not both" on the rest. It is
+ * the GM's monster, so it is a reminder, not a lock. No chat message: the table
+ * wants it on the bar, where the GM looks when the creature acts.
  *
  * "Takes lightning damage" means lightning that got through: after resistance (a
  * froghemoth resists lightning, and half still counts) - not lightning it is immune
@@ -32,11 +33,13 @@ const FEATURE = "shock-susceptibility";
 const DAMAGE_TYPE = "lightning";
 const PENALTY = -2;
 const FALLBACK_IMG = "icons/svg/lightning.svg";
+/** What the HUD's notice says before the parts it reads out of the flag itself. */
+const NOTE = `Until the end of its next turn: speed halved, ${PENALTY} to AC and Dexterity saving throws`;
 
 export default {
   id: ID,
   name: "Froghemoth: Shock Susceptibility",
-  hint: "A creature with Shock Susceptibility that takes lightning damage gets an effect until the end of its next turn: half speed, -2 to AC and Dexterity saves (applied), and no reactions, no Multiattack, an action or a bonus action (shown on the HUD's bar and whispered to the GM).",
+  hint: "A creature with Shock Susceptibility that takes lightning damage gets an effect until the end of its next turn: half speed, -2 to AC and Dexterity saves (applied), and no reactions, no Multiattack, an action or a bonus action (a notice on the HUD's bar for the GM).",
 
   register(ctx) {
     onDamageTaken(ctx.guard(async ({ actor, types }) => {
@@ -82,25 +85,11 @@ function queued(actor, task) {
   return next;
 }
 
+/** On, or - hit again while it lasts - counting from now again. */
 async function shock(actor, feature) {
-  const name = Handlebars.escapeExpression(displayName(actor));
-  const featureName = Handlebars.escapeExpression(feature?.name ?? "Shock Susceptibility");
   const existing = effectFrom(actor, MODULE_ID, ID);
-  if (existing) {
-    await existing.update(rearm());
-    await whisperToGM(actor,
-      `<p><strong>${name}</strong> takes lightning damage again: <em>${featureName}</em> `
-      + `starts over and now lasts until the end of its next turn.</p>`);
-    return;
-  }
-  await actor.createEmbeddedDocuments("ActiveEffect", [effectData(actor, feature)]);
-  await whisperToGM(actor,
-    `<p><strong>${name}</strong> takes lightning damage: <em>${featureName}</em> until the end of its next turn.</p>`
-    + `<ul>`
-    + `<li>Speed halved, ${PENALTY} to AC and Dexterity saving throws <em>(on the effect)</em></li>`
-    + `<li>No reactions, no Multiattack</li>`
-    + `<li>On its turn: an action <strong>or</strong> a bonus action, not both</li>`
-    + `</ul>`);
+  if (existing) return existing.update(rearm());
+  return actor.createEmbeddedDocuments("ActiveEffect", [effectData(actor, feature)]);
 }
 
 function effectData(actor, feature) {
@@ -125,7 +114,8 @@ function effectData(actor, feature) {
         restrictions: {
           blocked: ["reaction"],
           exclusive: ["action", "bonus"],
-          items: ["multiattack"]
+          items: ["multiattack"],
+          note: NOTE
         }
       }
     }
