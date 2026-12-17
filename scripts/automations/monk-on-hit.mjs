@@ -50,6 +50,8 @@ const QUERY_TIMEOUT = 30000;
 
 /** What the player ticked, by Midi workflow, between the hit and the end of the roll. */
 const chosen = new WeakMap();
+/** Workflows that finished before the player answered (a Midi that did not wait). */
+const finished = new WeakSet();
 /** Turns this client already spent a feature in: `${feature}:${combat}:${combatant}:${turn}`. */
 const usedHere = new Set();
 /** Items already warned about once this session for carrying a premade's automation. */
@@ -91,8 +93,13 @@ async function onHit(workflow) {
   if (workflow.activity && workflow.activity.type !== "attack") return;
   const target = [...(workflow.hitTargets ?? [])][0];
   if (!target) return;
-  const choice = await ask(actor, target.object ?? target);
-  if (choice) chosen.set(workflow, { ...choice, target: target.object ?? target });
+  const token = target.object ?? target;
+  const choice = await ask(actor, token);
+  if (!choice) return;
+  // Midi awaits this hook, so the roll normally waits for the answer. Should it not
+  // have, the roll is already over: use the features now rather than never.
+  if (finished.has(workflow)) return useChosen(actor, token, { ...choice, harm: choice.harm && dealtDamage(workflow, token) });
+  chosen.set(workflow, { ...choice, target: token });
 }
 
 /* -------------------------------------------- */
@@ -220,7 +227,10 @@ function empower(config) {
 
 async function onComplete(workflow) {
   const choice = chosen.get(workflow);
-  if (!choice) return;
+  if (!choice) {
+    if (workflow) finished.add(workflow);
+    return;
+  }
   chosen.delete(workflow);
   const actor = workflow.actor;
   const damaged = dealtDamage(workflow, choice.target);

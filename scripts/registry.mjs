@@ -81,17 +81,17 @@ function contextFor(automation) {
 
   /**
    * A synchronous return value is passed through, so a listener on a Hooks.call hook
-   * (dnd5e.pre...) can still cancel with `false`. A promise is not: Hooks.call ignores
-   * it anyway, and handing it back would only hide a rejection - so it is caught here.
+   * (dnd5e.pre...) can still cancel with `false`. A promise is passed through too, with
+   * its rejection caught here: Midi QoL awaits what its hooks return.
    */
   const guard = (fn) => (...args) => {
     if (!enabled()) return;
     try {
       const result = fn(...args);
-      if (result instanceof Promise) {
-        result.catch(fail);
-        return;
-      }
+      // Handed back, with its rejection caught: Midi QoL AWAITS its hooks
+      // (midi-qol.AttackRollComplete), and a listener that asks the player must hold
+      // the workflow until the answer is in. Hooks.call ignores a promise anyway.
+      if (result instanceof Promise) return result.catch(fail);
       return result;
     } catch (err) {
       fail(err);

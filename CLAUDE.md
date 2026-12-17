@@ -28,7 +28,9 @@ an automation and the helpers in `scripts/lib/`.
   was missing). Code must work on 5.x and 6.x.
 - On-hit questions: Midi AWAITS `midi-qol.AttackRollComplete` (hits known, damage not
   rolled) - ask there; use the features at `midi-qol.RollComplete`. Checked against
-  Midi's source (Workflow.ts, callMidiHooks -> asyncHooksCallAll).
+  Midi's source (Workflow.ts, callMidiHooks -> asyncHooksCallAll). The registry's
+  guard must RETURN the listener's promise, or Midi does not wait: 0.4.0 dropped it,
+  the dialog came after the roll was over and nothing ticked was ever used (live).
 - In-game text (dialogs, notifications) is English, as the owner asked.
 - Froghemoth: Shock Susceptibility works end to end in the owner's world (0.2.1).
 

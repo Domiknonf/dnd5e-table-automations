@@ -553,7 +553,9 @@ const dialogs = [];
 const byUuid = new Map();
 globalThis.foundry = {
   applications: { api: { DialogV2: {
-    async wait(config) { dialogs.push(config); return dialogAnswer; },
+    // A person takes a while to answer: longer than settle(), so a hook that is not
+    // awaited has long moved on by the time the answer is there.
+    async wait(config) { dialogs.push(config); await new Promise(r => setTimeout(r, 60)); return dialogAnswer; },
     async confirm(config) { dialogs.push(config); return confirmAnswer; }
   } } },
   utils: {
@@ -676,6 +678,17 @@ await test("On a hit: Hand of Harm needs damage dealt; Stunning Strike does not"
   await strike(hitWorkflow(monk, goblin, { damage: 0 }));
   assert.deepEqual(monk.used, ["stunning-strike"]);
   assert.equal(goblin.effects.size, 0);
+});
+
+await test("On a hit: a Midi that does not wait still gets the features used once the player answers", async () => {
+  const goblin = makeTarget();
+  const monk = makeMercyMonk();
+  dialogAnswer = { stun: true, harm: true, poison: false, force: true };
+  const workflow = hitWorkflow(monk, goblin);
+  Hooks.callAll("midi-qol.AttackRollComplete", workflow);
+  Hooks.callAll("midi-qol.RollComplete", workflow);
+  await new Promise(r => setTimeout(r, 120));
+  assert.deepEqual(monk.used, ["stunning-strike", "hand-of-harm"]);
 });
 
 await test("Empowered Strikes: Force by default, the dialog's answer is remembered", async () => {
