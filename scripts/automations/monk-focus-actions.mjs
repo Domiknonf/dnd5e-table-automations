@@ -1,5 +1,5 @@
 import { MODULE_ID } from "../const.mjs";
-import { untilEndOfTurn } from "../lib/next-turn.mjs";
+import { untilEndOfTurn, untilStartOfNextTurn } from "../lib/next-turn.mjs";
 import { change } from "../lib/effects.mjs";
 
 /**
@@ -16,7 +16,7 @@ import { change } from "../lib/effects.mjs";
  *
  * - Dodge: the `dodging` status; attacks against the monk have Disadvantage and its
  *   Dexterity saves Advantage (Midi QoL flags), until the start of its next turn
- *   (DAE `turnStart`).
+ *   (this module's expiry, see lib/next-turn.mjs).
  * - Disengage: a marker that no Opportunity Attacks are provoked, until the end of the
  *   turn.
  * - Dash: extra movement equal to the Speed (every movement it has), until the end of
@@ -65,7 +65,10 @@ export function kindsFor(name) {
 }
 
 function effectData(actor, kind, origin, jump) {
-  const base = { origin, flags: { [MODULE_ID]: { automation: ID, kind } } };
+  // Shown on the token although core would not (no core duration, no status for
+  // Disengage and Dash): the table should see what the monk did. Foundry 13+.
+  const icon = CONST.ACTIVE_EFFECT_SHOW_ICON?.ALWAYS;
+  const base = { origin, flags: { [MODULE_ID]: { automation: ID, kind } }, ...(icon !== undefined ? { showIcon: icon } : {}) };
   if (kind === "dodge") return {
     ...base, name: "Dodge", img: "systems/dnd5e/icons/svg/statuses/dodging.svg",
     statuses: CONFIG.statusEffects?.some?.(s => s.id === "dodging") ? ["dodging"] : [],
@@ -74,8 +77,7 @@ function effectData(actor, kind, origin, jump) {
       change("flags.midi-qol.grants.disadvantage.attack.all", "custom", "1"),
       change("flags.midi-qol.advantage.ability.save.dex", "custom", "1")
     ],
-    duration: { rounds: 1 },
-    flags: { ...base.flags, dae: { specialDuration: ["turnStart"] } }
+    flags: { ...base.flags, [MODULE_ID]: { ...base.flags[MODULE_ID], expiry: untilStartOfNextTurn() } }
   };
   if (kind === "disengage") return {
     ...base, name: "Disengage", img: "icons/skills/movement/feet-winged-boots-brown.webp",

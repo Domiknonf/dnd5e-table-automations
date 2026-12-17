@@ -22,7 +22,8 @@ const HUD_ID = "dnd5e-hud-to-rule-them-all";
 
 const hooks = new Map();
 globalThis.Hooks = {
-  on(name, fn) { (hooks.get(name) ?? hooks.set(name, []).get(name)).push(fn); },
+  on(name, fn) { (hooks.get(name) ?? hooks.set(name, []).get(name)).push(fn); return fn; },
+  off(name, fn) { const list = hooks.get(name) ?? []; if (list.includes(fn)) list.splice(list.indexOf(fn), 1); },
   once(name, fn) { this.on(name, fn); },
   call(name, ...args) {
     for (const fn of hooks.get(name) ?? []) if (fn(...args) === false) return false;
@@ -79,7 +80,8 @@ function makeActor({ name = "Froghemoth", feature = true, ac = "natural", hp = 1
       ? [{ identifier: "shock-susceptibility", name: "Shock Susceptibility", img: "frog.webp", uuid: "Item.shock" },
          { identifier: "multiattack", name: "Multiattack", uuid: "Item.multi" }]
       : [],
-    effects: { [Symbol.iterator]: () => effects.values(), get size() { return effects.size; } },
+    effects: { [Symbol.iterator]: () => effects.values(), get size() { return effects.size; },
+      has: (id) => effects.has(id), drop: (id) => effects.delete(id) },
     async createEmbeddedDocuments(type, list) {
       // A real round trip: what Foundry's create costs, and what lets two hits race.
       await new Promise(r => setTimeout(r, 5));
@@ -789,7 +791,8 @@ await test("Patient Defense / Step of the Wind put Dodge, Disengage and Dash on 
   await settle();
   assert.deepEqual([...monk.effects].map(e => e.name).sort(), ["Disengage", "Dodge"], "replaced, not doubled");
   const dodge = [...monk.effects].find(e => e.name === "Dodge");
-  assert.deepEqual(dodge.flags.dae.specialDuration, ["turnStart"]);
+  assert.deepEqual(dodge.flags[MODULE_ID].expiry, { until: "startOfNextTurn" });
+  assert.equal(dodge.duration, undefined, "no core duration: Times Up would end it a second time");
   assert.ok(dodge.changes.some(c => c.key === "flags.midi-qol.grants.disadvantage.attack.all"));
   use("Step of the Wind (Focus Point)");
   await settle();
@@ -802,6 +805,28 @@ await test("Patient Defense / Step of the Wind put Dodge, Disengage and Dash on 
   Hooks.callAll("dnd5e.postUseActivity", { ...activityOf(monk, "monks-focus", "Patient Defense"), effects: [{ effect: {} }] });
   await settle();
   assert.equal(monk.effects.size, before, "Flurry adds nothing; real activity effects are left to the activity");
+
+  // The turns: Dash and Disengage end with the monk's turn, Dodge when its next one starts.
+  game.user.isActiveGM = true;
+  const other = makeActor({ name: "Ogre", feature: false });
+  const combat = makeCombat(monk, other);
+  await turn(combat, [1, 0], [1, 1]);
+  assert.deepEqual([...monk.effects].map(e => e.name), ["Dodge"]);
+  await turn(combat, [1, 1], [2, 0]);
+  assert.deepEqual([...monk.effects].map(e => e.name), [], "Dodge gone at the start of the next turn");
+  // Already removed by someone else: no second delete.
+  use("Patient Defense (Focus Point)");
+  await settle();
+  const strict = monk.deleteEmbeddedDocuments;
+  monk.deleteEmbeddedDocuments = async (type, ids) => {
+    for (const id of ids) if (!monk.effects.has(id)) throw new Error(`ActiveEffect "${id}" does not exist!`);
+    return strict.call(monk, type, ids);
+  };
+  monk.effects.drop([...monk.effects].find(e => e.name === "Dodge").id);
+  await turn(combat, [2, 0], [2, 1]);
+  await turn(combat, [2, 1], [3, 0]);
+  assert.equal(monk.effects.size, 0);
+  monk.deleteEmbeddedDocuments = strict;
 });
 
 await test("Deflect Attacks: brought to 0 -> the player picks a creature in range, save, damage, 1 FP", async () => {
@@ -859,6 +884,63 @@ await test("Deflect Attacks: brought to 0 -> the player picks a creature in rang
   await settle();
   assert.equal(dialogs.length, 0, "not when damage got through, not for fire, not without Deflect Attacks used");
   game.user.isGM = false;
+});
+
+await test("Deflect redirect dialog: the ticked creature is targeted on the map, and targeting there ticks it", async () => {
+  const { linkToCanvas, numberDuplicates } = await import(pathToFileURL(path.resolve("scripts/lib/canvas-pick.mjs")).href);
+  assert.deepEqual(numberDuplicates([{ name: "Goblin" }, { name: "Ogre" }, { name: "Goblin" }]).map(c => c.name),
+    ["Goblin 1", "Ogre", "Goblin 2"]);
+
+  const radio = (value, checked) => ({ name: "target", value, checked, disabled: false });
+  const radios = [radio("gob1", true), radio("gob2", false)];
+  let listener = null;
+  const root = {
+    querySelectorAll: () => radios,
+    addEventListener: (type, fn) => { listener = fn; },
+    removeEventListener: () => { listener = null; }
+  };
+  const targets = [];
+  const pings = [];
+  const tokens = { gob1: { id: "gob1", center: 1 }, gob2: { id: "gob2", center: 2 }, pc: { id: "pc", center: 3 } };
+  const user = { targets: [tokens.pc] };
+  const savedUser = game.user;
+  game.user = user;
+  globalThis.canvas = {
+    scene: { id: "scene" },
+    ping: (point) => pings.push(point),
+    tokens: {
+      get: (id) => tokens[id],
+      setTargets(ids) {
+        targets.push([...ids]);
+        user.targets = [...ids].map(id => tokens[id]);
+        for (const id of ids) Hooks.callAll("targetToken", user, tokens[id], true);
+      }
+    }
+  };
+  const unlink = linkToCanvas(root, { sceneId: "scene" });
+  assert.deepEqual(targets.at(-1), ["gob1"], "the ticked one is targeted at once");
+  assert.deepEqual(pings, [1]);
+
+  radios[0].checked = false; radios[1].checked = true;
+  listener({ target: radios[1] });
+  assert.deepEqual(targets.at(-1), ["gob2"]);
+
+  Hooks.callAll("targetToken", user, tokens.gob1, true);
+  assert.ok(radios[0].checked, "targeting on the canvas ticks its option");
+  assert.deepEqual(targets.at(-1), ["gob1"], "and leaves only that one targeted");
+  Hooks.callAll("targetToken", user, tokens.pc, true);
+  assert.ok(radios[0].checked, "a creature not in the list changes nothing");
+
+  unlink();
+  assert.deepEqual(targets.at(-1), ["pc"], "the player's own targets come back");
+  Hooks.callAll("targetToken", user, tokens.gob2, true);
+  assert.ok(radios[0].checked, "no longer listening once closed");
+
+  const other = linkToCanvas(root, { sceneId: "elsewhere" });
+  assert.equal(targets.at(-1)[0], "pc", "another scene on the canvas: the map is left alone");
+  other();
+  game.user = savedUser;
+  delete globalThis.canvas;
 });
 
 console.log(`\n${passed} passed`);

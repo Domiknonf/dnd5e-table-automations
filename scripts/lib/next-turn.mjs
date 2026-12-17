@@ -31,6 +31,7 @@ import { MODULE_ID } from "../const.mjs";
 const FLAG = "expiry";
 const UNTIL = "endOfNextTurn";
 const THIS_TURN = "endOfTurn";
+const NEXT_START = "startOfNextTurn";
 
 /**
  * The flag value, for `flags[MODULE_ID].expiry` of a new effect.
@@ -52,6 +53,17 @@ export function untilEndOfNextTurn(of = null) {
  */
 export function untilEndOfTurn() {
   return { until: THIS_TURN };
+}
+
+/**
+ * "Until the start of your next turn" (Dodge): the effect goes when the next turn of
+ * the creature that carries it STARTS. Kept here instead of in core's duration or a
+ * DAE special duration: Times Up then ended the same effect twice at once (rounds 1
+ * and turnStart), and the second delete raised "ActiveEffect ... does not exist!"
+ * (live, 0.5.3).
+ */
+export function untilStartOfNextTurn() {
+  return { until: NEXT_START };
 }
 
 /** The update that makes an existing effect count from now again. */
@@ -113,6 +125,7 @@ async function onTurnChange(combat, prior, current) {
     }
     const started = combat.combatants.get(current?.combatantId);
     if (started?.actor) {
+      await remove(started.actor, marked(started.actor, NEXT_START).map(effect => effect.id));
       await arm(started.actor);
       await armTimedBy(combat, started.actor);
     }
@@ -126,7 +139,21 @@ async function expire(actor) {
     ...marked(actor).filter(effect => effect.flags[MODULE_ID][FLAG].armed),
     ...marked(actor, THIS_TURN)
   ].map(effect => effect.id);
-  if (ids.length) await actor.deleteEmbeddedDocuments("ActiveEffect", ids);
+  await remove(actor, ids);
+}
+
+/**
+ * Deletes what is still there. Another module (or a player's click) may have removed
+ * an effect a moment earlier; deleting it again makes Foundry say it does not exist.
+ */
+async function remove(actor, ids) {
+  const left = ids.filter(id => actor?.effects?.has?.(id) ?? true);
+  if (!left.length) return;
+  try {
+    await actor.deleteEmbeddedDocuments("ActiveEffect", left);
+  } catch (err) {
+    console.warn(`${MODULE_ID} | ${actor.name}: effects already gone`, err);
+  }
 }
 
 async function arm(actor) {
@@ -139,7 +166,7 @@ async function arm(actor) {
 async function expireTimedBy(combat, actor) {
   for (const [carrier, effects] of timedBy(combat, actor)) {
     const ids = effects.filter(effect => effect.flags[MODULE_ID][FLAG].armed).map(effect => effect.id);
-    if (ids.length) await carrier.deleteEmbeddedDocuments("ActiveEffect", ids);
+    await remove(carrier, ids);
   }
 }
 
@@ -157,7 +184,7 @@ async function onCombatEnd(combat) {
   for (const combatant of combat.combatants ?? []) {
     const actor = combatant.actor;
     const ids = [...(actor?.effects ?? [])]
-      .filter(effect => [UNTIL, THIS_TURN].includes(effect.flags?.[MODULE_ID]?.[FLAG]?.until))
+      .filter(effect => [UNTIL, THIS_TURN, NEXT_START].includes(effect.flags?.[MODULE_ID]?.[FLAG]?.until))
       .map(effect => effect.id);
     if (!ids.length) continue;
     try {

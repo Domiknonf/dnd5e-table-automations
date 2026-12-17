@@ -35,6 +35,11 @@ an automation and the helpers in `scripts/lib/`.
 - DialogV2 content: a `<style>` inside it does NOT apply (live, 0.5.1: full-size
   icons). Dialog CSS goes into document.head (lib/choice-dialog.mjs ensureStyles),
   with !important on sizes core also styles.
+- Never give an effect core duration AND a DAE special duration for the same moment:
+  Times Up ended Dodge (rounds 1 + turnStart) twice and Foundry said "ActiveEffect
+  ... does not exist!" (live, 0.5.3). Turn-bound effects use lib/next-turn.mjs, whose
+  deletes skip what is already gone. No core duration means no token icon: set
+  `showIcon: CONST.ACTIVE_EFFECT_SHOW_ICON.ALWAYS` (Foundry 13+).
 - Froghemoth: Shock Susceptibility works end to end in the owner's world (0.2.1).
 
 ## How to talk to the HUD

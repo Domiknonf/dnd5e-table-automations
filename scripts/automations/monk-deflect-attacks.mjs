@@ -2,6 +2,7 @@ import { MODULE_ID } from "../const.mjs";
 import { tokenDistance } from "../lib/zero-hp.mjs";
 import { focusPool } from "./monk-uncanny-metabolism.mjs";
 import { esc, header, option, body } from "../lib/choice-dialog.mjs";
+import { linkToCanvas, numberDuplicates } from "../lib/canvas-pick.mjs";
 
 /**
  * Monk - Deflect Attacks, the redirect (2024):
@@ -111,11 +112,11 @@ async function offer(token, type, ranged) {
   if (focusLeft(monk) < 1) return;
   const scene = token.parent;
   const reach = ranged ? 60 : 5;
-  const candidates = [...(scene?.tokens ?? [])]
+  const candidates = numberDuplicates([...(scene?.tokens ?? [])]
     .filter(t => t.id !== token.id && t.actor && !t.hidden)
     .map(t => ({ id: t.id, name: t.name, img: t.texture?.src ?? t.actor?.img, distance: tokenDistance(scene, t, token) }))
     .filter(c => c.distance <= reach)
-    .sort((a, b) => a.distance - b.distance);
+    .sort((a, b) => a.distance - b.distance));
   if (!candidates.length) return;
 
   const data = monk.getRollData?.() ?? {};
@@ -124,7 +125,7 @@ async function offer(token, type, ranged) {
   const dc = 8 + (Number(monk.system?.attributes?.prof) || 0) + (Number(monk.system?.abilities?.wis?.mod) || 0);
   const left = focusLeft(monk);
   const request = {
-    monkName: monk.name, monkImg: token.texture?.src ?? monk.img, candidates, dc, formula: `2d${faces} + ${dex}`, type, reach,
+    sceneId: scene?.id, monkName: monk.name, monkImg: token.texture?.src ?? monk.img, candidates, dc, formula: `2d${faces} + ${dex}`, type, reach,
     points: { left, max: Number(focusPool(monk)?.system?.uses?.max) || left }
   };
 
@@ -147,7 +148,7 @@ function answerAsk(request) {
   return ask(request ?? {});
 }
 
-async function ask({ monkName, monkImg, candidates = [], dc, formula, type, reach, points }) {
+async function ask({ sceneId, monkName, monkImg, candidates = [], dc, formula, type, reach, points }) {
   const content = body(
     header({
       img: monkImg, title: `${esc(monkName)} deflects the attack to 0`,
@@ -157,21 +158,32 @@ async function ask({ monkName, monkImg, candidates = [], dc, formula, type, reac
       type: "radio", name: "target", value: c.id, img: c.img, title: esc(c.name), cost: `${c.distance} ft`,
       checked: i === 0,
       effect: `DC ${esc(dc)} Dexterity save. Fail: <strong>${esc(formula)} ${esc(type)}</strong> damage.`
-    }))
+    })),
+    "The ticked creature is targeted on the map. Or target one there (T) to pick it."
   );
-  const answer = await foundry.applications.api.DialogV2.wait({
-    window: { title: "Deflect Attacks: redirect", icon: "fa-solid fa-hand" },
-    position: { width: 440 },
-    content,
-    rejectClose: false,
-    buttons: [
-      {
-        action: "redirect", label: "Redirect (1 FP)", icon: "fa-solid fa-share", default: true,
-        callback: (event, button) => button.form?.elements?.target?.value ?? null
+  let unlink = () => {};
+  let answer;
+  try {
+    answer = await foundry.applications.api.DialogV2.wait({
+      window: { title: "Deflect Attacks: redirect", icon: "fa-solid fa-hand" },
+      position: { width: 440 },
+      content,
+      rejectClose: false,
+      render: (event, dialog) => {
+        unlink();
+        unlink = linkToCanvas(dialog?.element ?? event?.target?.element, { sceneId });
       },
-      { action: "no", label: "Not now", icon: "fa-solid fa-xmark" }
-    ]
-  });
+      buttons: [
+        {
+          action: "redirect", label: "Redirect (1 FP)", icon: "fa-solid fa-share", default: true,
+          callback: (event, button) => button.form?.elements?.target?.value ?? null
+        },
+        { action: "no", label: "Not now", icon: "fa-solid fa-xmark" }
+      ]
+    });
+  } finally {
+    unlink();
+  }
   return answer && answer !== "no" ? answer : null;
 }
 
