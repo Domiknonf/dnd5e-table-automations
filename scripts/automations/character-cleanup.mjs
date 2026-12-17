@@ -8,8 +8,8 @@ import { automationIds } from "../registry.mjs";
  * What counts as left over:
  * - Duplicates: two features (feat) with the same identifier. The one kept is this
  *   module's compendium version, else the 2024 one, else the first on the sheet.
- * - Legacy features: a 2014 feature on a character whose class is 2024 - "Ki" features
- *   next to Monk's Focus, or any feat whose source says 2014.
+ * - Legacy features: a feat whose source says 2014 on a character whose class is
+ *   2024. Not ticked by default.
  * - Above the level: a class feature whose prerequisite level is above the class's
  *   level (or the character's level when the class is not on the sheet). Not ticked by
  *   default: a GM may have given it on purpose.
@@ -108,14 +108,14 @@ export function findLeftovers(actor) {
   if (modern) {
     for (const item of feats) {
       if (flagged.has(item.id)) continue;
-      const ki = item.system?.type?.subtype === "ki";
-      const old = rulesOf(item) === "2014";
-      if (!ki && !old) continue;
+      // By the source's rules only. NOT by the "ki" subtype: dnd5e's own 2024 monk
+      // features carry it too ("Ki Ability" on Stunning Strike and Hand of Healing),
+      // and 0.4.0 offered them all for removal.
+      if (rulesOf(item) !== "2014") continue;
       flagged.add(item.id);
       found.push({
-        id: `old-${item.id}`, kind: "Legacy (2014)", name: item.name, img: item.img, checked: true,
-        reason: ki ? "A 2014 Ki feature; 2024 monks use Monk's Focus and Focus Points."
-          : "Its source is the 2014 rules; this character's class is 2024.",
+        id: `old-${item.id}`, kind: "Legacy (2014)", name: item.name, img: item.img, checked: false,
+        reason: "Its source is the 2014 rules; this character's class is 2024.",
         remove: removeItem(item)
       });
     }

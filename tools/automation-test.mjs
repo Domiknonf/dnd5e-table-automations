@@ -753,7 +753,8 @@ await test("Cleanup: duplicates, 2014 Ki features, above-level features and orph
     item("f1", "Monk's Focus", "monks-focus"),
     item("s1", "Stunning Strike", "stunning-strike"),
     item("s2", "Stunning Strike", "stunning-strike", {}, { [MODULE_ID]: { medkit: true } }),
-    item("pt", "Physician's Touch", "physicians-touch", { type: { value: "class", subtype: "ki" } }),
+    item("pt", "Physician's Touch", "physicians-touch", { source: { rules: "2014" } }),
+    item("hh", "Hand of Healing", "hand-of-healing", { type: { value: "class", subtype: "ki" } }),
     item("hf", "Heightened Focus", "heightened-focus", { prerequisites: { level: 10 } })
   ];
   pc.items = Object.assign(list, { has: (id) => list.some(i => i.id === id) });
@@ -768,6 +769,7 @@ await test("Cleanup: duplicates, 2014 Ki features, above-level features and orph
   assert.ok(by["Stunning Strike:Duplicate"], "the non-compendium copy");
   assert.match(by["Stunning Strike:Duplicate"].reason, /kept/);
   assert.ok(by["Physician's Touch:Legacy (2014)"]);
+  assert.ok(!found.some(f => f.name === "Hand of Healing"), "a 2024 Ki Ability is not legacy");
   assert.equal(by["Heightened Focus:Above level"].checked, false, "not ticked by default");
   assert.ok(by["Old:Orphaned effect"] && by["Gone item:Orphaned effect"]);
   assert.equal(found.length, 5, JSON.stringify(found.map(f => f.name)));

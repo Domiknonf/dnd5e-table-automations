@@ -9,7 +9,7 @@ Made to be played together with
 which it requires: what an automation takes away from a creature (a reaction,
 Multiattack) shows up on the HUD's bar.
 
-**Foundry v13–v14** · **dnd5e 5.x–6.x** · requires the HUD **1.24.0+** · MIT · `0.5.1`
+**Foundry v13–v14** · **dnd5e 5.x–6.x** · requires the HUD **1.24.0+** · MIT · `0.5.2`
 
 ## Compatibility
 
@@ -258,8 +258,9 @@ left over on that character, each with the reason, and removes only what you tic
 
 - **Duplicate** features with the same identifier (this module's compendium version is
   kept, else the 2024 one, else the first).
-- **Legacy (2014)** features on a 2024 character, such as an old *Ki* feature next to
-  Monk's Focus.
+- **Legacy (2014)** features (source rules 2014) on a 2024 character - not ticked by
+  default. dnd5e's own 2024 monk features are labelled "Ki Ability" too, so that label
+  says nothing.
 - **Above level**: class features whose prerequisite level is above the class level
   (not ticked by default - you may have given it on purpose).
 - **Orphaned effects**: from an item that is no longer there, from an automation that
