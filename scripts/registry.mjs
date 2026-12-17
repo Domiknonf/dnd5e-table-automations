@@ -60,6 +60,11 @@ export function registerAutomations(list) {
   }
 }
 
+/** The ids of every automation registered - what an effect's `automation` flag may name. */
+export function automationIds() {
+  return new Set(registered.keys());
+}
+
 /** Every automation's own api, by id - for macros and the console. */
 export function automationApi() {
   const api = {};

@@ -724,4 +724,42 @@ await test("Uncanny Metabolism: asked at initiative while a use is left, used on
   assert.equal(dialogs.length, 1, "used up: not asked");
 });
 
+await test("Cleanup: duplicates, 2014 Ki features, above-level features and orphaned effects - nothing removed by itself", async () => {
+  const { findLeftovers } = await import(pathToFileURL(path.resolve("scripts/automations/character-cleanup.mjs")).href);
+  const pc = makeActor({ name: "Artimus", feature: false });
+  pc.system.details = { level: 6 };
+  const deleted = [];
+  const item = (id, name, identifier, system = {}, flags = {}) => ({
+    id, name, identifier, type: "feat", img: "", flags,
+    system: { source: { rules: "2024" }, type: { value: "class" }, requirements: "Monk", prerequisites: {}, ...system },
+    delete: async () => deleted.push(id)
+  });
+  const list = [
+    { id: "cls", name: "Monk", type: "class", identifier: "monk", system: { levels: 6, source: { rules: "2024" } }, flags: {} },
+    item("f1", "Monk's Focus", "monks-focus"),
+    item("s1", "Stunning Strike", "stunning-strike"),
+    item("s2", "Stunning Strike", "stunning-strike", {}, { [MODULE_ID]: { medkit: true } }),
+    item("pt", "Physician's Touch", "physicians-touch", { type: { value: "class", subtype: "ki" } }),
+    item("hf", "Heightened Focus", "heightened-focus", { prerequisites: { level: 10 } })
+  ];
+  pc.items = Object.assign(list, { has: (id) => list.some(i => i.id === id) });
+  await pc.createEmbeddedDocuments("ActiveEffect", [
+    { name: "Old", flags: { [MODULE_ID]: { automation: "monkHandOfHarm" } } },
+    { name: "Gone item", origin: `${pc.uuid}.Item.zzz` },
+    { name: "Fine", origin: `${pc.uuid}.Item.f1` }
+  ]);
+  for (const e of pc.effects) e.delete = async () => deleted.push(e.name);
+  const found = findLeftovers(pc);
+  const by = Object.fromEntries(found.map(f => [f.name + ":" + f.kind, f]));
+  assert.ok(by["Stunning Strike:Duplicate"], "the non-compendium copy");
+  assert.match(by["Stunning Strike:Duplicate"].reason, /kept/);
+  assert.ok(by["Physician's Touch:Legacy (2014)"]);
+  assert.equal(by["Heightened Focus:Above level"].checked, false, "not ticked by default");
+  assert.ok(by["Old:Orphaned effect"] && by["Gone item:Orphaned effect"]);
+  assert.equal(found.length, 5, JSON.stringify(found.map(f => f.name)));
+  assert.deepEqual(deleted, [], "finding removes nothing");
+  await by["Old:Orphaned effect"].remove();
+  assert.deepEqual(deleted, ["Old"]);
+});
+
 console.log(`\n${passed} passed`);

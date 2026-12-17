@@ -231,6 +231,22 @@ HUD's gate lets the second action through. (The HUD did this itself by the featu
 name up to 1.22.) Found as `action-surge`, or by the name with a use count after it.
 Only in a running encounter.
 
+## Character cleanup (GM)
+
+A **Clean up** button in the header of every character sheet (GM only) lists what is
+left over on that character, each with the reason, and removes only what you tick:
+
+- **Duplicate** features with the same identifier (this module's compendium version is
+  kept, else the 2024 one, else the first).
+- **Legacy (2014)** features on a 2024 character, such as an old *Ki* feature next to
+  Monk's Focus.
+- **Above level**: class features whose prerequisite level is above the class level
+  (not ticked by default - you may have given it on purpose).
+- **Orphaned effects**: from an item that is no longer there, from an automation that
+  no longer exists, or turn-timed effects of this module outside an encounter.
+
+By hand: `game.modules.get("dnd5e-table-automations").api.characterCleanup.open(actor)`.
+
 ## In CPR's Medkit
 
 The module brings a compendium, **Table Automations: Class Features**, with the dnd5e

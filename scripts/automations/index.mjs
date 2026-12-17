@@ -16,6 +16,7 @@ import symbioticEntity from "./symbiotic-entity.mjs";
 import wildCompanion from "./wild-companion.mjs";
 import fungalInfestation from "./fungal-infestation.mjs";
 import darkOnesBlessing from "./dark-ones-blessing.mjs";
+import characterCleanup from "./character-cleanup.mjs";
 
 export default [
   froghemothShockSusceptibility,
@@ -28,5 +29,6 @@ export default [
   symbioticEntity,
   wildCompanion,
   fungalInfestation,
-  darkOnesBlessing
+  darkOnesBlessing,
+  characterCleanup
 ];
