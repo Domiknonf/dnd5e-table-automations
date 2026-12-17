@@ -2,6 +2,7 @@ import { MODULE_ID, HUD_ID } from "../const.mjs";
 import { untilEndOfNextTurn } from "../lib/next-turn.mjs";
 import { featureOf, combatantOf } from "../lib/actors.mjs";
 import { focusPool } from "./monk-uncanny-metabolism.mjs";
+import { esc, header, option, body, budget } from "../lib/choice-dialog.mjs";
 
 /**
  * Monk - everything that happens ON an Unarmed Strike hit, in ONE question (2024):
@@ -157,42 +158,79 @@ const forceChosen = (actor) => actor.getFlag?.(MODULE_ID, FORCE_FLAG) !== false;
  */
 async function ask(actor, target) {
   const left = focusLeft(actor);
+  const max = Number(focusPool(actor)?.system?.uses?.max) || left;
   const stunItem = featureOf(actor, STUN);
   const harmItem = featureOf(actor, HARM);
-  const canStun = !!activityOf(stunItem, "save") && left >= 1 && !usedThisTurn(actor, STUN);
-  const canHarm = !!activityOf(harmItem, "damage") && left >= 1 && !usedThisTurn(actor, HARM);
+  const stunWhy = !activityOf(stunItem, "save") ? null
+    : usedThisTurn(actor, STUN) ? "Already used this turn." : left < 1 ? "No Focus Points left." : "";
+  const harmWhy = !activityOf(harmItem, "damage") ? null
+    : usedThisTurn(actor, HARM) ? "Already used this turn." : left < 1 ? "No Focus Points left." : "";
+  const canStun = stunWhy === "";
+  const canHarm = harmWhy === "";
   if (!canStun && !canHarm) return null;
   warnPremade(stunItem);
   warnPremade(harmItem);
-  const empowered = !!featureOf(actor, EMPOWERED);
-  const touch = canHarm && !!featureOf(actor, TOUCH);
+  const empItem = featureOf(actor, EMPOWERED);
+  const touchItem = harmWhy !== null ? featureOf(actor, TOUCH) : null;
 
-  const esc = (t) => (foundry.utils.escapeHTML ?? Handlebars.escapeExpression)(String(t ?? ""));
-  const row = (name, label, checked = false) =>
-    `<label class="checkbox" style="display:flex;gap:.5em;align-items:center">
-      <input type="checkbox" name="${name}" ${checked ? "checked" : ""}> ${label}</label>`;
-  const content = `<p>${esc(actor.name)} hit <strong>${esc(target.name)}</strong> with an Unarmed Strike.
-      Focus Points left: <strong>${left}</strong>.</p>`
-    + (canStun ? row("stun", "<strong>Stunning Strike</strong> (1 FP): Constitution save or Stunned") : "")
-    + (canHarm ? row("harm", "<strong>Hand of Harm</strong> (1 FP): extra Necrotic damage") : "")
-    + (touch ? row("poison", "&nbsp;&nbsp;with <strong>Physician's Touch</strong>: also Poisoned until the end of your next turn", true) : "")
-    + (empowered ? row("force", "<strong>Empowered Strikes</strong>: this strike deals Force damage", forceChosen(actor)) : "")
-    + (canStun && canHarm && left < 2 ? `<p><em>Only 1 Focus Point: tick one of the two.</em></p>` : "");
+  // The numbers as the table says them.
+  const data = actor.getRollData?.() ?? {};
+  const faces = Number(data.scale?.monk?.die?.faces ?? data.scale?.monk?.["martial-arts"]?.faces) || 6;
+  const wis = Number(actor.system?.abilities?.wis?.mod) || 0;
+  const dc = 8 + (Number(actor.system?.attributes?.prof) || 0) + wis;
+  const signed = (n) => (n < 0 ? `- ${-n}` : `+ ${n}`);
+  const name = esc(target.name);
+
+  const options = [];
+  if (stunWhy !== null) options.push(option({
+    name: "stun", img: stunItem.img, title: "Stunning Strike", cost: 1, why: stunWhy || null,
+    effect: `DC ${dc} Constitution save. Fail: <strong>Stunned</strong> until the start of your next turn. `
+      + `Success: Speed halved and the next attack against it has Advantage.`
+  }));
+  if (harmWhy !== null) options.push(option({
+    name: "harm", img: harmItem.img, title: "Hand of Harm", cost: 1, why: harmWhy || null,
+    effect: `<strong>+1d${faces} ${signed(wis)} Necrotic</strong> damage to ${name}.`
+  }));
+  if (touchItem) options.push(option({
+    name: "poison", sub: true, title: "Physician's Touch", cost: "with Hand of Harm", checked: true,
+    why: harmWhy || null,
+    effect: `${name} is also <strong>Poisoned</strong> until the end of your next turn.`
+  }));
+  if (empItem) options.push(option({
+    name: "force", img: empItem.img, title: "Empowered Strikes", cost: 0, checked: forceChosen(actor),
+    effect: `This strike deals <strong>Force</strong> damage instead of its normal type. Remembered for the next strikes.`
+  }));
+  const content = body(
+    header({
+      img: target.document?.texture?.src ?? target.actor?.img, title: `${esc(actor.name)} hits ${name}`,
+      sub: "Unarmed Strike - add a technique before the damage is rolled",
+      points: { left, max }
+    }),
+    options,
+    left < 2 && canStun && canHarm ? "One Focus Point left: pick one of the two." : ""
+  );
 
   const answer = await foundry.applications.api.DialogV2.wait({
     window: { title: "Unarmed Strike: on a hit", icon: "fa-solid fa-hand-fist" },
+    position: { width: 460 },
     content,
+    render: budget(left, { poison: "harm" }),
     rejectClose: false,
-    buttons: [{
-      action: "ok", label: "Continue", icon: "fa-solid fa-check", default: true,
-      callback: (event, button) => {
-        const el = button.form?.elements ?? {};
-        return {
-          stun: !!el.stun?.checked, harm: !!el.harm?.checked,
-          poison: !!el.poison?.checked, force: el.force ? !!el.force.checked : null
-        };
-      }
-    }]
+    buttons: [
+      {
+        action: "ok", label: "Strike", icon: "fa-solid fa-hand-fist", default: true,
+        callback: (event, button) => {
+          const el = button.form?.elements ?? {};
+          return {
+            stun: !!el.stun?.checked && !el.stun.disabled, harm: !!el.harm?.checked && !el.harm.disabled,
+            poison: !!el.poison?.checked, force: el.force ? !!el.force.checked : null
+          };
+        }
+      },
+      { action: "plain", label: "Just the strike", icon: "fa-solid fa-xmark",
+        callback: (event, button) => ({ stun: false, harm: false, poison: false,
+          force: button.form?.elements?.force ? !!button.form.elements.force.checked : null }) }
+    ]
   });
   if (!answer || typeof answer !== "object") return null;
   if (answer.force !== null && answer.force !== forceChosen(actor)) {
@@ -200,7 +238,7 @@ async function ask(actor, target) {
   }
   // Two ticked on one point: the first one wins, as it would at the table.
   if (answer.stun && answer.harm && left < 2) answer.harm = false;
-  return answer;
+  return answer.stun || answer.harm ? answer : null;
 }
 
 /* -------------------------------------------- */

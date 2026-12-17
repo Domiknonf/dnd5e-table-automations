@@ -9,7 +9,7 @@ Made to be played together with
 which it requires: what an automation takes away from a creature (a reaction,
 Multiattack) shows up on the HUD's bar.
 
-**Foundry v13–v14** · **dnd5e 5.x–6.x** · requires the HUD **1.24.0+** · MIT · `0.5.0`
+**Foundry v13–v14** · **dnd5e 5.x–6.x** · requires the HUD **1.24.0+** · MIT · `0.5.1`
 
 ## Compatibility
 

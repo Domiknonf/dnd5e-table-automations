@@ -1,4 +1,5 @@
 import { MODULE_ID } from "../const.mjs";
+import { esc, header, body } from "../lib/choice-dialog.mjs";
 
 /**
  * Monk - Uncanny Metabolism (2024):
@@ -110,11 +111,27 @@ async function offer(combatant, userId) {
   asked.add(key);
   const activity = item.system.activities?.contents?.[0];
   if (!activity) return;
-  const esc = (t) => (foundry.utils.escapeHTML ?? Handlebars.escapeExpression)(String(t ?? ""));
+  const pool = focusPool(actor)?.system?.uses ?? {};
+  const max = Number(pool.max) || 0;
+  const left = pool.value ?? (max - (Number(pool.spent) || 0));
+  const data = actor.getRollData?.() ?? {};
+  const faces = Number(data.scale?.monk?.die?.faces ?? data.scale?.monk?.["martial-arts"]?.faces) || 6;
+  const level = Number(actor.items.find(i => i.type === "class" && i.identifier === "monk")?.system?.levels)
+    || Number(actor.system?.details?.level) || 0;
+  const content = body(
+    header({
+      img: item.img, title: "Use Uncanny Metabolism?", sub: `${esc(actor.name)} rolled initiative.`,
+      points: max ? { left: Number(left) || 0, max } : null
+    }),
+    [],
+    `Regain <strong>all Focus Points</strong> and heal <strong>1d${faces} + ${level}</strong> Hit Points. Once per Long Rest.`
+  );
   const yes = await foundry.applications.api.DialogV2.confirm({
     window: { title: "Uncanny Metabolism", icon: "fa-solid fa-heart-pulse" },
-    content: `<p>${esc(actor.name)} rolled initiative. Use <strong>Uncanny Metabolism</strong>?
-      It regains all Focus Points and heals (Martial Arts die + Monk level). Once per Long Rest.</p>`,
+    position: { width: 420 },
+    content,
+    yes: { label: "Use it", icon: "fa-solid fa-check" },
+    no: { label: "Not now", icon: "fa-solid fa-xmark" },
     rejectClose: false
   });
   if (yes !== true) return;

@@ -1,6 +1,7 @@
 import { MODULE_ID } from "../const.mjs";
 import { tokenDistance } from "../lib/zero-hp.mjs";
 import { focusPool } from "./monk-uncanny-metabolism.mjs";
+import { esc, header, option, body } from "../lib/choice-dialog.mjs";
 
 /**
  * Monk - Deflect Attacks, the redirect (2024):
@@ -112,7 +113,7 @@ async function offer(token, type, ranged) {
   const reach = ranged ? 60 : 5;
   const candidates = [...(scene?.tokens ?? [])]
     .filter(t => t.id !== token.id && t.actor && !t.hidden)
-    .map(t => ({ id: t.id, name: t.name, distance: tokenDistance(scene, t, token) }))
+    .map(t => ({ id: t.id, name: t.name, img: t.texture?.src ?? t.actor?.img, distance: tokenDistance(scene, t, token) }))
     .filter(c => c.distance <= reach)
     .sort((a, b) => a.distance - b.distance);
   if (!candidates.length) return;
@@ -121,7 +122,11 @@ async function offer(token, type, ranged) {
   const faces = Number(data.scale?.monk?.die?.faces ?? data.scale?.monk?.["martial-arts"]?.faces) || 6;
   const dex = Number(monk.system?.abilities?.dex?.mod) || 0;
   const dc = 8 + (Number(monk.system?.attributes?.prof) || 0) + (Number(monk.system?.abilities?.wis?.mod) || 0);
-  const request = { monkName: monk.name, candidates, dc, formula: `2d${faces} + ${dex}`, type, reach };
+  const left = focusLeft(monk);
+  const request = {
+    monkName: monk.name, monkImg: token.texture?.src ?? monk.img, candidates, dc, formula: `2d${faces} + ${dex}`, type, reach,
+    points: { left, max: Number(focusPool(monk)?.system?.uses?.max) || left }
+  };
 
   const player = (game.users ?? [])
     .filter(u => u.active && !u.isGM && monk.testUserPermission(u, "OWNER"))
@@ -142,21 +147,26 @@ function answerAsk(request) {
   return ask(request ?? {});
 }
 
-async function ask({ monkName, candidates = [], dc, formula, type, reach }) {
-  const esc = (t) => (foundry.utils.escapeHTML ?? Handlebars.escapeExpression)(String(t ?? ""));
-  const rows = candidates.map((c, i) => `
-    <label style="display:flex;gap:.5em;align-items:center">
-      <input type="radio" name="target" value="${esc(c.id)}" ${i === 0 ? "checked" : ""}>
-      ${esc(c.name)} <span style="opacity:.7">(${esc(c.distance)} ft)</span></label>`).join("");
+async function ask({ monkName, monkImg, candidates = [], dc, formula, type, reach, points }) {
+  const content = body(
+    header({
+      img: monkImg, title: `${esc(monkName)} deflects the attack to 0`,
+      sub: `Redirect it for 1 Focus Point? Pick a creature within ${esc(reach)} ft.`, points
+    }),
+    candidates.map((c, i) => option({
+      type: "radio", name: "target", value: c.id, img: c.img, title: esc(c.name), cost: `${c.distance} ft`,
+      checked: i === 0,
+      effect: `DC ${esc(dc)} Dexterity save. Fail: <strong>${esc(formula)} ${esc(type)}</strong> damage.`
+    }))
+  );
   const answer = await foundry.applications.api.DialogV2.wait({
     window: { title: "Deflect Attacks: redirect", icon: "fa-solid fa-hand" },
-    content: `<p>${esc(monkName)} reduced the attack to 0. Spend <strong>1 Focus Point</strong> to redirect it?
-      The creature makes a DC ${esc(dc)} Dexterity save or takes ${esc(formula)} ${esc(type)} damage
-      (within ${esc(reach)} ft).</p>${rows}`,
+    position: { width: 440 },
+    content,
     rejectClose: false,
     buttons: [
       {
-        action: "redirect", label: "Redirect", icon: "fa-solid fa-check", default: true,
+        action: "redirect", label: "Redirect (1 FP)", icon: "fa-solid fa-share", default: true,
         callback: (event, button) => button.form?.elements?.target?.value ?? null
       },
       { action: "no", label: "Not now", icon: "fa-solid fa-xmark" }

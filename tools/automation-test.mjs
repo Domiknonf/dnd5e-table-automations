@@ -660,7 +660,7 @@ await test("On a hit: nothing asked on a miss, for another item, or without Focu
   const poor = makeMercyMonk({ spent: 5 });
   dialogAnswer = { stun: true, harm: true, poison: false, force: true };
   await strike(hitWorkflow(poor, goblin));
-  assert.match(dialogs[0].content, /Only 1 Focus Point/);
+  assert.match(dialogs[0].content, /One Focus Point left/);
   assert.deepEqual(poor.used, ["stunning-strike"], "the second one is dropped");
 
   dialogs.length = 0;
@@ -726,7 +726,7 @@ await test("Uncanny Metabolism: asked at initiative while a use is left, used on
   Hooks.callAll("updateCombatant", combatant, { initiative: 14 }, {}, "gm");
   await settle();
   assert.equal(dialogs.length, 1);
-  assert.match(dialogs[0].content, /Use <strong>Uncanny Metabolism<\/strong>\?/);
+  assert.match(dialogs[0].content, /Use Uncanny Metabolism\?/);
   assert.deepEqual(used, ["um"]);
   Hooks.callAll("updateCombatant", combatant, { initiative: 14 }, {}, "gm");
   Hooks.callAll("updateCombatant", combatant, { hidden: true }, {}, "gm");
