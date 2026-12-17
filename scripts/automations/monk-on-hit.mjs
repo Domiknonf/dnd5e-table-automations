@@ -130,7 +130,12 @@ function activityOf(item, type) {
 /** A premade's own automation on the item would ask a second time: say so, once. */
 function warnPremade(item) {
   if (!item || warned.has(item.uuid)) return;
-  const premade = item.flags?.["chris-premades"]?.info || item.flags?.["gambits-premades"];
+  // The Medkit stamps its own info flag on EVERY item it swaps in, ours included: an
+  // item carrying this module's marker is ours, whatever else it carries.
+  if (item.flags?.[MODULE_ID]?.medkit) return;
+  const info = item.flags?.["chris-premades"]?.info;
+  if (info && JSON.stringify(info).includes(MODULE_ID)) return;
+  const premade = info || item.flags?.["gambits-premades"];
   if (!premade) return;
   warned.add(item.uuid);
   ui.notifications.warn(`${item.name} still carries a premade automation and may ask again. Replace it in the Medkit with the D&D 5e Table Automations version.`, { permanent: true });
