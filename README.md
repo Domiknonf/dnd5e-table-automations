@@ -9,7 +9,7 @@ Made to be played together with
 which it requires: what an automation takes away from a creature (a reaction,
 Multiattack) shows up on the HUD's bar.
 
-**Foundry v13–v14** · **dnd5e 5.x–6.x** · requires the HUD **1.24.0+** · MIT · `0.5.4`
+**Foundry v13–v14** · **dnd5e 5.x–6.x** · requires the HUD **1.24.0+** · MIT · `0.6.0`
 
 ## Compatibility
 
@@ -211,6 +211,11 @@ off starts on again here). The first two fire when a creature drops to 0 HP:
 
   Choosing the creature and the GM's help for players are the summon's own; see the HUD's
   [Summons](https://github.com/Domiknonf/dnd5e-hud-to-rule-them-all#summons).
+
+- **Resourceful** (*Human: Resourceful*) — a creature with Resourceful (Human, Player's
+  Handbook 2024) gains **Heroic Inspiration** when it finishes a Long Rest. It is written
+  with the rest's own update, by the client that rests. A short rest gives nothing;
+  the feature is found as an item identified as `resourceful`.
 
 The limits:
 

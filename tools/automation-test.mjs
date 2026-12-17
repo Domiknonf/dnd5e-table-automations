@@ -943,4 +943,25 @@ await test("Deflect redirect dialog: the ticked creature is targeted on the map,
   delete globalThis.canvas;
 });
 
+await test("Resourceful: a long rest grants Heroic Inspiration, a short rest does not", async () => {
+  assert.equal(game.settings.get(MODULE_ID, "humanResourceful"), true);
+  const human = (has = true, inspiration = false) => ({
+    system: { attributes: { inspiration } },
+    items: has ? [{ identifier: "resourceful" }] : []
+  });
+  const rest = (actor, type) => {
+    const result = { type, longRest: type === "long", updateData: { "system.attributes.hp.value": 10 } };
+    assert.equal(Hooks.call("dnd5e.preRestCompleted", actor, result, { type }), true, "the rest goes on");
+    return result.updateData;
+  };
+  assert.equal(rest(human(), "long")["system.attributes.inspiration"], true);
+  assert.equal(rest(human(), "long")["system.attributes.hp.value"], 10, "the rest's own update is kept");
+  assert.equal(rest(human(), "short")["system.attributes.inspiration"], undefined);
+  assert.equal(rest(human(false), "long")["system.attributes.inspiration"], undefined, "no feature, nothing");
+  assert.equal(rest(human(true, true), "long")["system.attributes.inspiration"], undefined, "already inspired");
+  game.settings.set(MODULE_ID, "humanResourceful", false);
+  assert.equal(rest(human(), "long")["system.attributes.inspiration"], undefined, "switched off");
+  game.settings.set(MODULE_ID, "humanResourceful", true);
+});
+
 console.log(`\n${passed} passed`);
