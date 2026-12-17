@@ -9,7 +9,7 @@ Made to be played together with
 which it requires: what an automation takes away from a creature (a reaction,
 Multiattack) shows up on the HUD's bar.
 
-**Foundry v13–v14** · **dnd5e 5.x–6.x** · requires the HUD **1.22.0+** · MIT · `0.2.1`
+**Foundry v13–v14** · **dnd5e 5.x–6.x** · requires the HUD **1.23.0+** · MIT · `0.3.0`
 
 ## Compatibility
 
@@ -17,7 +17,7 @@ Multiattack) shows up on the HUD's bar.
 | --- | --- |
 | Foundry VTT | 13–14 (verified 14.371) |
 | dnd5e system | 5.0.0+ (verified 6.1.2) |
-| Requires | [A DnD 5e HUD To Rule Them All](https://github.com/Domiknonf/dnd5e-hud-to-rule-them-all) 1.22.0+ |
+| Requires | [A DnD 5e HUD To Rule Them All](https://github.com/Domiknonf/dnd5e-hud-to-rule-them-all) 1.23.0+ |
 
 Plays alongside Midi QoL, DAE and Times Up. The effects this module makes carry no
 duration of their own, so neither DAE nor Times Up ends them early; the module ends
@@ -72,6 +72,42 @@ The details:
     .froghemothShockSusceptibility.apply(canvas.tokens.controlled[0].actor);
   ```
 
+### Monk: Flurry of Blows
+
+> You can expend 1 Focus Point to make two Unarmed Strikes as a Bonus Action.
+
+dnd5e's Flurry of Blows spends the point and posts a card; the strikes themselves are
+made with Unarmed Strike, which the sheet calls an Action. After Flurry of Blows the
+monk gets an effect *Flurry of Blows* until the end of the turn, which tells the HUD
+(its `freeUses` flag) that the next **two Unarmed Strikes cost no action** — three with
+Heightened Focus. The HUD rings the Unarmed Strike slot with the number left and shows
+a notice; a strike it takes is not one of the Extra Attacks either.
+
+**Warrior of Mercy:** *Hand of Healing* is on that list too, at most once. Used while
+the HUD still owes a strike, it costs **no action and no Focus Point** — the use goes
+through with dnd5e's consumption switched off. Whether a strike is left is read from
+the HUD's own count, so both modules agree on which use is the free one.
+
+- Found by identifier: the activity of `monks-focus` whose name starts with *Flurry of
+  Blows*, or an item `flurry-of-blows`. Strikes: `unarmed-strike`; healing:
+  `hand-of-healing`.
+- Only in a running encounter. The effect goes at the end of the monk's turn (needs a GM
+  online) or with the encounter.
+- A premade Flurry that rolls the two attacks by itself uses up both free strikes on
+  its own, so Hand of Healing cannot replace one. Use dnd5e's own Monk's Focus for it.
+- By hand: `game.modules.get("dnd5e-table-automations").api.monkFlurryOfBlows.apply(actor, 2)`.
+
+### Monk: Uncanny Metabolism refills Focus
+
+dnd5e's Uncanny Metabolism heals and refills Focus through a consumption target that
+points at Monk's Focus. That link only exists if Monk's Focus was on the sheet before
+Uncanny Metabolism arrived, so some sheets heal and leave the points spent. With this
+switch on, every use of `uncanny-metabolism` also sets Monk's Focus (or `ki` /
+`focus-points`) back to full. It stays a choice: you use it yourself when you roll
+initiative.
+
+By hand: `game.modules.get("dnd5e-table-automations").api.monkUncannyMetabolism.refill(actor)`.
+
 ## Install
 
 Paste this manifest URL into Foundry's *Install Module* dialog:
@@ -114,9 +150,11 @@ What the helpers in `scripts/lib/` do:
 | --- | --- |
 | `onDamageTaken(listener)` | after damage is applied: `{ actor, amount, types, options }`, with `types` the damage per type after resistance and immunity. Chat-card previews never count. |
 | `untilEndOfNextTurn()`, `rearm()` | the flag that makes an effect end at the end of its creature's next turn, and the update that restarts the count. |
+| `untilEndOfTurn()` | the flag that makes an effect end when its creature's current turn ends (Flurry of Blows). |
 | `change(key, kind, value)` | one effect change (`"add"`, `"multiply"`, …), written for the Foundry version it runs on. |
 | `effectFrom(actor, MODULE_ID, id)` | the effect a given automation put on a creature. |
 | `featureOf(actor, identifier)` | an item by dnd5e identifier. |
+| `combatantOf(actor)` | the creature's combatant in the running encounter, found the way the HUD finds it. |
 | `whisperToGM(actor, html)` | a chat line for the GMs, spoken by the creature. |
 | `displayName(actor)` | the token's name for an unlinked creature, the actor's otherwise. |
 

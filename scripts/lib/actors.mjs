@@ -25,3 +25,17 @@ export function whisperToGM(actor, content) {
     content
   });
 }
+
+/**
+ * The combatant a creature fights as in the running encounter, or null. The token
+ * first - five unlinked goblins share an actor id - then the actor. The same lookup the
+ * HUD makes, so both read the same combatant's flags.
+ */
+export function combatantOf(actor) {
+  const combat = game.combat;
+  if (!actor || !combat) return null;
+  const tokenId = actor.token?.id ?? actor.getActiveTokens?.(false, true)?.[0]?.id;
+  return combat.combatants.find(c => tokenId && c.tokenId === tokenId)
+    ?? combat.combatants.find(c => c.actor?.uuid === actor.uuid)
+    ?? null;
+}

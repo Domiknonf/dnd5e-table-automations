@@ -7,7 +7,11 @@
  * so one dropped in and forgotten is caught before it ships.
  */
 import froghemothShockSusceptibility from "./froghemoth-shock-susceptibility.mjs";
+import monkFlurryOfBlows from "./monk-flurry-of-blows.mjs";
+import monkUncannyMetabolism from "./monk-uncanny-metabolism.mjs";
 
 export default [
-  froghemothShockSusceptibility
+  froghemothShockSusceptibility,
+  monkFlurryOfBlows,
+  monkUncannyMetabolism
 ];

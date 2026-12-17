@@ -30,10 +30,21 @@ import { MODULE_ID } from "../const.mjs";
 
 const FLAG = "expiry";
 const UNTIL = "endOfNextTurn";
+const THIS_TURN = "endOfTurn";
 
 /** The flag value, for `flags[MODULE_ID].expiry` of a new effect. */
 export function untilEndOfNextTurn() {
   return { until: UNTIL, armed: false };
+}
+
+/**
+ * "Until the end of this turn", for something a creature does on its own turn (Flurry
+ * of Blows): the effect goes when the turn of the creature that carries it ends - the
+ * first one, whichever it is. Put on outside combat it lasts until the encounter that
+ * follows ends its first turn, or until removed.
+ */
+export function untilEndOfTurn() {
+  return { until: THIS_TURN };
 }
 
 /** The update that makes an existing effect count from now again. */
@@ -46,8 +57,8 @@ export function registerExpiry() {
   Hooks.on("deleteCombat", onCombatEnd);
 }
 
-const marked = (actor) => [...(actor?.effects ?? [])]
-  .filter(effect => effect.flags?.[MODULE_ID]?.[FLAG]?.until === UNTIL);
+const marked = (actor, until = UNTIL) => [...(actor?.effects ?? [])]
+  .filter(effect => effect.flags?.[MODULE_ID]?.[FLAG]?.until === until);
 
 /**
  * Only forward. The tracker's "previous turn" button fires the same hook, and
@@ -78,9 +89,10 @@ async function onTurnChange(combat, prior, current) {
 }
 
 async function expire(actor) {
-  const ids = marked(actor)
-    .filter(effect => effect.flags[MODULE_ID][FLAG].armed)
-    .map(effect => effect.id);
+  const ids = [
+    ...marked(actor).filter(effect => effect.flags[MODULE_ID][FLAG].armed),
+    ...marked(actor, THIS_TURN)
+  ].map(effect => effect.id);
   if (ids.length) await actor.deleteEmbeddedDocuments("ActiveEffect", ids);
 }
 
@@ -96,7 +108,7 @@ async function onCombatEnd(combat) {
   if (!game.user.isActiveGM) return;
   for (const combatant of combat.combatants ?? []) {
     const actor = combatant.actor;
-    const ids = marked(actor).map(effect => effect.id);
+    const ids = [...marked(actor), ...marked(actor, THIS_TURN)].map(effect => effect.id);
     if (!ids.length) continue;
     try {
       await actor.deleteEmbeddedDocuments("ActiveEffect", ids);

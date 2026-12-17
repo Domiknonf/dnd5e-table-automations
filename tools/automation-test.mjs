@@ -397,4 +397,128 @@ await test("the api puts it on by hand", async () => {
   assert.equal(shocks(frog).length, 1);
 });
 
+
+/* ------------------------------------------------------------------ */
+/*  Monk                                                               */
+/* ------------------------------------------------------------------ */
+
+/** A monk: Monk's Focus with uses, Unarmed Strike, optionally Hand of Healing. */
+function makeMonk({ healing = true, spent = 2 } = {}) {
+  const monk = makeActor({ name: "Artimus", feature: false });
+  const focus = {
+    identifier: "monks-focus", name: "Monk's Focus", uuid: "Item.focus",
+    system: { uses: { max: 6, spent } },
+    async update(changes) { for (const [k, v] of Object.entries(changes)) setPath(this, k, v); }
+  };
+  monk.items = [
+    focus,
+    { identifier: "unarmed-strike", name: "Unarmed Strike", uuid: "Item.us" },
+    { identifier: "uncanny-metabolism", name: "Uncanny Metabolism", uuid: "Item.um" },
+    ...(healing ? [{ identifier: "hand-of-healing", name: "Hand of Healing", uuid: "Item.hoh" }] : [])
+  ];
+  return monk;
+}
+const itemOf = (actor, id) => actor.items.find(i => i.identifier === id);
+const activityOf = (actor, id, name = "") => ({ actor, item: itemOf(actor, id), name, img: "a.svg" });
+const flurries = (actor) => [...actor.effects].filter(e => e.flags?.[MODULE_ID]?.automation === "monkFlurryOfBlows");
+
+/** An encounter with this monk in it, whose combatant carries the HUD's economy flag. */
+function encounter(monk, freeUsed = {}) {
+  const combatant = { id: "c0", actor: monk, tokenId: null, flags: { [HUD_ID]: { economy: { freeUsed } } } };
+  game.combat = { started: true, combatants: { find: (fn) => [combatant].find(fn) } };
+  return combatant;
+}
+
+await test("Flurry of Blows: an effect that gives the HUD two free strikes, one of them Hand of Healing", async () => {
+  const monk = makeMonk();
+  encounter(monk);
+  Hooks.callAll("dnd5e.postUseActivity", activityOf(monk, "monks-focus", "Flurry of Blows"));
+  await settle();
+  const [effect] = flurries(monk);
+  assert.ok(effect);
+  assert.deepEqual(effect.flags[HUD_ID].freeUses, {
+    count: 2, items: ["unarmed-strike", "hand-of-healing"], limits: { "hand-of-healing": 1 },
+    note: "2 Unarmed Strikes, no action"
+  });
+  assert.deepEqual(effect.flags[MODULE_ID].expiry, { until: "endOfTurn" });
+  game.combat = null;
+});
+
+await test("Flurry of Blows: three with Heightened Focus, no healing without the feature, nothing out of combat", async () => {
+  const monk = makeMonk({ healing: false });
+  Hooks.callAll("dnd5e.postUseActivity", activityOf(monk, "monks-focus", "Flurry of Blows"));
+  await settle();
+  assert.equal(flurries(monk).length, 0, "out of combat");
+  encounter(monk);
+  Hooks.callAll("dnd5e.postUseActivity", activityOf(monk, "monks-focus", "Patient Defense"));
+  await settle();
+  assert.equal(flurries(monk).length, 0, "another activity of Monk's Focus");
+  Hooks.callAll("dnd5e.postUseActivity", activityOf(monk, "monks-focus", "Flurry of Blows (Heightened)"));
+  await settle();
+  const [effect] = flurries(monk);
+  assert.equal(effect.flags[HUD_ID].freeUses.count, 3);
+  assert.deepEqual(effect.flags[HUD_ID].freeUses.items, ["unarmed-strike"]);
+  game.combat = null;
+});
+
+await test("Flurry of Blows: gone at the end of the monk's turn, a second one replaces the first", async () => {
+  const pc = makeActor({ name: "Wizard", feature: false });
+  const monk = makeMonk();
+  const combat = makeCombat(monk, pc);
+  encounter(monk);
+  Hooks.callAll("dnd5e.postUseActivity", activityOf(monk, "monks-focus", "Flurry of Blows"));
+  await settle();
+  Hooks.callAll("dnd5e.postUseActivity", activityOf(monk, "monks-focus", "Flurry of Blows"));
+  await settle();
+  assert.equal(flurries(monk).length, 1);
+  await turn(combat, [1, 0], [1, 1]);
+  assert.equal(flurries(monk).length, 0);
+  game.combat = null;
+});
+
+await test("Hand of Healing inside the Flurry costs no Focus Point - while the HUD still owes a strike", async () => {
+  const monk = makeMonk();
+  const combatant = encounter(monk);
+  const usage = () => ({ consume: { action: false, resources: [0], spellSlot: false } });
+  const hoh = activityOf(monk, "hand-of-healing", "Hand of Healing");
+
+  let config = usage();
+  Hooks.call("dnd5e.preUseActivity", hoh, config, {}, {});
+  assert.deepEqual(config.consume.resources, [0], "no Flurry: the point is paid");
+
+  Hooks.callAll("dnd5e.postUseActivity", activityOf(monk, "monks-focus", "Flurry of Blows"));
+  await settle();
+  const effect = flurries(monk)[0];
+  config = usage();
+  Hooks.call("dnd5e.preUseActivity", hoh, config, {}, {});
+  assert.equal(config.consume.resources, false, "inside the Flurry: free");
+
+  combatant.flags[HUD_ID].economy.freeUsed[effect.id] = { n: 1, by: { "hand-of-healing": 1 } };
+  config = usage();
+  Hooks.call("dnd5e.preUseActivity", hoh, config, {}, {});
+  assert.deepEqual(config.consume.resources, [0], "only once per Flurry");
+
+  combatant.flags[HUD_ID].economy.freeUsed[effect.id] = { n: 2, by: { "unarmed-strike": 2 } };
+  config = usage();
+  Hooks.call("dnd5e.preUseActivity", hoh, config, {}, {});
+  assert.deepEqual(config.consume.resources, [0], "both strikes already made");
+
+  const all = { consume: true };
+  combatant.flags[HUD_ID].economy.freeUsed[effect.id] = { n: 0, by: {} };
+  Hooks.call("dnd5e.preUseActivity", hoh, all, {}, {});
+  assert.deepEqual(all.consume, { action: true, spellSlot: true, resources: false }, "'consume everything' minus the points");
+  game.combat = null;
+});
+
+await test("Uncanny Metabolism refills Monk's Focus", async () => {
+  const monk = makeMonk({ spent: 4 });
+  Hooks.callAll("dnd5e.postUseActivity", activityOf(monk, "uncanny-metabolism", "Uncanny Metabolism"));
+  await settle();
+  assert.equal(itemOf(monk, "monks-focus").system.uses.spent, 0);
+  const other = makeMonk({ spent: 3 });
+  Hooks.callAll("dnd5e.postUseActivity", activityOf(other, "unarmed-strike", "Attack"));
+  await settle();
+  assert.equal(itemOf(other, "monks-focus").system.uses.spent, 3, "other features leave it alone");
+});
+
 console.log(`\n${passed} passed`);
