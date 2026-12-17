@@ -48,7 +48,8 @@ globalThis.CONFIG = {
   ActiveEffect: {
     documentClass: { schema: { fields: { changes: { element: { fields: { key: {}, mode: {}, value: {}, priority: {} } } } } } }
   },
-  DND5E: { movementTypes: { burrow: {}, climb: {}, fly: {}, swim: {}, walk: {} } }
+  DND5E: { movementTypes: { burrow: {}, climb: {}, fly: {}, swim: {}, walk: {} } },
+  queries: {}
 };
 globalThis.ChatMessage = {
   getSpeaker: ({ actor }) => ({ alias: actor?.name }),
@@ -70,6 +71,9 @@ function makeActor({ name = "Froghemoth", feature = true, ac = "natural", hp = 1
   const effects = new Map();
   const actor = {
     name, uuid: `Actor.${name}${nextId++}`, isOwner: true, token: null,
+    // Not on any scene: the 0 HP trigger (Fungal Infestation, Dark One's Blessing) has
+    // no token to work from and leaves it alone.
+    getActiveTokens: () => [],
     system: { attributes: { hp: { value: hp }, ac: { calc: ac }, movement: { walk: 30, swim: 30, fly: 0, climb: null } } },
     items: feature
       ? [{ identifier: "shock-susceptibility", name: "Shock Susceptibility", img: "frog.webp", uuid: "Item.shock" },
@@ -519,6 +523,26 @@ await test("Uncanny Metabolism refills Monk's Focus", async () => {
   Hooks.callAll("dnd5e.postUseActivity", activityOf(other, "unarmed-strike", "Attack"));
   await settle();
   assert.equal(itemOf(other, "monks-focus").system.uses.spent, 3, "other features leave it alone");
+});
+
+await test("Action Surge: one more action on the HUD until the end of the turn", async () => {
+  const fighter = makeActor({ name: "Fighter", feature: false });
+  fighter.items = [{ identifier: "action-surge", name: "Action Surge", uuid: "Item.as", img: "as.webp" }];
+  const pc = makeActor({ name: "Wizard", feature: false });
+  const combat = makeCombat(fighter, pc);
+  const use = () => Hooks.callAll("dnd5e.postUseActivity", { actor: fighter, item: fighter.items[0], name: "" });
+  use();
+  await settle();
+  assert.equal(fighter.effects.size, 0, "out of combat: nothing");
+  game.combat = { started: true, combatants: { find: () => null } };
+  use();
+  await settle();
+  const [effect] = [...fighter.effects];
+  assert.deepEqual(effect.flags[HUD_ID].pools, { action: 1 });
+  assert.deepEqual(effect.flags[MODULE_ID].expiry, { until: "endOfTurn" });
+  await turn(combat, [1, 0], [1, 1]);
+  assert.equal(fighter.effects.size, 0, "gone with the turn");
+  game.combat = null;
 });
 
 console.log(`\n${passed} passed`);

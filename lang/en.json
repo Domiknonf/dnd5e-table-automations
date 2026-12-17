@@ -1,0 +1,16 @@
+{
+  "dnd5e-table-automations.automation.fungalInfestation.prompt": "{corpse} just died within 10 feet of {druid}. Spend your reaction and one use of Fungal Infestation to raise it as a zombie?",
+  "dnd5e-table-automations.automation.fungalInfestation.tooLate": "Too late — the moment for Fungal Infestation has passed. Nothing was spent.",
+  "dnd5e-table-automations.automation.fungalInfestation.noSource": "Fungal Infestation: there is no \"Fungal Zombie\" actor, and no Zombie in the compendiums to make one from.",
+  "dnd5e-table-automations.automation.fungalInfestation.tokenName": "Zombie ({corpse})",
+  "dnd5e-table-automations.automation.fungalInfestation.effect": "Obeys {druid} and acts right after them. Can only take the Attack action, with one melee attack. Crumbles to dust after 1 hour — remove the token by hand.",
+  "dnd5e-table-automations.automation.darkOnesBlessing.chat": "{feature}: {value} temporary hit points for felling {corpse}.",
+  "dnd5e-table-automations.automation.symbioticEntity.noWildShape": "{feature}: no use of {wildShape} left.",
+  "dnd5e-table-automations.automation.symbioticEntity.chat": "{feature}: {temp} temporary hit points. For 10 minutes, melee weapon hits deal an extra 1d6 necrotic damage and Halo of Spores rolls its die twice.",
+  "dnd5e-table-automations.automation.symbioticEntity.effect": "Melee weapon attacks deal an extra 1d6 necrotic damage; Halo of Spores rolls its damage die a second time. Ends after 10 minutes, when the temporary hit points are gone, or when Wild Shape is used again.",
+  "dnd5e-table-automations.automation.symbioticEntity.ends.temp": "{feature} ends: the temporary hit points are gone.",
+  "dnd5e-table-automations.automation.symbioticEntity.ends.time": "{feature} ends: the 10 minutes are up.",
+  "dnd5e-table-automations.automation.symbioticEntity.ends.wildShape": "{feature} ends: Wild Shape was used again.",
+  "dnd5e-table-automations.automation.wildCompanion.longRest": "{familiar} disappears: {druid} finished a long rest.",
+  "dnd5e-table-automations.automation.wildCompanion.newForm": "{druid}'s familiar takes a new form: {familiar} becomes {form}."
+}

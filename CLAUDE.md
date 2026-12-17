@@ -39,10 +39,11 @@ HUD counts them in the combatant's economy flag, `freeUsed[effectId] = { n, by }
 module may READ that (Flurry of Blows does, for Hand of Healing), never write it.
 
 The owner wants: the HUD stays a HUD (display, action counting); rules and automations
-live here. Planned: move the HUD's own automations (Fungal Infestation, Dark One's
-Blessing, Symbiotic Entity, Wild Companion, Wild Shape uses, Action Surge) here, and
-make this module selectable as a source in CPR's Medkit (CPR 1.5.x reads any compendium
-listed in its "Additional Compendiums" setting).
+live here. The HUD's own automations (Fungal Infestation, Dark One's Blessing, Symbiotic
+Entity, Wild Companion, Wild Shape uses, Action Surge) moved here with 0.3.0 / HUD 1.23.0.
+Action Surge talks to the HUD through `flags[HUD].pools = { action: 1 }`. Planned: make
+this module selectable as a source in CPR's Medkit (CPR 1.5.x reads any compendium listed
+in its "Additional Compendiums" setting).
 
 ## Checks
 

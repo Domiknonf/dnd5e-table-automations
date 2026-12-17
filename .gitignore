@@ -4,3 +4,5 @@ module.zip
 .idea/
 deploy.sh
 Thumbs.db
+packs/*
+!packs/_source/

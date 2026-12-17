@@ -108,6 +108,123 @@ initiative.
 
 By hand: `game.modules.get("dnd5e-table-automations").api.monkUncannyMetabolism.refill(actor)`.
 
+### Druids and warlocks (moved from the HUD)
+
+These ran inside the HUD up to its version 1.22 and live here since 0.3.0, each behind
+its own switch in this module's settings (on by default; a switch the HUD had turned
+off starts on again here). The first two fire when a creature drops to 0 HP:
+
+- **Fungal Infestation** (*Druid (Spores): Fungal Infestation*) — a Small or Medium beast or
+  humanoid dies within 10 ft of a Circle of Spores druid who still has a use left. The
+  druid's player is asked (the GM, if that player is offline); yes uses the feature's
+  reaction activity like a click on the bar would, so the reaction is booked and the
+  enforcement setting applies. A zombie token with 1 HP then appears where the corpse
+  lay, owned like the druid, on the druid's side, and in combat directly after the
+  druid. It carries a one-hour effect as a reminder — remove it by hand. The corpse is
+  hidden, not deleted, so it can still be looted. The zombie is made from a world actor
+  named *Fungal Zombie*, imported once from the Zombie in the Player's Handbook (or the
+  dnd5e SRD) compendium if it does not exist. Several druids in reach are asked one
+  after the other, closest first, until one says yes.
+- **Dark One's Blessing** (*Warlock (Fiend): Dark One's Blessing*) — when a Fiend warlock drops
+  an enemy to 0 HP, or anyone does within 10 ft of the warlock, the warlock gains
+  temporary hit points (Charisma modifier + warlock level, at least 1) and the chat says
+  so. It costs nothing and asks nobody. "Enemy" means the opposite token disposition:
+  friendly against hostile or secret; neutral tokens are nobody's enemy.
+- **Symbiotic Entity** (*Druid (Spores): Symbiotic Entity*) — the Circle of Spores druid uses
+  the feature (its action, from the bar or the sheet). If the feature's activity does
+  not consume a Wild Shape use itself, the module takes one — and refuses the use with a
+  warning when none is left. The druid gains 4 temporary hit points per druid level
+  (24 at level 6; dnd5e's rule applies, the higher value wins) and a 10-minute effect
+  with the feature's icon. While it is on:
+  - **melee weapon attacks** roll an extra **1d6 necrotic** as a damage roll of its own,
+    not folded into the weapon's slashing, so resistances see necrotic, and a critical
+    hit doubles it like the weapon's dice. Ranged and thrown attacks get nothing. A
+    table whose own effect already adds necrotic damage to melee weapon attacks keeps
+    that and gets no second die;
+  - **Halo of Spores** rolls its damage die a second time (1d4 becomes 1d4 + 1d4, and
+    grows with the druid's level).
+
+  It ends — effect removed, a line in the chat saying why — when those temporary hit
+  points are gone, when the 10 minutes are up on the world clock, or when Wild Shape is
+  used again. Used again while it lasts, it starts a fresh 10 minutes rather than
+  stacking. A Wild Shape form never inherits it. An effect the feature or Midi QoL
+  applies itself counts too and ends with it.
+- **Wild Companion** (*Druid: Wild Companion*) — dnd5e's own item already summons the
+  familiar, with a spell slot or a Wild Shape use, as a Fey, as an action, without the
+  incense. The module adds what the rules say next, and the chat says each time:
+  - **One familiar only.** A familiar summoned through Wild Companion or Find Familiar
+    replaces the druid's old one, from either and on any scene, instead of standing
+    next to it.
+  - **Gone after a long rest.** When the druid finishes a long rest, a familiar from
+    Wild Companion disappears. One from the spell stays.
+
+  Choosing the creature and the GM's help for players are the summon's own; see the HUD's
+  [Summons](https://github.com/Domiknonf/dnd5e-hud-to-rule-them-all#summons).
+
+The limits:
+
+- **No line-of-sight check.** 10 ft is measured edge to edge on the token's own scene,
+  using the world's diagonal rule on square grids; walls are not considered.
+- **Player characters at 0 HP are not dead** — they never feed Fungal Infestation.
+- **Who dealt the blow** is known when Midi QoL or dnd5e's chat card applies the damage.
+  When HP are changed by hand, the creature whose turn it is counts as the attacker.
+- **Nothing happens without a GM online**: the GM's client notices the death, creates
+  the zombie and grants the temporary hit points. Symbiotic Entity is the exception: the
+  player's own client runs the use, and its end runs on the GM's client, or on the
+  owner's when no GM is online.
+- **Symbiotic Entity is found by name** (an item identified as `symbiotic-entity`,
+  Halo of Spores as `halo-of-spores`, Wild Shape as `wild-shape` or by its transform
+  activity). The 10-minute end only notices world actors, which every player character
+  is.
+- **Wild Companion is found by name** too (`wild-companion`, `find-familiar`) and needs
+  dnd5e's summon activity on the item, as the SRD's and the Player's Handbook's have. A
+  familiar is recognised by the item that summoned it, so one placed by hand is left
+  alone. The familiar's tokens are deleted by the GM's client, or by the druid's
+  owner's when no GM is online.
+- **A Wild Shape use that points nowhere** — a feature from one book next to a Wild
+  Shape from another, so dnd5e reports that the item to consume "could not be found" —
+  is pointed at the druid's own Wild Shape for the use: on Symbiotic Entity and Wild
+  Companion always, on any other feature when its target names Wild Shape. The item
+  itself is not changed; the sheet keeps dnd5e's warning until the target is set by
+  hand.
+
+### Druid: Wild Shape uses that point nowhere
+
+A feature that spends a use of Wild Shape names the Wild Shape item in its consumption
+target. dnd5e re-links that only to an item made from the very same compendium entry,
+so a Symbiotic Entity from one book next to a Wild Shape from another (or the SRD's Wild
+Companion next to the Player's Handbook's Wild Shape) stops with *Item configured to be
+consumed … could not be found*. With this switch on, such a target is pointed at the
+druid's own Wild Shape for that one use, in memory; nothing on the item is changed.
+
+### Fighter: Action Surge
+
+Using Action Surge puts an effect *Action Surge* on the fighter until the end of the
+turn, with the HUD flag `pools: { action: 1 }`: a second action pip on the bar, and the
+HUD's gate lets the second action through. (The HUD did this itself by the feature's
+name up to 1.22.) Found as `action-surge`, or by the name with a use count after it.
+Only in a running encounter.
+
+## In CPR's Medkit
+
+The module brings a compendium, **Table Automations: Class Features**, with the dnd5e
+2024 (SRD 5.2) versions of the features its automations are built on: *Monk's Focus*,
+*Uncanny Metabolism* and *Action Surge*. They are dnd5e's own items, unchanged except
+for a marker flag - the automations work on hooks, so any version with the right
+identifier works with them. The compendium is there so that a premade that gets in the
+way (a Flurry of Blows that rolls its two attacks by itself uses up both free strikes)
+can be swapped back from the Medkit.
+
+To offer it there, in Cauldron of Plentiful Resources (CPR) 1.5:
+*Configure Settings → Cauldron of Plentiful Resources → Compendium → Additional
+Compendiums*, add `dnd5e-table-automations.ta-class-features`, and give it the
+priority you want against CPR, Gambit's Premades and the rest (a lower number wins).
+The Medkit on an item then lists it as a source like the others.
+
+The item texts are from the System Reference Document 5.2 by Wizards of the Coast,
+licensed under [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/), as packaged
+in the dnd5e system.
+
 ## Install
 
 Paste this manifest URL into Foundry's *Install Module* dialog:
@@ -119,6 +236,10 @@ https://github.com/Domiknonf/dnd5e-table-automations/releases/latest/download/mo
 Foundry installs the HUD along with it if it is missing.
 
 ## Adding an automation
+
+Compendium items live as YAML in `packs/_source/<pack>/` and are compiled by the release
+workflow (`node tools/build-packs.mjs` after `npm install --no-save
+@foundryvtt/foundryvtt-cli`); the built packs are not in git.
 
 Every automation is one file in `scripts/automations/`, listed once in
 `scripts/automations/index.mjs`. That is all: the file brings its own switch, its own
@@ -156,6 +277,8 @@ What the helpers in `scripts/lib/` do:
 | `featureOf(actor, identifier)` | an item by dnd5e identifier. |
 | `combatantOf(actor)` | the creature's combatant in the running encounter, found the way the HUD finds it. |
 | `whisperToGM(actor, html)` | a chat line for the GMs, spoken by the creature. |
+| `whoEnds(actor)` | the one client that ends something for a creature: the GM's, or the first owner online. |
+| `onZeroHp(name, id, run)` (`lib/zero-hp.mjs`) | a creature just dropped to 0 HP, on the GM's client: `{ actor, token, scene, killerUuid }`; `othersOnScene(event)` and `tokenDistance()` for who stood how close. |
 | `displayName(actor)` | the token's name for an unlinked creature, the actor's otherwise. |
 
 To have the HUD show what an effect takes away, put the HUD's `restrictions` flag on the

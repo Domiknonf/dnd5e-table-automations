@@ -39,3 +39,15 @@ export function combatantOf(actor) {
     ?? combat.combatants.find(c => c.actor?.uuid === actor.uuid)
     ?? null;
 }
+
+/**
+ * The one client that ends something for a creature: the active GM's, or without a
+ * GM online the first of its owners who is (by user id, so every client agrees).
+ */
+export function whoEnds(actor) {
+  const gm = game.users?.activeGM ?? null;
+  if (gm) return gm;
+  return (game.users ?? [])
+    .filter(u => u.active && !u.isGM && actor.testUserPermission(u, "OWNER"))
+    .sort((a, b) => a.id.localeCompare(b.id))[0] ?? null;
+}
