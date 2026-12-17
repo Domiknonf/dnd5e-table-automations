@@ -775,4 +775,30 @@ await test("Cleanup: duplicates, 2014 Ki features, above-level features and orph
   assert.deepEqual(deleted, ["Old"]);
 });
 
+await test("Patient Defense / Step of the Wind put Dodge, Disengage and Dash on the monk", async () => {
+  const monk = makeMonk();
+  monk.system.attributes.movement = { walk: 45, fly: 0 };
+  const use = (name) => Hooks.callAll("dnd5e.postUseActivity", { ...activityOf(monk, "monks-focus", name), effects: [] });
+  use("Patient Defense");
+  await settle();
+  assert.deepEqual([...monk.effects].map(e => e.name), ["Disengage"]);
+  use("Patient Defense (Focus Point)");
+  await settle();
+  assert.deepEqual([...monk.effects].map(e => e.name).sort(), ["Disengage", "Dodge"], "replaced, not doubled");
+  const dodge = [...monk.effects].find(e => e.name === "Dodge");
+  assert.deepEqual(dodge.flags.dae.specialDuration, ["turnStart"]);
+  assert.ok(dodge.changes.some(c => c.key === "flags.midi-qol.grants.disadvantage.attack.all"));
+  use("Step of the Wind (Focus Point)");
+  await settle();
+  const dash = [...monk.effects].find(e => e.name.startsWith("Dash"));
+  assert.match(dash.name, /jump distance doubled/);
+  assert.deepEqual(dash.changes.map(c => [c.key, c.value]), [["system.attributes.movement.walk", "45"]]);
+  assert.deepEqual(dash.flags[MODULE_ID].expiry, { until: "endOfTurn" });
+  const before = monk.effects.size;
+  use("Flurry of Blows");
+  Hooks.callAll("dnd5e.postUseActivity", { ...activityOf(monk, "monks-focus", "Patient Defense"), effects: [{ effect: {} }] });
+  await settle();
+  assert.equal(monk.effects.size, before, "Flurry adds nothing; real activity effects are left to the activity");
+});
+
 console.log(`\n${passed} passed`);
