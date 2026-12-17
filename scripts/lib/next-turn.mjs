@@ -32,9 +32,16 @@ const FLAG = "expiry";
 const UNTIL = "endOfNextTurn";
 const THIS_TURN = "endOfTurn";
 
-/** The flag value, for `flags[MODULE_ID].expiry` of a new effect. */
-export function untilEndOfNextTurn() {
-  return { until: UNTIL, armed: false };
+/**
+ * The flag value, for `flags[MODULE_ID].expiry` of a new effect.
+ *
+ * @param {Actor} [of]  Whose turn counts, when it is not the carrier's: Physician's
+ *   Touch poisons the target "until the end of YOUR next turn" - the monk's. The
+ *   effect sits on the target and is armed and ended by the monk's turns. By uuid, so
+ *   an unlinked token's actor is told apart from its siblings.
+ */
+export function untilEndOfNextTurn(of = null) {
+  return of?.uuid ? { until: UNTIL, armed: false, of: of.uuid } : { until: UNTIL, armed: false };
 }
 
 /**
@@ -57,8 +64,28 @@ export function registerExpiry() {
   Hooks.on("deleteCombat", onCombatEnd);
 }
 
+/** The carrier's own effects of one kind - not those timed by someone else's turns. */
 const marked = (actor, until = UNTIL) => [...(actor?.effects ?? [])]
-  .filter(effect => effect.flags?.[MODULE_ID]?.[FLAG]?.until === until);
+  .filter(effect => effect.flags?.[MODULE_ID]?.[FLAG]?.until === until && !effect.flags[MODULE_ID][FLAG].of);
+
+/**
+ * Effects on anyone in the encounter that run on this creature's turns (`of`), by
+ * the actor that carries them.
+ */
+function timedBy(combat, actor) {
+  const byCarrier = new Map();
+  if (!actor?.uuid) return byCarrier;
+  const seen = new Set();
+  for (const combatant of combat?.combatants ?? []) {
+    const carrier = combatant.actor;
+    if (!carrier || seen.has(carrier.uuid)) continue;
+    seen.add(carrier.uuid);
+    const found = [...(carrier.effects ?? [])]
+      .filter(effect => effect.flags?.[MODULE_ID]?.[FLAG]?.of === actor.uuid);
+    if (found.length) byCarrier.set(carrier, found);
+  }
+  return byCarrier;
+}
 
 /**
  * Only forward. The tracker's "previous turn" button fires the same hook, and
@@ -80,9 +107,15 @@ async function onTurnChange(combat, prior, current) {
   if (!isForward(prior, current)) return;
   try {
     const ended = combat.combatants.get(prior?.combatantId);
-    if (ended?.actor) await expire(ended.actor);
+    if (ended?.actor) {
+      await expire(ended.actor);
+      await expireTimedBy(combat, ended.actor);
+    }
     const started = combat.combatants.get(current?.combatantId);
-    if (started?.actor) await arm(started.actor);
+    if (started?.actor) {
+      await arm(started.actor);
+      await armTimedBy(combat, started.actor);
+    }
   } catch (err) {
     console.error(`${MODULE_ID} | ending "until the end of its next turn" effects failed`, err);
   }
@@ -103,12 +136,29 @@ async function arm(actor) {
   if (updates.length) await actor.updateEmbeddedDocuments("ActiveEffect", updates);
 }
 
+async function expireTimedBy(combat, actor) {
+  for (const [carrier, effects] of timedBy(combat, actor)) {
+    const ids = effects.filter(effect => effect.flags[MODULE_ID][FLAG].armed).map(effect => effect.id);
+    if (ids.length) await carrier.deleteEmbeddedDocuments("ActiveEffect", ids);
+  }
+}
+
+async function armTimedBy(combat, actor) {
+  for (const [carrier, effects] of timedBy(combat, actor)) {
+    const updates = effects.filter(effect => !effect.flags[MODULE_ID][FLAG].armed)
+      .map(effect => ({ _id: effect.id, [`flags.${MODULE_ID}.${FLAG}.armed`]: true }));
+    if (updates.length) await carrier.updateEmbeddedDocuments("ActiveEffect", updates);
+  }
+}
+
 /** No more turns to wait for: everything still waiting goes with the encounter. */
 async function onCombatEnd(combat) {
   if (!game.user.isActiveGM) return;
   for (const combatant of combat.combatants ?? []) {
     const actor = combatant.actor;
-    const ids = [...marked(actor), ...marked(actor, THIS_TURN)].map(effect => effect.id);
+    const ids = [...(actor?.effects ?? [])]
+      .filter(effect => [UNTIL, THIS_TURN].includes(effect.flags?.[MODULE_ID]?.[FLAG]?.until))
+      .map(effect => effect.id);
     if (!ids.length) continue;
     try {
       await actor.deleteEmbeddedDocuments("ActiveEffect", ids);

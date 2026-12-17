@@ -9,7 +9,7 @@ Made to be played together with
 which it requires: what an automation takes away from a creature (a reaction,
 Multiattack) shows up on the HUD's bar.
 
-**Foundry v13–v14** · **dnd5e 5.x–6.x** · requires the HUD **1.23.0+** · MIT · `0.3.0`
+**Foundry v13–v14** · **dnd5e 5.x–6.x** · requires the HUD **1.23.0+** · MIT · `0.3.1`
 
 ## Compatibility
 
@@ -96,6 +96,24 @@ the HUD's own count, so both modules agree on which use is the free one.
 - A premade Flurry that rolls the two attacks by itself uses up both free strikes on
   its own, so Hand of Healing cannot replace one. Use dnd5e's own Monk's Focus for it.
 - By hand: `game.modules.get("dnd5e-table-automations").api.monkFlurryOfBlows.apply(actor, 2)`.
+
+### Monk: Hand of Harm and Physician's Touch (Warrior of Mercy)
+
+dnd5e has no "when you hit" trigger, so the Hand of Harm feature sits on the sheet and
+is never offered. With this switch on (and Midi QoL), after an Unarmed Strike hits and
+deals damage the monk's player gets a question: use Hand of Harm? Yes uses the
+feature's own activity on the creature that was hit, so its damage, its Focus Point and
+its chat card are exactly what the sheet would do. Not asked when no point is left,
+when it was already used this turn (the HUD's once-per-turn stamp), or when the strike
+dealt no damage.
+
+With Physician's Touch (`physicians-touch`) the question has a checkbox, on by default:
+the target is also Poisoned until the end of the **monk's** next turn. The effect sits
+on the target and is ended by the monk's turns.
+
+- The Hand of Harm item needs a damage activity (Martial Arts die + Wisdom, Necrotic,
+  1 Focus Point). The PHB item has one.
+- By hand: `game.modules.get("dnd5e-table-automations").api.monkHandOfHarm.offer(actor, targetToken)`.
 
 ### Monk: Uncanny Metabolism refills Focus
 
