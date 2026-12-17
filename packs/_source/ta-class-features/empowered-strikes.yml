@@ -1,0 +1,50 @@
+_id: phbmnkEmpoweredS
+name: Empowered Strikes
+type: feat
+img: icons/magic/control/buff-strength-muscle-damage-orange.webp
+system:
+  description:
+    value: <p>Whenever you deal damage with your Unarmed Strike, it can deal your choice of Force damage
+      or its normal damage type.</p>
+    chat: ''
+  source:
+    custom: ''
+    rules: '2024'
+    revision: 1
+    license: CC-BY-4.0
+    book: SRD 5.2
+  uses:
+    max: ''
+    spent: 0
+    recovery: []
+  type:
+    value: class
+    subtype: ''
+  prerequisites:
+    level: 6
+    repeatable: false
+  properties: []
+  requirements: Monk
+  activities: {}
+  enchant: {}
+  identifier: empowered-strikes
+effects: []
+flags:
+  dnd5e-table-automations:
+    medkit: true
+    automation: monkOnHit
+    version: 0.4.0
+_stats:
+  duplicateSource: null
+  coreVersion: '13.351'
+  systemId: dnd5e
+  systemVersion: 5.3.0
+  createdTime: 1797500000000
+  modifiedTime: 1797500000000
+  lastModifiedBy: dnd5ebuilder0000
+  exportSource: null
+sort: 2200000
+ownership:
+  default: 0
+_key: '!items!phbmnkEmpoweredS'
+folder: null

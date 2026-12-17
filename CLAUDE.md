@@ -24,6 +24,12 @@ an automation and the helpers in `scripts/lib/`.
   damageActor or applyDamage, whichever comes first, once. Never go back to "same
   options object / same synchronous run": that silently dropped every hit.
 - Rolling damage does nothing; only damage that is applied (HP drop) counts.
+- The owner's world runs dnd5e **5.x** (2026-12-17: activity.isHidden, a 6.x getter,
+  was missing). Code must work on 5.x and 6.x.
+- On-hit questions: Midi AWAITS `midi-qol.AttackRollComplete` (hits known, damage not
+  rolled) - ask there; use the features at `midi-qol.RollComplete`. Checked against
+  Midi's source (Workflow.ts, callMidiHooks -> asyncHooksCallAll).
+- In-game text (dialogs, notifications) is English, as the owner asked.
 - Froghemoth: Shock Susceptibility works end to end in the owner's world (0.2.1).
 
 ## How to talk to the HUD

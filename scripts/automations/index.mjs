@@ -8,7 +8,7 @@
  */
 import froghemothShockSusceptibility from "./froghemoth-shock-susceptibility.mjs";
 import monkFlurryOfBlows from "./monk-flurry-of-blows.mjs";
-import monkHandOfHarm from "./monk-hand-of-harm.mjs";
+import monkOnHit from "./monk-on-hit.mjs";
 import monkUncannyMetabolism from "./monk-uncanny-metabolism.mjs";
 import fighterActionSurge from "./fighter-action-surge.mjs";
 import wildShapeUses from "./wild-shape-uses.mjs";
@@ -20,7 +20,7 @@ import darkOnesBlessing from "./dark-ones-blessing.mjs";
 export default [
   froghemothShockSusceptibility,
   monkFlurryOfBlows,
-  monkHandOfHarm,
+  monkOnHit,
   monkUncannyMetabolism,
   fighterActionSurge,
   // Before the features that spend a Wild Shape use: their targets are mended first.

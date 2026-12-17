@@ -16,19 +16,23 @@ import { MODULE_ID } from "../const.mjs";
  * every use the points are refilled here, whatever the item says - a second refill of
  * a pool that is already full writes nothing.
  *
- * Used by hand (the rules make it a choice): the switch only makes sure the points
- * come back. Found by identifier, `uncanny-metabolism`; the pool is the monk's
+ * It stays a choice, so it is ASKED, not done: when the monk's initiative is set in a
+ * running encounter and a use is left, "Use Uncanny Metabolism?" goes to the monk's
+ * player (the first active one who owns it; the client that rolled when nobody
+ * does). Yes uses the feature's own activity - its healing, its use - and the points
+ * come back as after any use. Found by identifier, `uncanny-metabolism`; the pool is the monk's
  * `monks-focus` (or `ki` / `focus-points` on older and imported sheets).
  */
 
 const ID = "monkUncannyMetabolism";
 const FEATURE = "uncanny-metabolism";
 const POOLS = ["monks-focus", "focus-points", "ki", "ki-points"];
+const asked = new Set();
 
 export default {
   id: ID,
   name: "Monk: Uncanny Metabolism refills Focus",
-  hint: "Using Uncanny Metabolism also regains all expended Focus Points, even where the item's own refill does not reach Monk's Focus.",
+  hint: "When a monk rolls initiative with Uncanny Metabolism unused, the player is asked whether to use it. Any use also regains all expended Focus Points, even where the item's own refill does not reach Monk's Focus.",
 
   register(ctx) {
     ctx.on("dnd5e.postUseActivity", (activity) => {
@@ -36,6 +40,10 @@ export default {
       const actor = activity.actor;
       if (!actor?.isOwner) return;
       return refill(actor);
+    });
+    ctx.on("updateCombatant", (combatant, changes, options, userId) => {
+      if (changes?.initiative === undefined || changes.initiative === null) return;
+      return offer(combatant, userId);
     });
   },
 
@@ -66,4 +74,49 @@ async function refill(actor) {
   }
   if (!(Number(pool.system?.uses?.spent) > 0)) return;
   return pool.update({ "system.uses.spent": 0 });
+}
+
+/* -------------------------------------------- */
+/*  Asked at initiative                          */
+/* -------------------------------------------- */
+
+/** Uses left on the feature, read the same way on dnd5e 5 and 6. */
+function usesLeft(item) {
+  const uses = item?.system?.uses ?? {};
+  if (Number.isFinite(Number(uses.value)) && uses.value !== null && uses.value !== undefined) return Number(uses.value);
+  return (Number(uses.max) || 0) - (Number(uses.spent) || 0);
+}
+
+/**
+ * Who gets the question: the first active player who owns the monk (by id, so every
+ * client agrees), or the user who set the initiative when no such player is online.
+ */
+function whoAsks(actor, userId) {
+  const player = (game.users ?? [])
+    .filter(u => u.active && !u.isGM && actor.testUserPermission(u, "OWNER"))
+    .sort((a, b) => a.id.localeCompare(b.id))[0];
+  return player ?? game.users.get(userId) ?? null;
+}
+
+async function offer(combatant, userId) {
+  const actor = combatant?.actor;
+  const item = actor?.items?.find(i => i.identifier === FEATURE);
+  if (!item || usesLeft(item) < 1) return;
+  if (whoAsks(actor, userId)?.id !== game.user.id) return;
+  // One question per roll: a re-roll of the same combatant in the same round asks again
+  // only if the use is still there, which the check above already covers.
+  const key = `${combatant.parent?.id}:${combatant.id}:${combatant.parent?.round ?? 0}`;
+  if (asked.has(key)) return;
+  asked.add(key);
+  const activity = item.system.activities?.contents?.[0];
+  if (!activity) return;
+  const esc = (t) => (foundry.utils.escapeHTML ?? Handlebars.escapeExpression)(String(t ?? ""));
+  const yes = await foundry.applications.api.DialogV2.confirm({
+    window: { title: "Uncanny Metabolism", icon: "fa-solid fa-heart-pulse" },
+    content: `<p>${esc(actor.name)} rolled initiative. Use <strong>Uncanny Metabolism</strong>?
+      It regains all Focus Points and heals (Martial Arts die + Monk level). Once per Long Rest.</p>`,
+    rejectClose: false
+  });
+  if (yes !== true) return;
+  return activity.use({}, { configure: false }, {});
 }

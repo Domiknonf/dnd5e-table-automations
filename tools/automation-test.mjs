@@ -546,12 +546,16 @@ await test("Action Surge: one more action on the HUD until the end of the turn",
   game.combat = null;
 });
 
-/* Hand of Harm: what the dialog answers, what fromUuid finds. */
-let dialogAnswer = "no";
+/* Monk on-hit: what the dialogs answer, what fromUuid finds. */
+let dialogAnswer = null;
+let confirmAnswer = false;
 const dialogs = [];
 const byUuid = new Map();
 globalThis.foundry = {
-  applications: { api: { DialogV2: { async wait(config) { dialogs.push(config); return dialogAnswer; } } } },
+  applications: { api: { DialogV2: {
+    async wait(config) { dialogs.push(config); return dialogAnswer; },
+    async confirm(config) { dialogs.push(config); return confirmAnswer; }
+  } } },
   utils: {
     escapeHTML: (s) => Handlebars.escapeExpression(s),
     mergeObject: (a, b) => Object.assign(a, b)
@@ -566,55 +570,72 @@ globalThis.ActiveEffect = {
   }
 };
 
-function makeMercyMonk({ touch = true, spent = 2 } = {}) {
-  const monk = makeMonk({ spent });
-  const uses = [];
-  monk.items.push({
-    identifier: "hand-of-harm", name: "Hand of Harm", uuid: "Item.hoharm",
-    system: { activities: { contents: [{ type: "damage", async use(...args) { uses.push(args); return {}; } }] } }
-  });
-  if (touch) monk.items.push({ identifier: "physicians-touch", name: "Physician's Touch", uuid: "Item.pt" });
-  monk.harmUses = uses;
+function feature(identifier, name, type, log) {
+  return {
+    identifier, name, uuid: `Item.${identifier}`, flags: {},
+    system: { activities: { contents: type ? [{ type, async use(...args) { log.push(identifier); return {}; } }] : [] } }
+  };
+}
+function makeMercyMonk({ touch = true, spent = 2, stun = true, empowered = true } = {}) {
+  const monk = makeActor({ name: "Artimus", feature: false });
+  const used = [];
+  const flags = {};
+  monk.getFlag = (scope, key) => flags[`${scope}.${key}`];
+  monk.setFlag = async (scope, key, value) => { flags[`${scope}.${key}`] = value; };
+  monk.items = [
+    { identifier: "monks-focus", name: "Monk's Focus", uuid: "Item.focus", system: { uses: { max: 6, spent } } },
+    { identifier: "unarmed-strike", name: "Unarmed Strike", uuid: "Item.us" },
+    feature("hand-of-harm", "Hand of Harm", "damage", used),
+    ...(stun ? [feature("stunning-strike", "Stunning Strike", "save", used)] : []),
+    ...(empowered ? [feature("empowered-strikes", "Empowered Strikes", null, used)] : []),
+    ...(touch ? [feature("physicians-touch", "Physician's Touch", null, used)] : [])
+  ];
+  monk.used = used;
   return monk;
 }
-function hitWorkflow(monk, target, { damage = 7, item = "unarmed-strike" } = {}) {
+function makeTarget() {
+  const actor = makeActor({ name: "Goblin", feature: false });
+  const doc = { uuid: `Scene.s.Token.${actor.name}${nextId++}`, actor };
+  actor.token = { id: `t${nextId++}`, name: "Goblin", document: doc, setTarget() {} };
+  byUuid.set(doc.uuid, doc);
+  return actor;
+}
+function hitWorkflow(monk, target, { damage = 7, item = "unarmed-strike", hit = true } = {}) {
   return {
     actor: monk, item: itemOf(monk, item), activity: { type: "attack" },
-    hitTargets: new Set([target.token]),
+    hitTargets: new Set(hit ? [target.token] : []),
     damageList: [{ tokenId: target.token.id, hpDamage: damage, tempDamage: 0, totalDamage: damage }],
     damageTotal: damage
   };
 }
-function makeTarget() {
-  const actor = makeActor({ name: "Goblin", feature: false });
-  const doc = { uuid: `Scene.s.Token.${actor.name}`, actor };
-  actor.token = { id: "tGob", name: "Goblin", document: doc, setTarget() {} };
-  byUuid.set(doc.uuid, doc);
-  return actor;
+/** Midi's order: hits checked (awaited), damage, the end of the roll. */
+async function strike(workflow) {
+  for (const fn of hooks.get("midi-qol.AttackRollComplete") ?? []) await fn(workflow);
+  await settle();
+  Hooks.callAll("midi-qol.RollComplete", workflow);
+  await settle();
 }
 
-await test("Hand of Harm: offered after an Unarmed Strike hit, used on yes, poison until the end of the MONK's next turn", async () => {
+await test("On a hit: one question; ticked features are used, poison lasts to the end of the MONK's next turn", async () => {
   const monk = makeMercyMonk();
   const goblin = makeTarget();
   const combat = makeCombat(monk, goblin);
   game.combat = { id: "cb", started: true, round: 1, turn: 0, combatants: combat.combatants };
   dialogs.length = 0;
-  dialogAnswer = { poison: true };
-  Hooks.callAll("midi-qol.RollComplete", hitWorkflow(monk, goblin));
-  await settle();
+  dialogAnswer = { stun: true, harm: true, poison: true, force: true };
+  await strike(hitWorkflow(monk, goblin));
   assert.equal(dialogs.length, 1, "asked once");
-  assert.match(dialogs[0].content, /Physician's Touch/);
-  assert.equal(monk.harmUses.length, 1, "the feature's own activity was used");
+  for (const text of ["Stunning Strike", "Hand of Harm", "Physician's Touch", "Empowered Strikes"]) {
+    assert.match(dialogs[0].content, new RegExp(text));
+  }
+  assert.deepEqual(monk.used, ["stunning-strike", "hand-of-harm"], "each feature's own activity, stun first");
   const [poisoned] = [...goblin.effects];
   assert.deepEqual(poisoned.statuses, ["poisoned"]);
   assert.deepEqual(poisoned.flags[MODULE_ID].expiry, { until: "endOfNextTurn", armed: false, of: monk.uuid });
 
-  // Once per turn: a second hit in the same turn is not asked about.
-  Hooks.callAll("midi-qol.RollComplete", hitWorkflow(monk, goblin));
-  await settle();
-  assert.equal(dialogs.length, 1, "not again this turn");
+  await strike(hitWorkflow(monk, goblin));
+  assert.equal(dialogs.length, 1, "both used this turn: no second question");
 
-  // The monk's turn (c0) ends: survives. Goblin's turn: nothing. Monk's next turn ends: gone.
   await turn(combat, [1, 0], [1, 1]);
   assert.equal(goblin.effects.size, 1, "survives the rest of the monk's turn");
   await turn(combat, [1, 1], [2, 0]);
@@ -624,23 +645,83 @@ await test("Hand of Harm: offered after an Unarmed Strike hit, used on yes, pois
   game.combat = null;
 });
 
-await test("Hand of Harm: not offered on a miss, without damage, without points, or for another weapon; no on 'Not now'", async () => {
+await test("On a hit: nothing asked on a miss, for another item, or without Focus Points; one point buys one", async () => {
   const goblin = makeTarget();
   dialogs.length = 0;
   const monk = makeMercyMonk({ touch: false });
-  Hooks.callAll("midi-qol.RollComplete", { ...hitWorkflow(monk, goblin), hitTargets: new Set() });
-  Hooks.callAll("midi-qol.RollComplete", hitWorkflow(monk, goblin, { damage: 0 }));
-  Hooks.callAll("midi-qol.RollComplete", hitWorkflow(monk, goblin, { item: "hand-of-harm" }));
-  Hooks.callAll("midi-qol.RollComplete", hitWorkflow(makeMercyMonk({ spent: 6 }), goblin));
-  await settle();
+  await strike(hitWorkflow(monk, goblin, { hit: false }));
+  await strike(hitWorkflow(monk, goblin, { item: "hand-of-harm" }));
+  await strike(hitWorkflow(makeMercyMonk({ spent: 6 }), goblin));
   assert.equal(dialogs.length, 0);
-  dialogAnswer = "no";
-  Hooks.callAll("midi-qol.RollComplete", hitWorkflow(monk, goblin));
+
+  const poor = makeMercyMonk({ spent: 5 });
+  dialogAnswer = { stun: true, harm: true, poison: false, force: true };
+  await strike(hitWorkflow(poor, goblin));
+  assert.match(dialogs[0].content, /Only 1 Focus Point/);
+  assert.deepEqual(poor.used, ["stunning-strike"], "the second one is dropped");
+
+  dialogs.length = 0;
+  dialogAnswer = null;
+  await strike(hitWorkflow(monk, goblin));
+  assert.equal(dialogs.length, 1);
+  assert.doesNotMatch(dialogs[0].content, /Physician's Touch/, "no poison without the feature");
+  assert.deepEqual(monk.used, [], "closed: nothing used");
+  assert.equal(goblin.effects.size, 0);
+});
+
+await test("On a hit: Hand of Harm needs damage dealt; Stunning Strike does not", async () => {
+  const goblin = makeTarget();
+  const monk = makeMercyMonk();
+  dialogAnswer = { stun: true, harm: true, poison: true, force: true };
+  await strike(hitWorkflow(monk, goblin, { damage: 0 }));
+  assert.deepEqual(monk.used, ["stunning-strike"]);
+  assert.equal(goblin.effects.size, 0);
+});
+
+await test("Empowered Strikes: Force by default, the dialog's answer is remembered", async () => {
+  const monk = makeMercyMonk();
+  const goblin = makeTarget();
+  const roll = () => {
+    const config = { subject: { actor: monk, item: itemOf(monk, "unarmed-strike") }, rolls: [{ options: { types: ["bludgeoning"], type: "bludgeoning" } }] };
+    Hooks.call("dnd5e.preRollDamageV2", config, {}, {});
+    return config.rolls[0].options.type;
+  };
+  assert.equal(roll(), "force", "never asked: Force");
+  dialogAnswer = { stun: false, harm: false, poison: false, force: false };
+  await strike(hitWorkflow(monk, goblin));
+  assert.equal(roll(), "bludgeoning", "unticked: its own type from now on");
+  const plain = makeMercyMonk({ empowered: false });
+  const config = { subject: { actor: plain, item: itemOf(plain, "unarmed-strike") }, rolls: [{ options: { type: "bludgeoning" } }] };
+  Hooks.call("dnd5e.preRollDamageV2", config, {}, {});
+  assert.equal(config.rolls[0].options.type, "bludgeoning", "without the feature: untouched");
+});
+
+await test("Uncanny Metabolism: asked at initiative while a use is left, used on yes", async () => {
+  const monk = makeMonk();
+  const used = [];
+  monk.items.find(i => i.identifier === "uncanny-metabolism").system = {
+    uses: { max: 1, spent: 0 },
+    activities: { contents: [{ async use() { used.push("um"); return {}; } }] }
+  };
+  monk.testUserPermission = () => true;
+  game.users.get = (id) => game.users.find(u => u.id === id);
+  game.user.id = "gm";
+  const combatant = { id: "c0", actor: monk, parent: { id: "cb", round: 1 } };
+  dialogs.length = 0;
+  confirmAnswer = true;
+  Hooks.callAll("updateCombatant", combatant, { initiative: 14 }, {}, "gm");
   await settle();
   assert.equal(dialogs.length, 1);
-  assert.doesNotMatch(dialogs[0].content, /Physician's Touch/, "no checkbox without the feature");
-  assert.equal(monk.harmUses.length, 0);
-  assert.equal(goblin.effects.size, 0);
+  assert.match(dialogs[0].content, /Use <strong>Uncanny Metabolism<\/strong>\?/);
+  assert.deepEqual(used, ["um"]);
+  Hooks.callAll("updateCombatant", combatant, { initiative: 14 }, {}, "gm");
+  Hooks.callAll("updateCombatant", combatant, { hidden: true }, {}, "gm");
+  await settle();
+  assert.equal(dialogs.length, 1, "once per roll, and only for initiative");
+  monk.items.find(i => i.identifier === "uncanny-metabolism").system.uses.spent = 1;
+  Hooks.callAll("updateCombatant", { ...combatant, parent: { id: "cb2", round: 1 } }, { initiative: 9 }, {}, "gm");
+  await settle();
+  assert.equal(dialogs.length, 1, "used up: not asked");
 });
 
 console.log(`\n${passed} passed`);

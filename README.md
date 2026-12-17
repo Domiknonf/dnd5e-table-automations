@@ -9,7 +9,7 @@ Made to be played together with
 which it requires: what an automation takes away from a creature (a reaction,
 Multiattack) shows up on the HUD's bar.
 
-**Foundry v13–v14** · **dnd5e 5.x–6.x** · requires the HUD **1.23.0+** · MIT · `0.3.1`
+**Foundry v13–v14** · **dnd5e 5.x–6.x** · requires the HUD **1.24.0+** · MIT · `0.4.0`
 
 ## Compatibility
 
@@ -97,23 +97,30 @@ the HUD's own count, so both modules agree on which use is the free one.
   its own, so Hand of Healing cannot replace one. Use dnd5e's own Monk's Focus for it.
 - By hand: `game.modules.get("dnd5e-table-automations").api.monkFlurryOfBlows.apply(actor, 2)`.
 
-### Monk: Hand of Harm and Physician's Touch (Warrior of Mercy)
+### Monk: one question on a hit
 
-dnd5e has no "when you hit" trigger, so the Hand of Harm feature sits on the sheet and
-is never offered. With this switch on (and Midi QoL), after an Unarmed Strike hits and
-deals damage the monk's player gets a question: use Hand of Harm? Yes uses the
-feature's own activity on the creature that was hit, so its damage, its Focus Point and
-its chat card are exactly what the sheet would do. Not asked when no point is left,
-when it was already used this turn (the HUD's once-per-turn stamp), or when the strike
-dealt no damage.
+Stunning Strike, Hand of Harm (with Physician's Touch) and Empowered Strikes all act
+on an Unarmed Strike hit, and dnd5e has no trigger for that. Premades that add one
+each ask on their own. With this switch on (and Midi QoL) there is ONE dialog, after
+the hit is known and before the damage is rolled:
 
-With Physician's Touch (`physicians-touch`) the question has a checkbox, on by default:
-the target is also Poisoned until the end of the **monk's** next turn. The effect sits
-on the target and is ended by the monk's turns.
+- **Stunning Strike** (1 FP, once per turn) and **Hand of Harm** (1 FP, once per turn),
+  each a checkbox, offered only while a Focus Point is left and the feature is unused
+  this turn (the HUD's once-per-turn stamp). With one point left, ticking both uses the
+  first.
+- **Physician's Touch**: with Hand of Harm, the target is also Poisoned until the end
+  of the **monk's** next turn (on by default).
+- **Empowered Strikes**: "this strike deals Force damage". The answer is remembered on
+  the monk and used for every Unarmed Strike until changed - Force by default - so a
+  hit with nothing else to offer asks nothing.
 
-- The Hand of Harm item needs a damage activity (Martial Arts die + Wisdom, Necrotic,
-  1 Focus Point). The PHB item has one.
-- By hand: `game.modules.get("dnd5e-table-automations").api.monkHandOfHarm.offer(actor, targetToken)`.
+What was ticked is used once the roll is over, with each feature's own item on the
+creature that was hit: Stunning Strike's save and its effects, Hand of Harm's damage
+(only if the strike dealt damage), each spending its own Focus Point. The items should
+be this module's compendium versions (see *In CPR's Medkit*): a premade's own
+automation on them would ask a second time, and the module warns once when it sees one.
+
+By hand: `game.modules.get("dnd5e-table-automations").api.monkOnHit.offer(actor, targetToken)`.
 
 ### Monk: Uncanny Metabolism refills Focus
 
@@ -121,8 +128,9 @@ dnd5e's Uncanny Metabolism heals and refills Focus through a consumption target 
 points at Monk's Focus. That link only exists if Monk's Focus was on the sheet before
 Uncanny Metabolism arrived, so some sheets heal and leave the points spent. With this
 switch on, every use of `uncanny-metabolism` also sets Monk's Focus (or `ki` /
-`focus-points`) back to full. It stays a choice: you use it yourself when you roll
-initiative.
+`focus-points`) back to full. And when the monk's initiative is rolled in an encounter
+while a use is left, the monk's player is asked "Use Uncanny Metabolism?" - yes uses
+the feature (healing and points); it stays a choice, as the rule says.
 
 By hand: `game.modules.get("dnd5e-table-automations").api.monkUncannyMetabolism.refill(actor)`.
 
@@ -227,7 +235,11 @@ Only in a running encounter.
 
 The module brings a compendium, **Table Automations: Class Features**, with the dnd5e
 2024 (SRD 5.2) versions of the features its automations are built on: *Monk's Focus*,
-*Uncanny Metabolism* and *Action Surge*. They are dnd5e's own items, unchanged except
+*Uncanny Metabolism*, *Stunning Strike*, *Empowered Strikes* and *Action Surge*, plus
+*Hand of Harm* and *Physician's Touch* (Warrior of Mercy, in this module's own words).
+Stunning Strike's save carries the Stunned effect for a failure and two for a success
+(Speed halved; the next attack against it has Advantage), all ending at the start of
+the monk's next turn (DAE `turnStartSource`). They are dnd5e's own items, unchanged except
 for a marker flag - the automations work on hooks, so any version with the right
 identifier works with them. The compendium is there so that a premade that gets in the
 way (a Flurry of Blows that rolls its two attacks by itself uses up both free strikes)

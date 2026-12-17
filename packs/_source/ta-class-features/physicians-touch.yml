@@ -1,0 +1,51 @@
+_id: taMercyPhysTouch
+name: Physician's Touch
+type: feat
+img: icons/magic/life/cross-worn-green.webp
+system:
+  description:
+    value: <p>When you use Hand of Harm on a creature, you can also give it the Poisoned condition until
+      the end of your next turn. (Its Hand of Healing part is unchanged.)</p><p><em>D&amp;D 5e Table Automations
+      offers the poison in the same question as Hand of Harm.</em></p>
+    chat: ''
+  source:
+    custom: ''
+    rules: '2024'
+    revision: 1
+    license: ''
+    book: Player's Handbook (2024)
+  uses:
+    max: ''
+    spent: 0
+    recovery: []
+  type:
+    value: class
+    subtype: ''
+  prerequisites:
+    level: 6
+    repeatable: false
+  properties: []
+  requirements: Monk (Warrior of Mercy)
+  activities: {}
+  enchant: {}
+  identifier: physicians-touch
+effects: []
+flags:
+  dnd5e-table-automations:
+    medkit: true
+    automation: monkOnHit
+    version: 0.4.0
+_stats:
+  duplicateSource: null
+  coreVersion: '13.351'
+  systemId: dnd5e
+  systemVersion: 5.3.0
+  createdTime: 1797500000000
+  modifiedTime: 1797500000000
+  lastModifiedBy: dnd5ebuilder0000
+  exportSource: null
+sort: 2400000
+ownership:
+  default: 0
+_key: '!items!taMercyPhysTouch'
+folder: null
