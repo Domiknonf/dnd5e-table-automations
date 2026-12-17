@@ -585,7 +585,8 @@ function makeMercyMonk({ touch = true, spent = 2, stun = true, empowered = true 
   monk.getFlag = (scope, key) => flags[`${scope}.${key}`];
   monk.setFlag = async (scope, key, value) => { flags[`${scope}.${key}`] = value; };
   monk.items = [
-    { identifier: "monks-focus", name: "Monk's Focus", uuid: "Item.focus", system: { uses: { max: 6, spent } } },
+    { identifier: "monks-focus", name: "Monk's Focus", uuid: "Item.focus", system: { uses: { max: 6, spent } },
+      async update(changes) { for (const [k, v] of Object.entries(changes)) setPath(this, k, v); } },
     { identifier: "unarmed-strike", name: "Unarmed Strike", uuid: "Item.us" },
     feature("hand-of-harm", "Hand of Harm", "damage", used),
     ...(stun ? [feature("stunning-strike", "Stunning Strike", "save", used)] : []),
@@ -799,6 +800,63 @@ await test("Patient Defense / Step of the Wind put Dodge, Disengage and Dash on 
   Hooks.callAll("dnd5e.postUseActivity", { ...activityOf(monk, "monks-focus", "Patient Defense"), effects: [{ effect: {} }] });
   await settle();
   assert.equal(monk.effects.size, before, "Flurry adds nothing; real activity effects are left to the activity");
+});
+
+await test("Deflect Attacks: brought to 0 -> the player picks a creature in range, save, damage, 1 FP", async () => {
+  const monk = makeMercyMonk({ spent: 2 });
+  monk.id = "monk";
+  monk.system.abilities = { dex: { mod: 4 }, wis: { mod: 3 } };
+  monk.system.attributes.prof = 3;
+  monk.getRollData = () => ({ scale: { monk: { die: { faces: 8 } } } });
+  monk.testUserPermission = () => true;
+  monk.items.push({ identifier: "deflect-attacks", name: "Deflect Attacks", uuid: "Item.deflect" });
+  const ogre = makeActor({ name: "Ogre", feature: false });
+  const saves = [];
+  const damage = [];
+  ogre.rollSavingThrow = async (config) => { saves.push(config); return [{ total: 5 }]; };
+  ogre.applyDamage = async (list) => { damage.push(...list); };
+  const far = makeActor({ name: "Far", feature: false });
+  const tokens = new Collection([
+    ["tm", { id: "tm", name: "Artimus", actor: monk, x: 0, y: 0, width: 1, height: 1 }],
+    ["to", { id: "to", name: "Ogre", actor: ogre, x: 100, y: 0, width: 2, height: 2 }],
+    ["tf", { id: "tf", name: "Far", actor: far, x: 1000, y: 0, width: 1, height: 1 }]
+  ]);
+  const scene = { tokens, grid: { type: 1, size: 100, sizeX: 100, sizeY: 100,
+    measurePath: ([a, b]) => ({ distance: Math.round(Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y)) / 100) * 5 }) } };
+  for (const t of tokens) t.parent = scene;
+  globalThis.CONST.GRID_TYPES = { SQUARE: 1 };
+  const monkToken = tokens.get("tm");
+  game.user.isGM = true;
+  game.messages = { contents: [{ timestamp: Date.now(), flags: { dnd5e: { item: { uuid: "Item.deflect" } } } }] };
+  const rolled = [];
+  CONFIG.Dice = { DamageRoll: class { constructor(f, d, o) { this.formula = f; this.options = o; } async evaluate() { this.total = 11; return this; } async toMessage(m) { rolled.push([this.formula, this.options.type, m.flavor]); } } };
+  dialogs.length = 0;
+  dialogAnswer = "to";
+  const workflow = {
+    activity: { type: "attack", attack: { type: { value: "melee" } } },
+    hitTargets: new Set([monkToken]),
+    damageRolls: [{ options: { type: "bludgeoning" } }],
+    damageList: [{ tokenId: "tm", hpDamage: 0, tempDamage: 0 }]
+  };
+  Hooks.callAll("midi-qol.RollComplete", workflow);
+  await new Promise(r => setTimeout(r, 150));
+  assert.equal(dialogs.length, 1);
+  assert.match(dialogs[0].content, /Ogre/);
+  assert.doesNotMatch(dialogs[0].content, /Far/, "out of reach for a melee attack");
+  assert.match(dialogs[0].content, /DC 14 Dexterity/);
+  assert.deepEqual(saves.map(s => [s.ability, s.target]), [["dex", 14]]);
+  assert.deepEqual(rolled.map(r => r.slice(0, 2)), [["2d8 + 4", "bludgeoning"]]);
+  assert.deepEqual(damage, [{ value: 11, type: "bludgeoning" }]);
+  assert.equal(itemOf(monk, "monks-focus").system.uses.spent, 3, "1 Focus Point");
+
+  dialogs.length = 0;
+  Hooks.callAll("midi-qol.RollComplete", { ...workflow, damageList: [{ tokenId: "tm", hpDamage: 3, tempDamage: 0 }] });
+  Hooks.callAll("midi-qol.RollComplete", { ...workflow, damageRolls: [{ options: { type: "fire" } }] });
+  game.messages = { contents: [] };
+  Hooks.callAll("midi-qol.RollComplete", workflow);
+  await settle();
+  assert.equal(dialogs.length, 0, "not when damage got through, not for fire, not without Deflect Attacks used");
+  game.user.isGM = false;
 });
 
 console.log(`\n${passed} passed`);

@@ -9,7 +9,7 @@ Made to be played together with
 which it requires: what an automation takes away from a creature (a reaction,
 Multiattack) shows up on the HUD's bar.
 
-**Foundry v13–v14** · **dnd5e 5.x–6.x** · requires the HUD **1.24.0+** · MIT · `0.4.2`
+**Foundry v13–v14** · **dnd5e 5.x–6.x** · requires the HUD **1.24.0+** · MIT · `0.5.0`
 
 ## Compatibility
 
@@ -121,6 +121,26 @@ be this module's compendium versions (see *In CPR's Medkit*): a premade's own
 automation on them would ask a second time, and the module warns once when it sees one.
 
 By hand: `game.modules.get("dnd5e-table-automations").api.monkOnHit.offer(actor, targetToken)`.
+
+### Monk: Patient Defense and Step of the Wind take their actions
+
+After Patient Defense or Step of the Wind (activities of Monk's Focus) the monk gets the
+effects of the actions the option grants: **Dodge** (the `dodging` status; attacks
+against it have Disadvantage and its Dexterity saves Advantage through Midi QoL flags,
+until the start of its next turn), **Disengage** and **Dash** (extra movement equal to
+its Speed; the Focus Point version also notes the doubled jump), both until the end of
+the turn. A new use replaces the earlier effect of the same kind. Skipped when the
+activity carries real effects of its own.
+
+### Monk: Deflect Attacks redirect
+
+The reduction stays with the Deflect Attacks item (CPR's version does it). When it
+brings a Bludgeoning, Piercing or Slashing attack's damage to 0 and a Focus Point is
+left, the monk's player is asked (the GM with no player online) whether to redirect,
+with the creatures in range to pick (5 ft for a melee attack, 60 ft for a ranged one).
+The pick makes a Dexterity save against the Focus DC; on a failure it takes two Martial
+Arts dice + Dexterity of the attack's type. Runs on the GM's client, after Midi QoL has
+finished the attack; Deflect Attacks must have been used in the last minute.
 
 ### Monk: Uncanny Metabolism refills Focus
 
