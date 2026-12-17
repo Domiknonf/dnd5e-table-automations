@@ -2,8 +2,11 @@
  * The look of every question this module asks at the table (on-hit techniques,
  * Deflect Attacks, Uncanny Metabolism): one card per option - icon, name, cost, what
  * it does in plain numbers - a points bar on top, and options that cannot be taken
- * greyed out with the reason. Styled inline and scoped to `.ta-choice`, so nothing has
- * to ship besides the scripts.
+ * greyed out with the reason. The stylesheet is put into the page's <head> once, from
+ * here, scoped to `.ta-choice` - NOT as a <style> inside the dialog's content: Foundry's
+ * DialogV2 drops that (live, 0.5.1: full-size icons, word-per-line text). Sizes that
+ * matter carry !important, because core's own rules for dialog inputs and images are
+ * at least as specific.
  */
 
 export const esc = (t) => (foundry.utils.escapeHTML ?? Handlebars.escapeExpression)(String(t ?? ""));
@@ -11,7 +14,7 @@ export const esc = (t) => (foundry.utils.escapeHTML ?? Handlebars.escapeExpressi
 const CSS = `
 .ta-choice { display: flex; flex-direction: column; gap: 8px; margin: 2px 0 6px; }
 .ta-choice .ta-head { display: flex; align-items: center; gap: 10px; }
-.ta-choice .ta-head img { width: 40px; height: 40px; border-radius: 6px; border: 1px solid var(--color-border-light-2, #7a7971); object-fit: cover; }
+.ta-choice .ta-head > img { width: 40px !important; height: 40px !important; flex: none; max-width: none; border-radius: 6px; border: 1px solid var(--color-border-light-2, #7a7971); object-fit: cover; }
 .ta-choice .ta-head .ta-title { font-weight: 700; font-size: 1.05em; line-height: 1.2; }
 .ta-choice .ta-head .ta-sub { opacity: .75; font-size: .9em; }
 .ta-choice .ta-points { margin-left: auto; text-align: right; font-size: .85em; white-space: nowrap; }
@@ -19,12 +22,12 @@ const CSS = `
 .ta-choice .ta-pip { width: 10px; height: 10px; border-radius: 50%; background: #3fb6d6; box-shadow: 0 0 0 1px rgba(0,0,0,.35) inset; }
 .ta-choice .ta-pip.spent { background: transparent; box-shadow: 0 0 0 1px rgba(127,127,127,.7) inset; }
 .ta-choice .ta-pip.pending { background: #e0a33a; }
-.ta-choice .ta-opt { display: grid; grid-template-columns: 36px 1fr auto; gap: 4px 10px; align-items: center;
+.ta-choice .ta-opt { display: grid !important; margin: 0; grid-template-columns: 36px 1fr auto; gap: 4px 10px; align-items: center;
   padding: 7px 10px; border-radius: 8px; border: 1px solid rgba(127,127,127,.35); cursor: pointer; position: relative; }
 .ta-choice .ta-opt:hover { border-color: rgba(127,127,127,.8); }
 .ta-choice .ta-opt:has(input:checked) { border-color: #3fb6d6; background: rgba(63,182,214,.12); }
-.ta-choice .ta-opt input { position: absolute; opacity: 0; pointer-events: none; }
-.ta-choice .ta-opt img { width: 36px; height: 36px; border-radius: 6px; border: none; grid-row: span 2; object-fit: cover; }
+.ta-choice .ta-opt > input[type] { position: absolute !important; opacity: 0 !important; width: 1px !important; height: 1px !important; margin: 0 !important; pointer-events: none; }
+.ta-choice .ta-opt > img { width: 36px !important; height: 36px !important; max-width: none; margin: 0; border-radius: 6px; border: none; grid-row: span 2; object-fit: cover; }
 .ta-choice .ta-opt .ta-name { font-weight: 700; }
 .ta-choice .ta-opt .ta-effect { grid-column: 2 / 4; font-size: .9em; opacity: .85; }
 .ta-choice .ta-opt .ta-cost { font-size: .8em; font-weight: 700; padding: 1px 7px; border-radius: 10px;
@@ -45,7 +48,7 @@ export function header({ img, title, sub, points = null }) {
   const bar = points ? `<div class="ta-points">${esc(points.label ?? "Focus Points")}: <strong data-ta-left>${points.left}</strong> / ${points.max}
       <div class="ta-pips" data-ta-pips>${Array.from({ length: points.max }, (_, i) =>
         `<span class="ta-pip ${i < points.left ? "" : "spent"}"></span>`).join("")}</div></div>` : "";
-  return `<div class="ta-head">${img ? `<img src="${esc(img)}" alt="">` : ""}
+  return `<div class="ta-head">${img ? `<img src="${esc(img)}" width="40" height="40" alt="">` : ""}
     <div><div class="ta-title">${title}</div>${sub ? `<div class="ta-sub">${sub}</div>` : ""}</div>${bar}</div>`;
 }
 
@@ -59,7 +62,7 @@ export function option({ type = "checkbox", name, value = "on", img, title, effe
   return `<label class="ta-opt ${sub ? "sub" : ""} ${why ? "off" : ""}">
     <input type="${type}" name="${esc(name)}" value="${esc(value)}" data-ta-cost="${typeof cost === "number" ? cost : 0}"
       ${checked && !why ? "checked" : ""} ${why ? "disabled" : ""}>
-    ${img && !sub ? `<img src="${esc(img)}" alt="">` : ""}
+    ${img && !sub ? `<img src="${esc(img)}" width="36" height="36" alt="">` : ""}
     <span class="ta-name">${title}</span>${costText}
     <i class="fa-solid fa-circle-check ta-check"></i>
     ${effect ? `<span class="ta-effect">${effect}</span>` : ""}
@@ -67,9 +70,19 @@ export function option({ type = "checkbox", name, value = "on", img, title, effe
   </label>`;
 }
 
-/** The whole body: style, heading, options, an optional hint line. */
+/** The stylesheet, into the page once. */
+export function ensureStyles() {
+  if (typeof document === "undefined" || document.getElementById("ta-choice-styles")) return;
+  const style = document.createElement("style");
+  style.id = "ta-choice-styles";
+  style.textContent = CSS;
+  document.head.append(style);
+}
+
+/** The whole body: heading, options, an optional hint line. */
 export function body(head, options, hint = "") {
-  return `<style>${CSS}</style><div class="ta-choice">${head}${options.join("")}${hint ? `<div class="ta-hint">${hint}</div>` : ""}</div>`;
+  ensureStyles();
+  return `<div class="ta-choice">${head}${options.join("")}${hint ? `<div class="ta-hint">${hint}</div>` : ""}</div>`;
 }
 
 /**

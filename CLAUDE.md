@@ -32,6 +32,9 @@ an automation and the helpers in `scripts/lib/`.
   guard must RETURN the listener's promise, or Midi does not wait: 0.4.0 dropped it,
   the dialog came after the roll was over and nothing ticked was ever used (live).
 - In-game text (dialogs, notifications) is English, as the owner asked.
+- DialogV2 content: a `<style>` inside it does NOT apply (live, 0.5.1: full-size
+  icons). Dialog CSS goes into document.head (lib/choice-dialog.mjs ensureStyles),
+  with !important on sizes core also styles.
 - Froghemoth: Shock Susceptibility works end to end in the owner's world (0.2.1).
 
 ## How to talk to the HUD

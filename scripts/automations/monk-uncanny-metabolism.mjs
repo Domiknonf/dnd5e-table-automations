@@ -118,13 +118,15 @@ async function offer(combatant, userId) {
   const faces = Number(data.scale?.monk?.die?.faces ?? data.scale?.monk?.["martial-arts"]?.faces) || 6;
   const level = Number(actor.items.find(i => i.type === "class" && i.identifier === "monk")?.system?.levels)
     || Number(actor.system?.details?.level) || 0;
+  const hp = actor.system?.attributes?.hp ?? {};
   const content = body(
     header({
       img: item.img, title: "Use Uncanny Metabolism?", sub: `${esc(actor.name)} rolled initiative.`,
       points: max ? { left: Number(left) || 0, max } : null
     }),
     [],
-    `Regain <strong>all Focus Points</strong> and heal <strong>1d${faces} + ${level}</strong> Hit Points. Once per Long Rest.`
+    `Hit Points now: <strong>${hp.value ?? "?"} / ${hp.max ?? "?"}</strong>${hp.temp ? ` (+${hp.temp} temp)` : ""}. `
+      + `Regain <strong>all Focus Points</strong> and heal <strong>1d${faces} + ${level}</strong> Hit Points. Once per Long Rest.`
   );
   const yes = await foundry.applications.api.DialogV2.confirm({
     window: { title: "Uncanny Metabolism", icon: "fa-solid fa-heart-pulse" },

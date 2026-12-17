@@ -2,6 +2,7 @@ import { MODULE_ID } from "./const.mjs";
 import { registerAutomations, automationApi } from "./registry.mjs";
 import { registerExpiry } from "./lib/next-turn.mjs";
 import AUTOMATIONS from "./automations/index.mjs";
+import { ensureStyles } from "./lib/choice-dialog.mjs";
 
 /**
  * Entry point. Each automation registers its own switch and its own hooks at init
@@ -14,6 +15,7 @@ Hooks.once("init", () => {
 });
 
 Hooks.once("ready", () => {
+  ensureStyles();
   // Per automation, by id: api.froghemothShockSusceptibility.apply(actor).
   game.modules.get(MODULE_ID).api = automationApi();
 });
