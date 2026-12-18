@@ -18,6 +18,7 @@ import symbioticEntity from "./symbiotic-entity.mjs";
 import wildCompanion from "./wild-companion.mjs";
 import fungalInfestation from "./fungal-infestation.mjs";
 import darkOnesBlessing from "./dark-ones-blessing.mjs";
+import warlockRepellingBlast from "./warlock-repelling-blast.mjs";
 import humanResourceful from "./human-resourceful.mjs";
 import characterCleanup from "./character-cleanup.mjs";
 
@@ -35,6 +36,7 @@ export default [
   wildCompanion,
   fungalInfestation,
   darkOnesBlessing,
+  warlockRepellingBlast,
   humanResourceful,
   characterCleanup
 ];

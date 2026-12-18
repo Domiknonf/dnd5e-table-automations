@@ -964,4 +964,146 @@ await test("Resourceful: a long rest grants Heroic Inspiration, a short rest doe
   game.settings.set(MODULE_ID, "humanResourceful", true);
 });
 
+/* Warlock: Repelling Blast. A square grid of 100 px = 5 ft, 5/10/5 diagonals. */
+{
+  CONST.GRID_TYPES = { GRIDLESS: 0, SQUARE: 1 };
+  CONST.GRID_SNAPPING_MODES = { CENTER: 1 };
+  const repel = (await import(pathToFileURL(path.resolve("scripts/automations/warlock-repelling-blast.mjs")).href)).default;
+  const measurePath = ([a, b]) => {
+    const dx = Math.abs(Math.round((b.x - a.x) / 100)), dy = Math.abs(Math.round((b.y - a.y) / 100));
+    const diag = Math.min(dx, dy);
+    return { distance: (Math.max(dx, dy) - diag) * 5 + diag * 5 + Math.floor(diag / 2) * 5 };
+  };
+  const walls = [];   // vertical walls: { x, y0, y1 }
+  CONFIG.Canvas = { polygonBackends: { move: { testCollision: (a, b) =>
+    walls.some(w => (a.x - w.x) * (b.x - w.x) < 0 && Math.max(a.y, b.y) >= w.y0 && Math.min(a.y, b.y) <= w.y1) } } };
+  const scene = { id: "scene", grid: { type: 1, size: 100, distance: 5, measurePath }, dimensions: { width: 3000, height: 3000 }, tokens: [] };
+  globalThis.canvas = { scene, ping() {}, tokens: { controlled: [] } };
+  const updates = [];
+  const queries = [];
+  const damage = [];
+  const tok = (name, x, y, { size = "med", owner = false } = {}) => {
+    const actor = { name, uuid: `Actor.${name}`, isOwner: owner, system: { traits: { size } },
+      testUserPermission: (user) => owner || user.isGM,
+      async applyDamage(list) { damage.push([name, list[0].value, list[0].type]); } };
+    const d = { id: name, name, x, y, width: 1, height: 1, uuid: `Scene.scene.Token.${name}`, parent: scene, actor, hidden: false,
+      texture: { src: `${name}.webp` },
+      canUserModify: () => owner,
+      async update(changes) { updates.push([name, changes.x, changes.y]); Object.assign(d, changes); } };
+    actor.token = d;
+    byUuid.set(d.uuid, d);
+    byUuid.set(actor.uuid, actor);
+    scene.tokens.push(d);
+    return d;
+  };
+  const warlock = tok("Maleth", 0, 1000, { owner: true });
+  warlock.actor.items = [{ identifier: "eldritch-blast", name: "Eldritch Blast", type: "spell", system: { level: 0 } },
+    { identifier: "fire-bolt", name: "Fire Bolt", type: "spell", system: { level: 0 } },
+    { identifier: "repelling-blast", name: "Repelling Blast" }];
+  const blast = (target, item = "eldritch-blast") => Hooks.callAll("midi-qol.RollComplete", {
+    actor: warlock.actor, token: warlock, item: warlock.actor.items.find(i => i.identifier === item),
+    activity: { type: "attack" }, hitTargets: new Set([target])
+  });
+  const asPlayer = () => {
+    game.user = { id: "player", isGM: false, targets: new Set() };
+    game.users.get = (id) => game.users.find(u => u.id === id);
+    game.users.activeGM = { async query(name, data) {
+      queries.push(data);
+      const gmUser = game.user;
+      game.user = { id: "gm", isGM: true };
+      try { return await CONFIG.queries[name](data); } finally { game.user = gmUser; }
+    } };
+  };
+  const savedUser = game.user;
+
+  await test("Repelling Blast: the path stops at 10 ft, at a wall, before a creature", () => {
+    const goblin = tok("Goblin", 500, 1000);
+    let p = repel.api.pushPath(warlock, goblin);
+    assert.deepEqual(p.steps.map(s => [s.x, s.y, s.feet]), [[600, 1000, 5], [700, 1000, 10]]);
+    assert.equal(p.stop, null);
+    walls.push({ x: 680, y0: 900, y1: 1200 });
+    p = repel.api.pushPath(warlock, goblin);
+    assert.deepEqual(p.steps.map(s => s.feet), [5]);
+    assert.equal(p.stop, "wall");
+    walls.length = 0;
+    const ogre = tok("Ogre", 600, 1000);
+    p = repel.api.pushPath(warlock, goblin);
+    assert.deepEqual([p.steps.length, p.stop, p.by], [0, "creature", "Ogre"]);
+    scene.tokens.splice(scene.tokens.indexOf(ogre), 1);
+    const diag = tok("Kobold", 500, 1500);
+    p = repel.api.pushPath(warlock, diag);
+    assert.deepEqual(p.steps.map(s => [s.x, s.y, s.feet]), [[600, 1600, 5]], "a diagonal: the second square would be 15 ft");
+  });
+
+  await test("Repelling Blast: the player picks, the GM moves the enemy; Huge and other cantrips are left alone", async () => {
+    asPlayer();
+    const goblin = tok("Goblin2", 500, 1000);
+    dialogs.length = 0; updates.length = 0;
+    dialogAnswer = "0";
+    blast(goblin);
+    await new Promise(r => setTimeout(r, 120));
+    assert.equal(dialogs.length, 1);
+    assert.match(dialogs[0].content, /Push 10 ft/);
+    assert.match(dialogs[0].content, /Push 5 ft/);
+    assert.equal(queries.length, 1, "asked the GM");
+    assert.deepEqual(updates, [["Goblin2", 700, 1000]]);
+
+    dialogAnswer = "1";
+    blast(goblin);
+    await new Promise(r => setTimeout(r, 120));
+    assert.deepEqual(updates.at(-1), ["Goblin2", 800, 1000], "5 ft");
+
+    dialogAnswer = "none";
+    blast(goblin);
+    await new Promise(r => setTimeout(r, 120));
+    assert.equal(updates.length, 2, "left where it is");
+
+    const giant = tok("Giant", 500, 1400, { size: "huge" });
+    dialogs.length = 0;
+    blast(giant);
+    blast(goblin, "fire-bolt");
+    await new Promise(r => setTimeout(r, 120));
+    assert.equal(dialogs.length, 0, "Huge, and Fire Bolt not named on the invocation");
+
+    warlock.actor.items[2].name = "Repelling Blast (Fire Bolt)";
+    blast(goblin, "fire-bolt");
+    await new Promise(r => setTimeout(r, 120));
+    assert.equal(dialogs.length, 1, "named on the invocation: covered");
+    warlock.actor.items[2].name = "Repelling Blast";
+    game.user = savedUser;
+  });
+
+  await test("Repelling Blast: the wall slam is a house rule, off by default", async () => {
+    asPlayer();
+    const goblin = tok("Goblin3", 500, 2000);
+    warlock.y = 2000;
+    walls.push({ x: 680, y0: 1900, y1: 2200 });
+    damage.length = 0; dialogs.length = 0;
+    dialogAnswer = "0";
+    blast(goblin);
+    await new Promise(r => setTimeout(r, 120));
+    assert.doesNotMatch(dialogs[0].content, /1d6/);
+    assert.deepEqual(updates.at(-1), ["Goblin3", 600, 2000]);
+    assert.equal(damage.length, 0);
+
+    game.settings.set(MODULE_ID, "warlockRepellingBlastWallSlam", true);
+    dialogs.length = 0;
+    goblin.x = 500;
+    blast(goblin);
+    await new Promise(r => setTimeout(r, 120));
+    assert.match(dialogs[0].content, /1d6 bludgeoning/);
+    assert.deepEqual(damage, [["Goblin3", 11, "bludgeoning"]]);
+
+    goblin.x = 600; damage.length = 0;   // right against the wall
+    blast(goblin);
+    await new Promise(r => setTimeout(r, 120));
+    assert.match(dialogs.at(-1).content, /Into the wall/);
+    assert.deepEqual(damage, [["Goblin3", 11, "bludgeoning"]]);
+    game.settings.set(MODULE_ID, "warlockRepellingBlastWallSlam", false);
+    walls.length = 0;
+    game.user = savedUser;
+    delete globalThis.canvas;
+  });
+}
+
 console.log(`\n${passed} passed`);

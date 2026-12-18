@@ -9,7 +9,7 @@ Made to be played together with
 which it requires: what an automation takes away from a creature (a reaction,
 Multiattack) shows up on the HUD's bar.
 
-**Foundry v13–v14** · **dnd5e 5.x–6.x** · requires the HUD **1.24.0+** · MIT · `0.6.0`
+**Foundry v13–v14** · **dnd5e 5.x–6.x** · requires the HUD **1.24.0+** · MIT · `0.7.0`
 
 ## Compatibility
 
@@ -158,6 +158,33 @@ while a use is left, the monk's player is asked "Use Uncanny Metabolism?" - yes 
 the feature (healing and points); it stays a choice, as the rule says.
 
 By hand: `game.modules.get("dnd5e-table-automations").api.monkUncannyMetabolism.refill(actor)`.
+
+### Warlock: Repelling Blast
+
+> When you hit a Large or smaller creature with that cantrip, you can push the creature
+> up to 10 feet straight away from you.
+
+When Eldritch Blast hits a Large or smaller creature (with Midi QoL), the attacker is
+asked how far to push it: **10 ft**, **5 ft** or **not at all**. Each option says where
+the creature ends up and what stops it short, and picking one pings that spot on the
+map. Every beam is its own attack, so every beam that hits asks on its own.
+
+- **The path**: straight away from the attacker, one grid space at a time, measured by
+  the scene's diagonal rule (so a diagonal push under 5/10/5 goes one space, not two).
+  It stops before a wall that blocks movement, before a space another visible creature
+  stands in, and at the edge of the map.
+- **Who moves it**: the attacker's client if it may move the token, otherwise the GM's
+  (needs a GM online). The GM's client checks that the asker owns the warlock and that
+  the spot is no more than 10 ft away.
+- **Which cantrip**: Eldritch Blast (`eldritch-blast`), and any other cantrip whose name
+  is in the invocation's name - *Repelling Blast (Fire Bolt)* - since dnd5e does not
+  record the 2024 choice. The invocation is found as `repelling-blast`.
+- **Wall slam (house rule)**: its own switch, off by default. A creature that a wall
+  stops takes 1d6 bludgeoning damage; with a wall right behind it, the dialog offers
+  *Into the wall*. Not in the rules.
+- Replaces the world script that did this over `game.socket` - remove that one, or the
+  creature is pushed twice.
+- By hand: `game.modules.get("dnd5e-table-automations").api.warlockRepellingBlast.push(casterToken, targetToken)`.
 
 ### Druids and warlocks (moved from the HUD)
 
