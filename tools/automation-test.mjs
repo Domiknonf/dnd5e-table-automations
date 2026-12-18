@@ -1582,7 +1582,11 @@ await test("Cover by area: walls hiding half or three-quarters of the target rai
   assert.equal(sc.api.getCover({ attacker, target, activity: blast }).cover, "none", "Spell Sniper with no corner cover: area cover ignored too");
   assert.equal(sc.api.getCover({ attacker, target, activity: bow }).cover, "threeQuarters");
   corner = { bonus: null, cover: "total" };
-  assert.equal(sc.api.getCover({ attacker, target, activity: bow }).cover, "total", "total cover left alone");
+  assert.deepEqual(sc.api.getCover({ attacker, target, activity: bow }), { bonus: 5, cover: "threeQuarters" }, "Simple Cover says total, a corner is in sight: three-quarters (live, 0.15.1)");
+  assert.equal(sc.api.getCover({ attacker, target, activity: blast }).cover, "none", "...which Spell Sniper ignores");
+  wallX = 500;
+  assert.equal(sc.api.getCover({ attacker, target, activity: bow }).cover, "total", "fully hidden: total stays");
+  wallX = 1020;
   corner = { bonus: 2, cover: "half" };
   game.settings.set(MODULE_ID, "coverByArea", false);
   assert.equal(sc.api.getCover({ attacker, target, activity: bow }).cover, "half", "switched off: Simple Cover's own result");
@@ -1595,25 +1599,32 @@ await test("Cover by area: walls hiding half or three-quarters of the target rai
 
 await test("Partly visible tokens: a token shows when any part of its space is in sight", async () => {
   const pv = await import(pathToFileURL(path.resolve("scripts/automations/token-partly-visible.mjs")).href);
-  let wallX = 1060;   // everything right of it is out of sight
-  class CanvasVisibility { testVisibility(p, { tolerance = 2 } = {}) { return p.x + tolerance < wallX; } }
-  globalThis.foundry = { ...(globalThis.foundry ?? {}), canvas: { groups: { CanvasVisibility } } };
-  globalThis.canvas = { grid: { size: 100 } };
+  let wallX = 1040;   // everything right of it is out of sight; the centre (1050) too
+  // Foundry 13's Token#isVisible tests the centre itself, not through a wrapped
+  // testVisibility (live, 0.15.0: 2 of 24 points in sight, still hidden).
+  const centreOnly = (p) => p.x < wallX;
+  class Token { get isVisible() { return centreOnly(this.center); } }
+  globalThis.CONFIG.Token = { objectClass: class extends Token {} };
+  globalThis.canvas = { grid: { size: 100 }, visibility: { testVisibility: (p) => p.x < wallX } };
+  const savedUser = game.user;
+  game.user = { isGM: false };
   const ctx = { enabled: () => game.settings.get(MODULE_ID, "tokenPartlyVisible") };
   assert.equal(pv.wrapVisibility(ctx), true);
   assert.equal(pv.wrapVisibility(ctx), false, "wrapped once");
-  const vis = new CanvasVisibility();
-  const token = { document: { documentName: "Token", x: 1000, y: 0, width: 1, height: 1 }, center: { x: 1050, y: 50 } };
-  assert.equal(vis.testVisibility(token.center, { tolerance: 25, object: token }), true, "centre hidden, the left of its space in sight: shown");
+  const token = Object.assign(new CONFIG.Token.objectClass(), { document: { x: 1000, y: 0, width: 1, height: 1 }, center: { x: 1050, y: 50 } });
+  assert.equal(token.isVisible, true, "centre hidden, the left of its space in sight: shown");
   wallX = 1000;
-  assert.equal(vis.testVisibility(token.center, { tolerance: 25, object: token }), false, "fully behind the wall: hidden");
-  wallX = 1060;
-  assert.equal(vis.testVisibility({ x: 1050, y: 50 }, { tolerance: 25 }), false, "not a token: Foundry's own answer");
+  assert.equal(token.isVisible, false, "fully behind the wall: hidden");
+  wallX = 1040;
+  token.document.hidden = true;
+  assert.equal(token.isVisible, false, "a hidden token stays hidden for players");
+  token.document.hidden = false;
   game.settings.set(MODULE_ID, "tokenPartlyVisible", false);
-  assert.equal(vis.testVisibility(token.center, { tolerance: 25, object: token }), false, "switched off: Foundry's own answer");
+  assert.equal(token.isVisible, false, "switched off: Foundry's own answer");
   game.settings.set(MODULE_ID, "tokenPartlyVisible", true);
   assert.equal(pv.spacePoints(token).length, 24);
-  delete globalThis.foundry.canvas;
+  game.user = savedUser;
+  delete CONFIG.Token;
   delete globalThis.canvas;
 });
 

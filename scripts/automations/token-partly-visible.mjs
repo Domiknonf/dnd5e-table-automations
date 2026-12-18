@@ -9,8 +9,7 @@
  * points over the token's space is tried, each with Foundry's own visibility test (so
  * light, darkvision, detection modes and the Invisible condition still decide). One
  * point in sight shows the token. Hidden tokens, and tokens fully behind walls, stay
- * hidden. It wraps CanvasVisibility#testVisibility; switched off, Foundry's own test runs
- * unchanged. The owner chose this over a picker-only outline: it applies always, for
+ * hidden. It wraps Token#isVisible; switched off, Foundry's own answer stands. The owner chose this over a picker-only outline: it applies always, for
  * every player.
  */
 const GRID = 5;
@@ -23,39 +22,42 @@ export default {
     Hooks.once("canvasInit", () => wrapVisibility(ctx));
     Hooks.once("ready", () => wrapVisibility(ctx));
   },
-  api: { wrapVisibility, spacePoints }
+  api: { wrapVisibility, spacePoints, partlySeen }
 };
 
-/** Put the wider test around CanvasVisibility#testVisibility, once. */
+/**
+ * Put the wider test around Token#isVisible, once. (0.15.0 wrapped
+ * CanvasVisibility#testVisibility instead; live on Foundry 13.351 isVisible stayed
+ * false with 2 of 24 points in sight - the token's own getter does not go through it.)
+ */
 export function wrapVisibility(ctx) {
-  const cls = globalThis.foundry?.canvas?.groups?.CanvasVisibility ?? globalThis.CanvasVisibility
-    ?? globalThis.canvas?.visibility?.constructor;
-  const proto = cls?.prototype;
-  if (!proto || typeof proto.testVisibility !== "function" || proto.testVisibility.taPartly) return false;
-  const original = proto.testVisibility;
-  const wrapped = function (point, options = {}) {
-    const seen = original.call(this, point, options);
+  const cls = globalThis.CONFIG?.Token?.objectClass ?? globalThis.foundry?.canvas?.placeables?.Token;
+  let proto = cls?.prototype, desc = null;
+  while (proto && !(desc = Object.getOwnPropertyDescriptor(proto, "isVisible"))) proto = Object.getPrototypeOf(proto);
+  if (!desc?.get || desc.get.taPartly) return false;
+  const original = desc.get;
+  const wrapped = function () {
+    const seen = original.call(this);
     if (seen || !ctx.enabled()) return seen;
-    const token = options?.object;
-    if (!isToken(token)) return seen;
     try {
-      for (const p of spacePoints(token)) {
-        if (original.call(this, p, { ...options, tolerance: 0 })) return true;
-      }
+      return partlySeen(this);
     } catch (err) {
       console.error("dnd5e-table-automations | Partly visible tokens failed", err);
+      return seen;
     }
-    return seen;
   };
   wrapped.taPartly = true;
-  proto.testVisibility = wrapped;
+  Object.defineProperty(proto, "isVisible", { ...desc, get: wrapped });
   return true;
 }
 
-function isToken(object) {
-  const cls = globalThis.foundry?.canvas?.placeables?.Token ?? globalThis.Token;
-  if (typeof cls === "function" && object instanceof cls) return true;
-  return object?.document?.documentName === "Token";
+/** Whether any point of the token's space passes Foundry's own visibility test. */
+export function partlySeen(token) {
+  const doc = token?.document;
+  if (!doc || (doc.hidden && !game.user?.isGM)) return false;   // hidden stays hidden
+  const visibility = canvas?.visibility;
+  if (typeof visibility?.testVisibility !== "function") return false;
+  return spacePoints(token).some(p => visibility.testVisibility(p, { tolerance: 0, object: token }));
 }
 
 /** A 5x5 grid of points over the token's space, a little inside its edge. */

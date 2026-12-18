@@ -10,12 +10,13 @@
  * space, seen from the attacker's centre - where Foundry draws vision and shadows from,
  * so what the table sees is what counts (the owner's choice, 2026-12-18).
  * At least half of the points hidden makes Half Cover, at least three-quarters makes
- * Three-Quarters. Walls only: creatures still give Half Cover through Simple Cover, and
- * total cover stays with Simple Cover's and Midi QoL's own line-of-sight check.
+ * Three-Quarters. Walls only: creatures still give Half Cover through Simple Cover. Total
+ * cover from Simple Cover's line-of-sight check is lowered when part of the target's space
+ * is still in sight from the attacker's centre.
  *
  * It wraps Simple Cover's api.getCover - what Midi QoL calls for every attack under
  * "Calculate Cover: Simple Cover" (and what the HUD's target picker shows through
- * Midi) - and only ever raises the result. When a rule already took the cover away
+ * Midi) - and otherwise only ever raises the result. When a rule already took the cover away
  * (Simple Cover reports less with the activity than without it), or the attacker
  * ignores cover by a rule this file knows (Sharpshooter, Spell Sniper, the ignore-cover
  * flags and item property, Wand of the War Mage for Half), the area result is dropped
@@ -29,7 +30,7 @@ const GRID = 5;
 export default {
   id: "coverByArea",
   name: "Cover by area (PHB 2024)",
-  hint: "With Simple Cover 5e: cover follows how much of the target walls hide (half or more: Half Cover, three-quarters or more: Three-Quarters) instead of the corner count. Only ever raises Simple Cover's result.",
+  hint: "With Simple Cover 5e: cover follows how much of the target walls hide (half or more: Half Cover, three-quarters or more: Three-Quarters) instead of the corner count. Raises Simple Cover's result, and lowers total cover to the area result when part of the target is still in sight.",
   register(ctx) {
     Hooks.once("ready", () => wrapSimpleCover(ctx));
   },
@@ -58,8 +59,19 @@ export function wrapSimpleCover(ctx) {
 }
 
 function raise(result, options, getCover) {
-  if (!result || result.cover === "total" || result.bonus == null) return result;
+  if (!result) return result;
   const { attacker, target, activity } = options;
+  if (result.cover === "total" || result.bonus == null) {
+    // Simple Cover calls it total when the few points around the target's centre are out
+    // of sight. If part of its space can still be seen from the attacker's centre, it is
+    // not total cover (live: Therax 92 % hidden, a corner in view, Simple Cover: total).
+    // Midi's "walls block range" asks this same function, so the attack goes ahead.
+    const share = hiddenShare(attacker, target);
+    if (share === null || share >= 1) return result;
+    const area = share >= 0.75 ? "threeQuarters" : share >= 0.5 ? "half" : "none";
+    if (area === "none" || (activity && ignoredBy(activity, area))) return { ...result, cover: "none", bonus: 0 };
+    return { ...result, cover: area, bonus: BONUS[area] };
+  }
   if (activity) {
     const plain = getCover({ ...options, activity: null, debug: false });
     if (plain && plain.cover !== result.cover) return result;   // a rule changed it

@@ -399,9 +399,11 @@ behind a wall can still get only Half Cover. This automation follows the 2024 wo
 instead: it looks at a 5x5 grid of points over the target's space from the attacker's
 centre (where Foundry draws the shadows from, so what you see is what counts), and if walls hide at least half of them the target has Half Cover, at least
 three-quarters, Three-Quarters Cover. It wraps Simple Cover's `api.getCover` (what Midi
-QoL asks on every attack, and what the HUD's target picker shows) and only ever raises
-the result: creatures still give Half Cover, total cover stays with the line-of-sight
-check, and Sharpshooter, Spell Sniper, Simple Cover's ignore-cover flags and the item
+QoL asks on every attack, and what the HUD's target picker shows) and raises the result;
+creatures still give Half Cover. Total cover from Simple Cover's line-of-sight check (a
+few points around the target's centre) is lowered to the area result when part of the
+target's space is still in sight - Midi's *walls block range* asks the same function, so
+the attack goes ahead. Only a target fully hidden stays behind total cover; and Sharpshooter, Spell Sniper, Simple Cover's ignore-cover flags and the item
 property `ignoreCover` still remove it. Simple Cover's own hover badge on the token
 still counts corners; turn it off under Simple Cover's *Hover* setting if the two
 disagree. Switch: *Cover by area (PHB 2024)*.
@@ -415,7 +417,7 @@ HUD's target picker. With this on, when Foundry's own test says no, a 5x5 grid o
 over the token's space is tried with Foundry's own test; one point in sight shows the
 token. Light, darkvision, detection modes and the Invisible condition still decide,
 hidden tokens stay hidden, and a token fully behind a wall stays out of sight. It wraps
-`CanvasVisibility#testVisibility` and applies for every player, always. Switch:
+`Token#isVisible` and applies for every player, always. Switch:
 *Partly visible tokens*.
 
 ## Character cleanup (GM)
