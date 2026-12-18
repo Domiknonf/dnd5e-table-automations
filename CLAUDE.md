@@ -70,32 +70,18 @@ in its "Additional Compendiums" setting).
 ## Releasing
 
 - This repo: commits go straight to `main` (owner's choice).
-- Claude **cannot push tags** from a cloud session (git proxy 403), and creating
-  releases via the API is blocked too. The owner tags with a PowerShell paste
-  (Windows PowerShell 5.1: no `&&`). It reads the version from `module.json` on
-  `origin/main` of both repos and pushes `v<version>` where missing - so: bump
-  `version` + `download` in `module.json`, push to main, then ask the owner to run it:
-
-```powershell
-foreach ($repo in "dnd5e-hud-to-rule-them-all", "dnd5e-table-automations") {
-  $dir = "C:\Users\Dominik\Desktop\$repo"
-  Write-Host "`n== $repo" -ForegroundColor Cyan
-  git -C $dir fetch origin --quiet
-  if ($LASTEXITCODE -ne 0) { Write-Host "Fetch fehlgeschlagen - abgebrochen." -ForegroundColor Red; break }
-  $version = ((git -C $dir show origin/main:module.json) -join "`n" | ConvertFrom-Json).version
-  if ($version -notmatch '^\d+\.\d+\.\d+$') { Write-Host "Version '$version' ist kein x.y.z - abgebrochen." -ForegroundColor Red; break }
-  $tag = "v$version"
-  if (git -C $dir ls-remote --tags origin "refs/tags/$tag") { Write-Host "$tag gibt es schon - nichts zu tun." -ForegroundColor Yellow; continue }
-  git -C $dir tag -f $tag origin/main | Out-Null
-  git -C $dir push origin $tag
-  if ($LASTEXITCODE -ne 0) { Write-Host "Push von $tag fehlgeschlagen - abgebrochen." -ForegroundColor Red; break }
-  Write-Host "$tag gepusht: https://github.com/Domiknonf/$repo/releases/tag/$tag" -ForegroundColor Green
-}
-```
-
+- Releases are automatic (both repos, since 2026-12-18): `.github/workflows/release.yml`
+  runs on every push to `main` that touches `module.json`. If `v<version>` has no tag
+  yet, it runs the checks, stamps the URLs, builds the packs, zips, and creates tag +
+  release (module.json, module.zip) itself. A version that already has a tag is skipped.
+  So: bump `version` + `download` in `module.json` and push to main (HUD: merge the PR) -
+  that is the release. Claude cannot push tags or create releases from a cloud session
+  (git proxy 403, API blocked); it does not need to. Pushing a tag `vX.Y.Z` by hand still
+  builds a release the old way (fallback; the owner's old PowerShell paste does that and
+  skips tags that exist). If a release is missing, look at the Actions tab first.
 - Tags are `vX.Y.Z`, never `v.X.Y.Z`: the workflow strips only the `v`, and `.1.21.0`
   broke Foundry's update check once.
-- After a release, check the published `module.json` asset (version, HUD minimum).
+- After a push, check the Actions run and the published `module.json` asset (version, HUD minimum).
 - Keep `compatibility.verified` in line with the HUD (14.371 / dnd5e 6.1.2).
 - Debugging in the owner's world: give a console snippet that reports through
   `ui.notifications.info(..., {permanent: true})` - one screenshot answers it.
