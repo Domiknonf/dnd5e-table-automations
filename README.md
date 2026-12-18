@@ -259,6 +259,7 @@ off starts on again here). The first two fire when a creature drops to 0 HP:
     only choice that can help.
   - a **damage roll**: one line per roll (`Damage (Fire): 23 = 23 (8d6)`), the attack
     that led to it above, and the dice as one row of chips, the lowest preselected.
+    Dice on their maximum are left out; a max damage roll asks nothing.
   The roll is changed before it is posted and before Midi QoL checks hits or saves
   (dnd5e's `buildEvaluate` is wrapped for `D20Roll` and `DamageRoll`), so there is one
   card and Midi works with the new number. The old die stays in the tooltip, struck

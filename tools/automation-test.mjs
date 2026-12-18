@@ -1205,6 +1205,15 @@ await test("Heroic Inspiration: asked only on a miss or failure, rerolls the low
   assert.equal((content.match(/class="ta-die"/g) ?? []).length, 3);
   assert.equal(roll.total, 17);
   assert.equal(pc.system.attributes.inspiration, false);
+
+  // Max damage (and a die on its maximum): nothing to gain, nothing asked / not offered.
+  pc.system.attributes.inspiration = true;
+  const asked = dialogs.length;
+  await DamageRoll.buildEvaluate([new FakeRoll([d(6, [6, 6, 6])], 2, { type: "fire" })], { subject: { actor: pc }, hookNames: ["damage"] }, {});
+  assert.equal(dialogs.length, asked);
+  dialogAnswer = "keep";
+  await DamageRoll.buildEvaluate([new FakeRoll([d(6, [6, 2])], 0, { type: "fire" })], { subject: { actor: pc }, hookNames: ["damage"] }, {});
+  assert.equal((dialogs.at(-1).content.match(/class="ta-die"/g) ?? []).length, 1);
   delete globalThis.Roll;
 });
 

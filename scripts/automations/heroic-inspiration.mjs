@@ -241,7 +241,9 @@ function countingDice(rolls) {
 
 async function offerDamage(actor, rolls, config, message) {
   if (!inspired(actor)) return;
-  const dice = countingDice(rolls);
+  // A die on its maximum cannot get better: it is not offered, and with nothing below
+  // the maximum (a max damage roll) nothing is asked.
+  const dice = countingDice(rolls).filter(d => d.value < d.faces);
   if (!dice.length) return;
   // Preselected: the die furthest below its maximum, relative to its size.
   const worst = dice.reduce((a, b) => (b.value / b.faces < a.value / a.faces ? b : a));
