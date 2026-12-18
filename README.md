@@ -9,7 +9,7 @@ Made to be played together with
 which it requires: what an automation takes away from a creature (a reaction,
 Multiattack) shows up on the HUD's bar.
 
-**Foundry v13–v14** · **dnd5e 5.x–6.x** · requires the HUD **1.24.0+** · MIT · `0.12.1`
+**Foundry v13–v14** · **dnd5e 5.x–6.x** · requires the HUD **1.24.0+** · MIT · `0.12.2`
 
 ## Compatibility
 
@@ -343,8 +343,9 @@ The limits:
 dnd5e has no trigger for either moment, and Midi QoL only offers reactions when the
 druid is attacked. During a running encounter, on the GM's client:
 
-- a token that **ends a move within 10 ft** of the druid, having started it farther
-  away, or
+- a token whose move **goes into a space within 10 ft** of the druid, having started it
+  farther away - on the way (Foundry's waypoints, and the straight line between them) or
+  at its end - or
 - a combatant whose **turn starts within 10 ft** of the druid
 
 gets the druid's player asked (the GM, with no player online): *Ogre moves to within 10
@@ -358,7 +359,11 @@ the damage, and Symbiotic Entity adds its second die to the roll.
   Not asked while the druid is incapacitated (or stunned, paralyzed, petrified,
   unconscious), at 0 HP, or has used the reaction (Midi's marker, the HUD's count, or a
   yes here - back at the start of the druid's turn). One question per druid at a time.
-- A move that passes through the halo and ends outside it is not caught.
+- The question comes once the move is done, also when the creature walked on out of the
+  halo (*Ogre moved through your Halo of Spores*). Midi QoL's range check may then refuse
+  the 10 ft range; the GM can still roll it from the card.
+- 10 ft is counted the 2024 way: every square 5 ft, diagonals too, whatever the world's
+  ruler does with diagonals. Large creatures from their nearest square.
 - Midi QoL no longer offers Halo of Spores when the druid is hit.
 - **The item needs a saving throw activity.** Plutonium's import of the TCE feature has a
   melee spell attack instead; with that one the GM gets a warning once and nothing is

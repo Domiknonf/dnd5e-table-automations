@@ -1,6 +1,5 @@
 import { MODULE_ID } from "../const.mjs";
 import { combatantOf, featureOf } from "../lib/actors.mjs";
-import { tokenDistance } from "../lib/zero-hp.mjs";
 import { esc, header, body } from "../lib/choice-dialog.mjs";
 import { dieFaces, symbiosisActive } from "./symbiotic-entity.mjs";
 
@@ -15,7 +14,8 @@ import { dieFaces, symbiosisActive } from "./symbiotic-entity.mjs";
  * dnd5e has no trigger for either moment, and Midi QoL only offers reactions when the
  * druid is attacked or targeted. So, on the GM's client, during a running encounter:
  *
- * - a token that ENDS a move within 10 ft of the druid, having been farther away, or
+ * - a token whose move goes into a space within 10 ft of the druid, having started
+ *   farther away - on the way or at its end - or
  * - a combatant whose turn starts within 10 ft of the druid
  *
  * gets the druid's player asked (the GM with no player online): "use your reaction?".
@@ -26,9 +26,8 @@ import { dieFaces, symbiosisActive } from "./symbiotic-entity.mjs";
  *
  * Only creatures of another disposition than the druid's token, not hidden, above 0
  * HP. Not asked while the druid is incapacitated, at 0 HP, or has spent the reaction
- * (Midi's marker, the HUD's economy flag, or a yes here this round). A move that only
- * passes through the halo and ends outside it is not caught: only where a move ends
- * is known for certain.
+ * (Midi's marker, the HUD's economy flag, or a yes here this round). The question
+ * comes once the move is done, also when it ended outside the halo again.
  *
  * The item needs a SAVE activity. Imported 2014 items often have an attack activity
  * instead (Plutonium's TCE import: a melee spell attack); with one of those the GM is
@@ -114,6 +113,38 @@ function origin(token, options) {
   return lastSeen.get(token.id) ?? null;
 }
 
+/**
+ * Feet between two tokens, edge to edge, the 2024 way: on a square grid every square
+ * counts 5 ft, diagonals too (PHB 2024, "Grid"), whatever the world's ruler does with
+ * diagonals - live, 0.12.1: with the ruler's alternating diagonals a creature two
+ * squares away diagonally measured 15 ft and was only asked about at 5 ft. Gridless
+ * and hex: the straight gap between the token boxes.
+ */
+export function haloDistance(scene, a, b) {
+  const grid = scene?.grid ?? {};
+  const size = Number(grid.size) || 100;
+  const unit = Number(grid.distance) || 5;
+  const sx = Number(grid.sizeX) || size;
+  const sy = Number(grid.sizeY) || size;
+  const square = grid.type === (globalThis.CONST?.GRID_TYPES?.SQUARE ?? 1);
+  if (square) {
+    const span = (pos, extent) => {
+      const first = Math.floor((Number(pos) + 0.5) / size);
+      return [first, first + Math.max(1, Math.ceil(Number(extent) || 1)) - 1];
+    };
+    const gap = ([a0, a1], [b0, b1]) => Math.max(0, b0 - a1, a0 - b1);
+    const dx = gap(span(a.x, a.width), span(b.x, b.width));
+    const dy = gap(span(a.y, a.height), span(b.y, b.height));
+    // Adjacent squares (index gap 1) are 5 ft apart.
+    return Math.max(dx, dy) * unit;
+  }
+  const box = (t) => ({ x0: Number(t.x), y0: Number(t.y), x1: Number(t.x) + (Number(t.width) || 1) * sx, y1: Number(t.y) + (Number(t.height) || 1) * sy });
+  const p = box(a), q = box(b);
+  const dx = Math.max(0, q.x0 - p.x1, p.x0 - q.x1);
+  const dy = Math.max(0, q.y0 - p.y1, p.y0 - q.y1);
+  return Math.round((Math.hypot(dx, dy) / size) * unit) + unit;
+}
+
 /* -------------------------------------------- */
 /*  The triggers                                 */
 /* -------------------------------------------- */
@@ -126,12 +157,43 @@ function onUpdateToken(token, changed, options) {
   remember(token);
   if (!isGM() || !from || !inEncounter(token)) return;
   const scene = token.parent;
-  const before = { x: from.x, y: from.y, width: token.width, height: token.height };
-  for (const druid of druidsNear(token)) {
-    // Already inside before the move: it did not move INTO the halo.
-    if (tokenDistance(scene, before, druid) <= RANGE) continue;
-    queue(druid, token, "moves to within 10 feet");
+  const path = movePath(token, from, options);
+  for (const druid of druidsOf(token)) {
+    // "Moves into a space within 10 feet": any space on the way, also one it walks on
+    // from (live, 0.12.1: asked only where the move ended). Already inside at the
+    // start: it did not move INTO the halo.
+    if (!entersHalo(scene, path, druid)) continue;
+    const why = haloDistance(scene, token, druid) <= RANGE ? "moves to within 10 feet" : "moved through your Halo of Spores";
+    queue(druid, token, why, { stillNear: false });
   }
+}
+
+/**
+ * The spaces a move went through, as token positions (top left): the start, every
+ * waypoint Foundry 13+ reports with the update, the end - and between them a point
+ * every half square, so a straight drag past the druid is seen too.
+ */
+export function movePath(token, from, options = {}) {
+  const move = options?.movement?.[token.id] ?? {};
+  const corners = [{ x: from.x, y: from.y }];
+  const waypoints = [...(move.passed?.waypoints ?? []), ...(move.pending?.waypoints ?? [])];
+  for (const w of (waypoints.length ? waypoints : move.waypoints ?? [])) {
+    if (Number.isFinite(w?.x) && Number.isFinite(w?.y)) corners.push({ x: w.x, y: w.y });
+  }
+  corners.push({ x: token.x, y: token.y });
+  const step = (Number(token.parent?.grid?.size) || 100) / 2;
+  const path = [corners[0]];
+  for (let i = 1; i < corners.length; i++) {
+    const a = corners[i - 1], b = corners[i];
+    const n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / step));
+    for (let k = 1; k <= n; k++) path.push({ x: a.x + ((b.x - a.x) * k) / n, y: a.y + ((b.y - a.y) * k) / n });
+  }
+  return path.map(p => ({ ...p, width: token.width, height: token.height }));
+}
+
+function entersHalo(scene, path, druid) {
+  if (!path.length || haloDistance(scene, path[0], druid) <= RANGE) return false;
+  return path.some(p => haloDistance(scene, p, druid) <= RANGE);
 }
 
 function onTurnChange(combat, prior, current) {
@@ -151,8 +213,13 @@ function inEncounter(token) {
   return !combat.scene || combat.scene.id === token.parent?.id;
 }
 
-/** The druids' tokens on the creature's scene that could use the halo on it now. */
+/** The druids' tokens within 10 ft of the creature that could use the halo on it now. */
 function druidsNear(token) {
+  return druidsOf(token).filter(druid => haloDistance(token.parent, token, druid) <= RANGE);
+}
+
+/** The druids' tokens on the creature's scene that could use the halo on it, wherever they stand. */
+function druidsOf(token) {
   const creature = token.actor;
   if (!creature || token.hidden) return [];
   if (!((Number(creature.system?.attributes?.hp?.value) || 0) > 0)) return [];
@@ -165,7 +232,6 @@ function druidsNear(token) {
     if (!featureOf(druid, HALO)) continue;
     seen.add(druid.uuid);
     if (other.disposition === token.disposition) continue;
-    if (tokenDistance(scene, token, other) > RANGE) continue;
     if (cannotReact(druid)) continue;
     found.push(other);
   }
@@ -218,13 +284,13 @@ function turnHasBegun(combatant) {
 /* -------------------------------------------- */
 
 /** One question per druid at a time; the next trigger is looked at once it is answered. */
-function queue(druidToken, creatureToken, why) {
+function queue(druidToken, creatureToken, why, { stillNear = true } = {}) {
   const key = druidToken.actor.uuid;
   const before = pending.get(key) ?? Promise.resolve();
   const next = before.then(() => {
     // Asked again after the earlier answer: maybe the reaction is gone by now.
     if (cannotReact(druidToken.actor)) return;
-    if (tokenDistance(creatureToken.parent, creatureToken, druidToken) > RANGE) return;
+    if (stillNear && haloDistance(creatureToken.parent, creatureToken, druidToken) > RANGE) return;
     return offer(druidToken, creatureToken, why);
   }).catch(err => console.error(`${MODULE_ID} | Halo of Spores failed`, err));
   pending.set(key, next);

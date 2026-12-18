@@ -1329,10 +1329,10 @@ await test("Halo of Spores: asked when a foe moves within 10 ft or starts its tu
   druidCombatant.combat = combat; ogreCombatant.combat = combat;
   game.combat = combat;
   Hooks.callAll("ready");
-  const move = async (id, x, y) => {
+  const move = async (id, x, y, options = {}) => {
     const token = tokens.get(id);
     token.x = x; token.y = y;
-    Hooks.callAll("updateToken", token, { x, y }, {}, "gm");
+    Hooks.callAll("updateToken", token, { x, y }, options, "gm");
     await new Promise(r => setTimeout(r, 30));
   };
 
@@ -1403,7 +1403,31 @@ await test("Halo of Spores: asked when a foe moves within 10 ft or starts its tu
   assert.deepEqual(gm.targets.map(t => t.id), ["mine"], "back once Midi is done");
   delete globalThis.MidiQOL;
 
-  const { filterMidiReactions } = await import(pathToFileURL(path.resolve("scripts/automations/druid-halo-of-spores.mjs")).href);
+  // Through the halo and out again: asked, RAW "moves into a space within 10 feet".
+  await turn(combat, [5, 0], [5, 1]);
+  await turn(combat, [5, 1], [6, 0]);
+  await move("to", 1000, 300);
+  dialogs.length = 0;
+  confirmAnswer = false;
+  await move("to", -1000, 300);
+  assert.equal(dialogs.length, 0, "15 ft at the closest: not asked");
+  await move("to", 1000, 200);
+  assert.equal(dialogs.length, 1, "passed at 10 ft: asked");
+  assert.match(dialogs[0].content, /Ogre moved through your Halo of Spores/);
+  await move("to", 1000, 0, { movement: { to: { origin: { x: 1000, y: 300 }, passed: { waypoints: [{ x: 300, y: 300 }, { x: 200, y: 100 }, { x: 1000, y: 0 }] } } } });
+  assert.equal(dialogs.length, 2, "a waypoint inside the halo counts, from Foundry's movement data");
+
+  const { filterMidiReactions, haloDistance } = await import(pathToFileURL(path.resolve("scripts/automations/druid-halo-of-spores.mjs")).href);
+  const square = { grid: { type: 1, size: 100, distance: 5 } };
+  const at = (x, y, w = 1) => ({ x, y, width: w, height: w });
+  assert.equal(haloDistance(square, at(0, 0), at(100, 100)), 5, "adjacent diagonally");
+  assert.equal(haloDistance(square, at(0, 0), at(200, 200)), 10, "two squares diagonally: 10 ft, not 15 (live, 0.12.1)");
+  assert.equal(haloDistance(square, at(0, 0), at(300, 0)), 15);
+  assert.equal(haloDistance(square, at(0, 0), at(300, 0, 2)), 15, "a Large creature: to its nearest square");
+  assert.equal(haloDistance(square, at(0, 0), at(-300, -300, 2)), 10);
+  const gridless = { grid: { type: 0, size: 100, distance: 5 } };
+  assert.equal(haloDistance(gridless, at(0, 0), at(100, 0)), 5, "gridless, touching");
+  assert.equal(haloDistance(gridless, at(0, 0), at(200, 0)), 10);
   const reactions = [{ uuid: "a", item: { identifier: "halo-of-spores" } }, { uuid: "b", item: { identifier: "shield" } },
     { uuid: "c", item: { identifier: "halo-of-spores" }, reactionCondition: "false" }];
   const uuids = ["a", "b", { uuid: "c" }];
