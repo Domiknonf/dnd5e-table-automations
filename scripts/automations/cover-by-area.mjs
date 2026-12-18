@@ -85,10 +85,12 @@ export function areaCover(attacker, target) {
  * origin without a token shape is measured from its centre).
  */
 export function hiddenShare(attacker, target) {
-  const test = CONFIG.Canvas?.polygonBackends?.sight?.testCollision;
+  // Called on the backend class: testCollision is static and uses `this` (Foundry 13
+  // threw "this is not a constructor" when it was called loose - live, 0.15.0).
+  const backend = CONFIG.Canvas?.polygonBackends?.sight;
   const box = rect(target);
   const from = rect(attacker) ?? point(attacker);
-  if (typeof test !== "function" || !box || !from) return null;
+  if (typeof backend?.testCollision !== "function" || !box || !from) return null;
   const samples = [];
   const inset = Math.min(box.width, box.height) * 0.05;
   for (let i = 0; i < GRID; i++) {
@@ -102,7 +104,7 @@ export function hiddenShare(attacker, target) {
   const o = from.width === undefined ? from : { x: from.x + from.width / 2, y: from.y + from.height / 2 };
   let hidden = 0;
   for (const p of samples) {
-    if (test(o, p, { type: "sight", mode: "any" })) hidden += 1;
+    if (backend.testCollision(o, p, { type: "sight", mode: "any" })) hidden += 1;
   }
   return hidden / samples.length;
 }

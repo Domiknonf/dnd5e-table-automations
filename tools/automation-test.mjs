@@ -1545,7 +1545,9 @@ await test("Cover by area: walls hiding half or three-quarters of the target rai
   const area = (await import(pathToFileURL(path.resolve("scripts/automations/cover-by-area.mjs")).href));
   let wallX = 1070;
   globalThis.canvas = { grid: { size: 100 } };
-  CONFIG.Canvas = { polygonBackends: { sight: { testCollision: (a, b) => (a.x - wallX) * (b.x - wallX) < 0 } } };
+  // Like Foundry's: a static method that needs its class as `this` (live, 0.15.0).
+  class Sight { static testCollision(a, b) { if (this !== Sight) throw new TypeError("this is not a constructor"); return (a.x - wallX) * (b.x - wallX) < 0; } }
+  CONFIG.Canvas = { polygonBackends: { sight: Sight } };
   const attacker = { document: { x: 0, y: 0, width: 1, height: 1 } };
   const target = { document: { x: 1000, y: 0, width: 1, height: 1 } };
   let corner = { bonus: 2, cover: "half" };
@@ -1563,11 +1565,10 @@ await test("Cover by area: walls hiding half or three-quarters of the target rai
   wallX = 500;
   assert.equal(area.areaCover(attacker, target), "none", "all hidden: line of sight decides, not this");
   const from = [];
-  const saved = CONFIG.Canvas.polygonBackends.sight.testCollision;
-  CONFIG.Canvas.polygonBackends.sight.testCollision = (a, b) => { from.push(`${a.x},${a.y}`); return false; };
+  CONFIG.Canvas.polygonBackends.sight = { testCollision: (a, b) => { from.push(`${a.x},${a.y}`); return false; } };
   area.hiddenShare(attacker, target);
   assert.deepEqual([...new Set(from)], ["50,50"], "measured from the attacker's centre, like Foundry's shadows (owner's choice)");
-  CONFIG.Canvas.polygonBackends.sight.testCollision = saved;
+  CONFIG.Canvas.polygonBackends.sight = Sight;
 
   wallX = 1020;
   const bow = { type: "attack", actionType: "rwak", actor: { items: [], flags: {} }, item: { system: { properties: new Set() } } };
