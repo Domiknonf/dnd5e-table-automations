@@ -1217,4 +1217,52 @@ await test("Heroic Inspiration: asked only on a miss or failure, rerolls the low
   delete globalThis.Roll;
 });
 
+await test("Eldritch Blast: the first cast opens the free beams, free casts use them, the next cast starts over", async () => {
+  const warlock = makeActor({ name: "Maleth", feature: false });
+  warlock.system.details = { level: 11 };
+  warlock.system.abilities = { cha: { mod: 4 } };
+  const blast = { identifier: "eldritch-blast", name: "Eldritch Blast", type: "spell", uuid: "Item.eb", img: "eb.webp", flags: {}, system: { level: 0 } };
+  warlock.items = [blast, { identifier: "agonizing-blast", name: "Agonizing Blast", flags: {} }];
+  const freeUsed = {};
+  const combat = makeCombat(warlock);
+  for (const c of combat.combatants.values()) c.flags = { [HUD_ID]: { economy: { freeUsed } } };
+  game.combat = { started: true, combatants: combat.combatants };
+  const cast = async () => {
+    const activity = { item: blast, actor: warlock, type: "attack" };
+    Hooks.call("dnd5e.preUseActivity", activity, {});
+    // The HUD books a free use when the effect has one left.
+    const fx = [...warlock.effects][0];
+    if (fx && (freeUsed[fx.id]?.n ?? 0) < fx.flags[HUD_ID].freeUses.count) freeUsed[fx.id] = { n: (freeUsed[fx.id]?.n ?? 0) + 1 };
+    Hooks.callAll("dnd5e.postUseActivity", activity, {}, {});
+    await settle();
+  };
+  await cast();
+  let [fx] = [...warlock.effects];
+  assert.deepEqual(fx.flags[HUD_ID].freeUses, { count: 2, items: ["eldritch-blast"], note: "Eldritch Blast: 2 more beams, no action" });
+  const first = fx.id;
+  await cast(); await cast();
+  assert.equal([...warlock.effects][0].id, first, "beams 2 and 3 are the free ones");
+  await cast();
+  assert.notEqual([...warlock.effects][0].id, first, "a fourth cast (Action Surge) starts over");
+  assert.equal(warlock.effects.size, 1);
+
+  const damage = (item = blast) => {
+    const config = { subject: { item, actor: warlock }, rolls: [{ parts: ["1d10"] }] };
+    Hooks.call("dnd5e.preRollDamageV2", config, {}, {});
+    return config.rolls[0].parts;
+  };
+  assert.deepEqual(damage(), ["1d10", "4"], "Agonizing Blast: + Cha on every beam");
+  assert.deepEqual(damage({ ...blast, name: "Eldritch Blast (Agonizing)" }), ["1d10"], "dnd5e's enchantment already adds it");
+  assert.deepEqual(damage({ ...blast, identifier: "fire-bolt", name: "Fire Bolt" }), ["1d10"], "another cantrip only when named");
+  warlock.items[1].name = "Agonizing Blast (Fire Bolt)";
+  assert.deepEqual(damage({ ...blast, identifier: "fire-bolt", name: "Fire Bolt" }), ["1d10", "4"]);
+  warlock.items[1].flags = { "chris-premades": { info: {} } };
+  assert.deepEqual(damage(), ["1d10"], "a premade invocation adds it itself");
+
+  const young = makeActor({ name: "Novice", feature: false });
+  young.system.details = { level: 4 };
+  assert.equal((await import(pathToFileURL(path.resolve("scripts/automations/warlock-eldritch-blast.mjs")).href)).beamsOf(young), 1);
+  game.combat = null;
+});
+
 console.log(`\n${passed} passed`);

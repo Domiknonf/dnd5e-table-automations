@@ -1,0 +1,57 @@
+_id: taWarlockReplBls
+name: Repelling Blast
+type: feat
+img: icons/magic/fire/explosion-embers-evade-silhouette.webp
+system:
+  description:
+    value: >-
+      <p><em>Prerequisite: Level 2+ Warlock, a Warlock Cantrip That Requires an Attack Roll</em></p><p>Choose
+      one of your known Warlock cantrips that requires an attack roll. When you hit a Large or smaller
+      creature with that cantrip, you can push the creature up to 10 feet straight away from
+      you.</p><p><strong>Repeatable.</strong> You can gain this invocation more than once. Each time you
+      do so, choose a different eligible cantrip.</p><p><em>D&amp;D 5e Table Automations asks on every
+      Eldritch Blast beam that hits: 10 ft, 5 ft or no push. For another cantrip, name it on this item:
+      "Repelling Blast (Fire Bolt)".</em></p>
+    chat: ''
+  source:
+    custom: ''
+    rules: '2024'
+    revision: 1
+    license: CC-BY-4.0
+    book: SRD 5.2
+  uses:
+    max: ''
+    spent: 0
+    recovery: []
+  type:
+    value: class
+    subtype: eldritchInvocation
+  prerequisites:
+    level: 2
+    repeatable: true
+    items: []
+  properties: []
+  requirements: Warlock Cantrip That Requires an Attack Roll
+  activities: {}
+  enchant: {}
+  identifier: repelling-blast
+effects: []
+flags:
+  dnd5e-table-automations:
+    medkit: true
+    automation: warlockRepellingBlast
+    version: 0.9.0
+_stats:
+  duplicateSource: null
+  coreVersion: '13.351'
+  systemId: dnd5e
+  systemVersion: 5.3.0
+  createdTime: 1797600000000
+  modifiedTime: 1797600000000
+  lastModifiedBy: dnd5ebuilder0000
+  exportSource: null
+sort: 3200000
+ownership:
+  default: 0
+_key: '!items!taWarlockReplBls'
+folder: null

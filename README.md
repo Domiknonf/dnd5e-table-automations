@@ -9,7 +9,7 @@ Made to be played together with
 which it requires: what an automation takes away from a creature (a reaction,
 Multiattack) shows up on the HUD's bar.
 
-**Foundry v13–v14** · **dnd5e 5.x–6.x** · requires the HUD **1.24.0+** · MIT · `0.7.1`
+**Foundry v13–v14** · **dnd5e 5.x–6.x** · requires the HUD **1.24.0+** · MIT · `0.9.0`
 
 ## Compatibility
 
@@ -158,6 +158,29 @@ while a use is left, the monk's player is asked "Use Uncanny Metabolism?" - yes 
 the feature (healing and points); it stays a choice, as the rule says.
 
 By hand: `game.modules.get("dnd5e-table-automations").api.monkUncannyMetabolism.refill(actor)`.
+
+### Warlock: Eldritch Blast beams and Agonizing Blast
+
+> Two beams at level 5, three at 11, four at 17 [...] Make a separate attack roll for
+> each beam.
+
+One cast of Eldritch Blast is **one beam at one target**, as the item's own targeting
+says. In a running encounter, the first cast of a turn puts an effect *Eldritch Blast*
+on the warlock until the end of the turn that tells the HUD (`freeUses`) that the next
+casts - 1 more at level 5, 2 at 11, 3 at 17 - **cost no action**. The HUD counts them
+down. A cast after those (Action Surge) starts a fresh count. Outside an encounter,
+just cast again.
+
+- **Agonizing Blast**: with an item `agonizing-blast`, every beam's damage roll gets +
+  the Charisma modifier. Another cantrip when the invocation's name says so,
+  *Agonizing Blast (Fire Bolt)*. Not added twice: skipped when the invocation carries a
+  CPR or Gambit's automation, or the cantrip was enchanted with dnd5e's *Make
+  Agonizing* (its name ends in "(Agonizing)").
+- **Repelling Blast** asks on every beam that hits, since every beam is its own attack.
+- Use this module's Eldritch Blast (Medkit): CPR's version fires every beam from one
+  cast by itself, which would add beams to these. The module warns once when it sees one.
+- A Counterspell would stop one beam, not the whole spell: the one difference from
+  casting the spell once.
 
 ### Warlock: Repelling Blast
 
@@ -330,10 +353,13 @@ By hand: `game.modules.get("dnd5e-table-automations").api.characterCleanup.open(
 
 ## In CPR's Medkit
 
-The module brings a compendium, **Table Automations: Class Features**, with the dnd5e
-2024 (SRD 5.2) versions of the features its automations are built on: *Monk's Focus*,
-*Uncanny Metabolism*, *Stunning Strike*, *Empowered Strikes* and *Action Surge*, plus
-*Hand of Harm* and *Physician's Touch* (Warrior of Mercy, in this module's own words).
+The module brings a compendium, **Table Automations: Features & Spells** (pack
+`ta-class-features`), with the dnd5e 2024 (SRD 5.2) versions of the features its
+automations are built on: *Monk's Focus*, *Uncanny Metabolism*, *Stunning Strike*,
+*Empowered Strikes* and *Action Surge*, plus *Hand of Harm* and *Physician's Touch*
+(Warrior of Mercy, in this module's own words), and for warlocks *Eldritch Blast* (one
+beam per cast) with *Agonizing Blast* and *Repelling Blast* (plain invocations; dnd5e
+6's own use enchantments that dnd5e 5 cannot read).
 Stunning Strike's save carries the Stunned effect for a failure and two for a success
 (Speed halved; the next attack against it has Advantage), all ending at the start of
 the monk's next turn (DAE `turnStartSource`). They are dnd5e's own items, unchanged except

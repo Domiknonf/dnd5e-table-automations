@@ -1,0 +1,56 @@
+_id: taWarlockAgonBls
+name: Agonizing Blast
+type: feat
+img: icons/magic/acid/projectile-stream-bubbles.webp
+system:
+  description:
+    value: >-
+      <p><em>Prerequisite: Level 2+ Warlock, a Warlock Cantrip That Deals Damage</em></p><p>Choose
+      one of your known Warlock cantrips that deals damage. You can add your Charisma modifier to that
+      spell's damage rolls.</p><p><strong>Repeatable.</strong> You can gain this invocation more than
+      once. Each time you do so, choose a different eligible cantrip.</p><p><em>D&amp;D 5e Table
+      Automations adds the bonus to every Eldritch Blast beam. For another cantrip, name it on this
+      item: "Agonizing Blast (Fire Bolt)".</em></p>
+    chat: ''
+  source:
+    custom: ''
+    rules: '2024'
+    revision: 1
+    license: CC-BY-4.0
+    book: SRD 5.2
+  uses:
+    max: ''
+    spent: 0
+    recovery: []
+  type:
+    value: class
+    subtype: eldritchInvocation
+  prerequisites:
+    level: 2
+    repeatable: true
+    items: []
+  properties: []
+  requirements: Warlock Cantrip That Deals Damage
+  activities: {}
+  enchant: {}
+  identifier: agonizing-blast
+effects: []
+flags:
+  dnd5e-table-automations:
+    medkit: true
+    automation: warlockEldritchBlast
+    version: 0.9.0
+_stats:
+  duplicateSource: null
+  coreVersion: '13.351'
+  systemId: dnd5e
+  systemVersion: 5.3.0
+  createdTime: 1797600000000
+  modifiedTime: 1797600000000
+  lastModifiedBy: dnd5ebuilder0000
+  exportSource: null
+sort: 3100000
+ownership:
+  default: 0
+_key: '!items!taWarlockAgonBls'
+folder: null

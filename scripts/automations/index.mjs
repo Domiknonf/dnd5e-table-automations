@@ -18,6 +18,7 @@ import symbioticEntity from "./symbiotic-entity.mjs";
 import wildCompanion from "./wild-companion.mjs";
 import fungalInfestation from "./fungal-infestation.mjs";
 import darkOnesBlessing from "./dark-ones-blessing.mjs";
+import warlockEldritchBlast from "./warlock-eldritch-blast.mjs";
 import warlockRepellingBlast from "./warlock-repelling-blast.mjs";
 import humanResourceful from "./human-resourceful.mjs";
 import heroicInspiration from "./heroic-inspiration.mjs";
@@ -37,6 +38,7 @@ export default [
   wildCompanion,
   fungalInfestation,
   darkOnesBlessing,
+  warlockEldritchBlast,
   warlockRepellingBlast,
   humanResourceful,
   heroicInspiration,

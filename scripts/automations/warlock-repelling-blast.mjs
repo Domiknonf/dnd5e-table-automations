@@ -93,9 +93,11 @@ const warned = new Set();
  */
 function warnPremade(actor) {
   for (const item of actor.items.filter(i => i.identifier === INVOCATION || i.identifier?.startsWith(INVOCATION + "-"))) {
-    if (warned.has(item.uuid) || !(item.flags?.["chris-premades"] || item.flags?.["gambits-premades"])) continue;
+    // The Medkit stamps its info flag on every item it swaps in, this module's too.
+    if (warned.has(item.uuid) || item.flags?.[MODULE_ID]?.medkit) continue;
+    if (!(item.flags?.["chris-premades"] || item.flags?.["gambits-premades"] || item.flags?.cat?.automation?.source === "chris-premades")) continue;
     warned.add(item.uuid);
-    ui.notifications.warn(`${actor.name}'s ${item.name} still carries a premade automation that pushes on its own - every hit would push twice. Replace it with the plain Repelling Blast from the Player's Handbook or SRD.`, { permanent: true });
+    ui.notifications.warn(`${actor.name}'s ${item.name} still carries a premade automation that pushes on its own - every hit would push twice. Replace it in the Medkit with the D&D 5e Table Automations version.`, { permanent: true });
   }
 }
 
