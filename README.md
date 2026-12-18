@@ -397,7 +397,7 @@ corners (the DMG rule: from the attacker's best corner, four lines to the target
 corners; three blocked make Three-Quarters, one or two Half), so a creature mostly
 behind a wall can still get only Half Cover. This automation follows the 2024 wording
 instead: it looks at a 5x5 grid of points over the target's space from the attacker's
-best point, and if walls hide at least half of them the target has Half Cover, at least
+centre (where Foundry draws the shadows from, so what you see is what counts), and if walls hide at least half of them the target has Half Cover, at least
 three-quarters, Three-Quarters Cover. It wraps Simple Cover's `api.getCover` (what Midi
 QoL asks on every attack, and what the HUD's target picker shows) and only ever raises
 the result: creatures still give Half Cover, total cover stays with the line-of-sight

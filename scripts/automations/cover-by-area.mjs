@@ -7,7 +7,8 @@
  * token is left to see (live: Brombert mostly behind a diagonal wall got Half).
  *
  * This counts how much of the target's space walls hide: a 5x5 grid of points over its
- * space, seen from the attacker's best point (centre or a corner, inset a little).
+ * space, seen from the attacker's centre - where Foundry draws vision and shadows from,
+ * so what the table sees is what counts (the owner's choice, 2026-12-18).
  * At least half of the points hidden makes Half Cover, at least three-quarters makes
  * Three-Quarters. Walls only: creatures still give Half Cover through Simple Cover, and
  * total cover stays with Simple Cover's and Midi QoL's own line-of-sight check.
@@ -80,7 +81,7 @@ export function areaCover(attacker, target) {
 
 /**
  * The share (0..1) of sample points on the target's space that walls hide from the
- * attacker's best point, or null when the two can't be measured (no canvas, a template
+ * attacker's centre, or null when the two can't be measured (no canvas, a template
  * origin without a token shape is measured from its centre).
  */
 export function hiddenShare(attacker, target) {
@@ -98,26 +99,12 @@ export function hiddenShare(attacker, target) {
       });
     }
   }
-  const origins = from.width === undefined ? [from] : originsOf(from);
-  let best = 1;
-  for (const o of origins) {
-    let hidden = 0;
-    for (const p of samples) {
-      if (test(o, p, { type: "sight", mode: "any" })) hidden += 1;
-    }
-    best = Math.min(best, hidden / samples.length);
-    if (best === 0) break;
+  const o = from.width === undefined ? from : { x: from.x + from.width / 2, y: from.y + from.height / 2 };
+  let hidden = 0;
+  for (const p of samples) {
+    if (test(o, p, { type: "sight", mode: "any" })) hidden += 1;
   }
-  return best;
-}
-
-function originsOf(r) {
-  const d = Math.min(r.width, r.height) * 0.1;
-  return [
-    { x: r.x + r.width / 2, y: r.y + r.height / 2 },
-    { x: r.x + d, y: r.y + d }, { x: r.x + r.width - d, y: r.y + d },
-    { x: r.x + d, y: r.y + r.height - d }, { x: r.x + r.width - d, y: r.y + r.height - d }
-  ];
+  return hidden / samples.length;
 }
 
 /** A token's space in canvas pixels (Token or TokenDocument). */

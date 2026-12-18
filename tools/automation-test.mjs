@@ -1562,6 +1562,12 @@ await test("Cover by area: walls hiding half or three-quarters of the target rai
   assert.equal(area.areaCover(attacker, target), "threeQuarters", "80 % hidden");
   wallX = 500;
   assert.equal(area.areaCover(attacker, target), "none", "all hidden: line of sight decides, not this");
+  const from = [];
+  const saved = CONFIG.Canvas.polygonBackends.sight.testCollision;
+  CONFIG.Canvas.polygonBackends.sight.testCollision = (a, b) => { from.push(`${a.x},${a.y}`); return false; };
+  area.hiddenShare(attacker, target);
+  assert.deepEqual([...new Set(from)], ["50,50"], "measured from the attacker's centre, like Foundry's shadows (owner's choice)");
+  CONFIG.Canvas.polygonBackends.sight.testCollision = saved;
 
   wallX = 1020;
   const bow = { type: "attack", actionType: "rwak", actor: { items: [], flags: {} }, item: { system: { properties: new Set() } } };
