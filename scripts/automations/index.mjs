@@ -17,6 +17,7 @@ import wildShapeUses from "./wild-shape-uses.mjs";
 import symbioticEntity from "./symbiotic-entity.mjs";
 import wildCompanion from "./wild-companion.mjs";
 import fungalInfestation from "./fungal-infestation.mjs";
+import druidHaloOfSpores from "./druid-halo-of-spores.mjs";
 import darkOnesBlessing from "./dark-ones-blessing.mjs";
 import warlockEldritchBlast from "./warlock-eldritch-blast.mjs";
 import spellScorchingRay from "./spell-scorching-ray.mjs";
@@ -38,6 +39,7 @@ export default [
   symbioticEntity,
   wildCompanion,
   fungalInfestation,
+  druidHaloOfSpores,
   darkOnesBlessing,
   warlockEldritchBlast,
   warlockRepellingBlast,

@@ -9,7 +9,7 @@ Made to be played together with
 which it requires: what an automation takes away from a creature (a reaction,
 Multiattack) shows up on the HUD's bar.
 
-**Foundry v13–v14** · **dnd5e 5.x–6.x** · requires the HUD **1.24.0+** · MIT · `0.11.0`
+**Foundry v13–v14** · **dnd5e 5.x–6.x** · requires the HUD **1.24.0+** · MIT · `0.12.0`
 
 ## Compatibility
 
@@ -334,6 +334,37 @@ The limits:
   itself is not changed; the sheet keeps dnd5e's warning until the target is set by
   hand.
 
+### Druid (Spores): Halo of Spores
+
+> When a creature you can see moves into a space within 10 feet of you or starts its
+> turn there, you can use your reaction to deal necrotic damage to that creature unless
+> it succeeds on a Constitution saving throw against your spell save DC.
+
+dnd5e has no trigger for either moment, and Midi QoL only offers reactions when the
+druid is attacked. During a running encounter, on the GM's client:
+
+- a token that **ends a move within 10 ft** of the druid, having started it farther
+  away, or
+- a combatant whose **turn starts within 10 ft** of the druid
+
+gets the druid's player asked (the GM, with no player online): *Ogre moves to within 10
+feet - Halo of Spores: use your reaction?*, with the DC and the damage die (twice with
+Symbiotic Entity). The creature is pinged on the map. **Use reaction** targets it and
+uses the item's save activity from the player's own client, so the reaction is booked
+like any other (the HUD, Midi's reaction marker); Midi QoL rolls the save and applies
+the damage, and Symbiotic Entity adds its second die to the roll.
+
+- Only creatures of another disposition than the druid's token, not hidden, above 0 HP.
+  Not asked while the druid is incapacitated (or stunned, paralyzed, petrified,
+  unconscious), at 0 HP, or has used the reaction (Midi's marker, the HUD's count, or a
+  yes here - back at the start of the druid's turn). One question per druid at a time.
+- A move that passes through the halo and ends outside it is not caught.
+- Midi QoL no longer offers Halo of Spores when the druid is hit.
+- **The item needs a saving throw activity.** Plutonium's import of the TCE feature has a
+  melee spell attack instead; with that one the GM gets a warning once and nothing is
+  asked. Swap it for this module's compendium version (Medkit).
+- By hand (GM): `game.modules.get("dnd5e-table-automations").api.druidHaloOfSpores.offer(druidToken, creatureToken)`.
+
 ### Druid: Wild Shape uses that point nowhere
 
 A feature that spends a use of Wild Shape names the Wild Shape item in its consumption
@@ -376,7 +407,8 @@ automations are built on: *Monk's Focus*, *Uncanny Metabolism*, *Stunning Strike
 *Empowered Strikes* and *Action Surge*, plus *Hand of Harm* and *Physician's Touch*
 (Warrior of Mercy, in this module's own words), for warlocks *Eldritch Blast* (one
 beam per cast) with *Agonizing Blast* and *Repelling Blast*, and *Scorching Ray* (one ray
-per cast) (plain invocations; dnd5e
+per cast), and for Circle of Spores druids *Halo of Spores* (a save, not an attack; in this
+module's own words) (plain invocations; dnd5e
 6's own use enchantments that dnd5e 5 cannot read).
 Stunning Strike's save carries the Stunned effect for a failure and two for a success
 (Speed halved; the next attack against it has Advantage), all ending at the start of

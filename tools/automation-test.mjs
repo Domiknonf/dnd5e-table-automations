@@ -1283,4 +1283,119 @@ await test("Eldritch Blast and Scorching Ray: one beam per cast, the rest free o
   game.combat = null;
 });
 
+await test("Halo of Spores: asked when a foe moves within 10 ft or starts its turn there; yes uses the save on it", async () => {
+  const druid = makeActor({ name: "Xaloc", feature: false });
+  druid.statuses = new Set();
+  druid.classes = { druid: { system: { levels: 6 } } };
+  druid.system.attributes.spell = { dc: 14 };
+  druid.getRollData = () => ({ classes: { druid: { levels: 6 } } });
+  druid.testUserPermission = () => true;
+  const uses = [];
+  const save = { id: "sv", type: "save", activation: { type: "reaction" }, damage: { parts: [{ custom: { enabled: true, formula: "1d(min(10, 4 + 2 * floor((@classes.druid.levels - 2) / 4)))" } }] },
+    async use() { uses.push([...game.user.targets].map(t => t.id)); return {}; } };
+  const activities = [save];
+  activities.get = (id) => activities.find(a => a.id === id);
+  const halo = { id: "halo", identifier: "halo-of-spores", name: "Halo of Spores", uuid: "Item.halo", system: { activities } };
+  druid.items = [halo];
+  druid.items.get = (id) => druid.items.find(i => i.id === id);
+  byUuid.set(druid.uuid, druid);
+  const ogre = makeActor({ name: "Ogre", feature: false });
+  const ally = makeActor({ name: "Pyroth", feature: false });
+  const tokens = new Collection([
+    ["td", { id: "td", name: "Xaloc", actor: druid, x: 0, y: 0, width: 1, height: 1, disposition: 1 }],
+    ["to", { id: "to", name: "Ogre", actor: ogre, x: 1000, y: 0, width: 2, height: 2, disposition: -1 }],
+    ["ta", { id: "ta", name: "Pyroth", actor: ally, x: 1000, y: 500, width: 1, height: 1, disposition: 1 }]
+  ]);
+  const scene = { id: "scene", tokens, grid: { type: 1, size: 100, sizeX: 100, sizeY: 100,
+    measurePath: ([a, b]) => ({ distance: Math.round(Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y)) / 100) * 5 }) } };
+  for (const t of tokens) t.parent = scene;
+  globalThis.CONST.GRID_TYPES = { SQUARE: 1 };
+  game.scenes = [scene];
+  const savedUser = game.user;
+  const gm = { id: "gm", isGM: true, active: true, targets: [] };
+  game.user = gm;
+  game.users = [gm];
+  game.users.activeGM = gm;
+  globalThis.canvas = { scene: { id: "scene" }, ping() {}, tokens: {
+    get: (id) => ({ id, center: 0 }),
+    setTargets(ids) { gm.targets = ids.map(id => ({ id })); }
+  } };
+  const druidCombatant = { id: "c0", actor: druid, token: tokens.get("td"), combat: null, getFlag: () => undefined };
+  const ogreCombatant = { id: "c1", actor: ogre, token: tokens.get("to"), combat: null, getFlag: () => undefined };
+  const combatants = new Collection([["c0", druidCombatant], ["c1", ogreCombatant]]);
+  const combat = { started: true, round: 1, turn: 0, scene, combatants, turns: [druidCombatant, ogreCombatant], ids: ["c0", "c1"] };
+  druidCombatant.combat = combat; ogreCombatant.combat = combat;
+  game.combat = combat;
+  Hooks.callAll("ready");
+  const move = async (id, x, y) => {
+    const token = tokens.get(id);
+    token.x = x; token.y = y;
+    Hooks.callAll("updateToken", token, { x, y }, {}, "gm");
+    await new Promise(r => setTimeout(r, 30));
+  };
+
+  dialogs.length = 0;
+  confirmAnswer = false;
+  await move("ta", 100, 0);
+  assert.equal(dialogs.length, 0, "an ally is not asked about");
+  await move("to", 700, 0);
+  assert.equal(dialogs.length, 0, "still 30 ft away");
+  await move("to", 200, 0);
+  assert.equal(dialogs.length, 1, "moved to within 10 ft: asked");
+  assert.match(dialogs[0].content, /Ogre moves to within 10 feet/);
+  assert.match(dialogs[0].content, /DC 14 Constitution save\. Fail: <strong>1d6 necrotic/);
+  assert.equal(uses.length, 0, "no: nothing used");
+  await move("to", 100, 100);
+  assert.equal(dialogs.length, 1, "moving about inside the halo is not moving into it");
+
+  await move("to", 1000, 0);
+  confirmAnswer = true;
+  await move("to", 200, 0);
+  assert.equal(dialogs.length, 2);
+  assert.deepEqual(uses, [["to"]], "yes: the save activity, on the ogre");
+  assert.deepEqual(gm.targets, [], "the user's own targets are back");
+
+  await move("to", 1000, 0);
+  await move("to", 200, 0);
+  assert.equal(dialogs.length, 2, "the reaction is spent until the druid's turn");
+
+  await turn(combat, [1, 1], [2, 0]);
+  await turn(combat, [2, 0], [2, 1]);
+  assert.equal(dialogs.length, 3, "the ogre starts its turn within 10 ft, the reaction is back");
+  assert.match(dialogs[2].content, /Ogre starts its turn within 10 feet/);
+  assert.equal(uses.length, 2);
+
+  await turn(combat, [2, 1], [3, 0]);
+  druid.statuses.add("incapacitated");
+  await turn(combat, [3, 0], [3, 1]);
+  assert.equal(dialogs.length, 3, "not while incapacitated");
+  druid.statuses.clear();
+
+  // Plutonium's TCE import: an attack activity, no save.
+  const savedActivities = halo.system.activities;
+  const attack = [{ id: "at", type: "attack", activation: { type: "reaction" } }];
+  halo.system.activities = attack;
+  const warnings = [];
+  ui.notifications.warn = (text) => warnings.push(text);
+  await turn(combat, [3, 1], [4, 0]);
+  await turn(combat, [4, 0], [4, 1]);
+  assert.equal(dialogs.length, 3, "no save activity: not asked");
+  assert.match(warnings[0], /no saving throw activity/);
+  halo.system.activities = savedActivities;
+  ui.notifications.warn = () => {};
+
+  const { filterMidiReactions } = await import(pathToFileURL(path.resolve("scripts/automations/druid-halo-of-spores.mjs")).href);
+  const reactions = [{ uuid: "a", item: { identifier: "halo-of-spores" } }, { uuid: "b", item: { identifier: "shield" } },
+    { uuid: "c", item: { identifier: "halo-of-spores" }, reactionCondition: "false" }];
+  const uuids = ["a", "b", { uuid: "c" }];
+  filterMidiReactions(reactions, {}, "isHit", uuids);
+  assert.deepEqual(reactions.map(r => r.uuid), ["b"], "not offered by Midi when the druid is hit");
+  assert.deepEqual(uuids, ["b"]);
+
+  game.combat = null;
+  game.user = savedUser;
+  game.users = [{ id: "gm", isGM: true }, { id: "player", isGM: false }];
+  delete globalThis.canvas;
+});
+
 console.log(`\n${passed} passed`);

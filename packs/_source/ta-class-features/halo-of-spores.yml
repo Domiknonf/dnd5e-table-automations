@@ -1,0 +1,117 @@
+_id: taSporesHaloSpr1
+name: Halo of Spores
+type: feat
+img: icons/magic/nature/root-vines-grow-brown.webp
+system:
+  description:
+    value: '<p>Invisible necrotic spores surround you. When a creature you can see moves into a space
+      within 10 feet of you or starts its turn there, you can take a Reaction to deal necrotic damage
+      to it unless it succeeds on a Constitution saving throw against your spell save DC: 1d4, 1d6 at
+      druid level 6, 1d8 at 10 and 1d10 at 14.</p><p><em>D&amp;D 5e Table Automations asks for the
+      reaction during an encounter.</em></p>'
+    chat: ''
+  source:
+    custom: ''
+    rules: '2014'
+    revision: 1
+    license: ''
+    book: Tasha's Cauldron of Everything
+  uses:
+    max: ''
+    spent: 0
+    recovery: []
+  type:
+    value: class
+    subtype: ''
+  prerequisites:
+    level: 2
+    repeatable: false
+  properties: []
+  requirements: Druid (Circle of Spores)
+  activities:
+    taHaloOfSporesSv:
+      type: save
+      _id: taHaloOfSporesSv
+      activation:
+        type: reaction
+        value: 1
+        override: false
+        condition: A creature you can see moves into a space within 10 feet of you or starts its turn there
+      consumption:
+        scaling:
+          allowed: false
+        spellSlot: true
+        targets: []
+      description:
+        chatFlavor: ''
+      duration:
+        units: inst
+        concentration: false
+        override: false
+      effects: []
+      range:
+        override: false
+        units: ft
+        value: '10'
+        special: ''
+      target:
+        template:
+          contiguous: false
+          units: ft
+          type: ''
+        affects:
+          choice: false
+          count: '1'
+          type: creature
+          special: ''
+        override: false
+        prompt: false
+      uses:
+        spent: 0
+        recovery: []
+        max: ''
+      sort: 0
+      damage:
+        onSave: none
+        parts:
+        - number: null
+          denomination: null
+          bonus: ''
+          types:
+          - necrotic
+          custom:
+            enabled: true
+            formula: 1d(min(10, 4 + 2 * floor((@classes.druid.levels - 2) / 4)))
+          scaling:
+            number: 1
+      save:
+        ability:
+        - con
+        dc:
+          calculation: spellcasting
+          formula: ''
+      name: Halo of Spores
+  enchant: {}
+  identifier: halo-of-spores
+effects: []
+flags:
+  dnd5e-table-automations:
+    medkit: true
+    automation: druidHaloOfSpores
+    version: 0.12.0
+  midi-qol:
+    reactionCondition: 'false'
+_stats:
+  duplicateSource: null
+  coreVersion: '13.351'
+  systemId: dnd5e
+  systemVersion: 5.3.0
+  createdTime: 1797500000000
+  modifiedTime: 1797500000000
+  lastModifiedBy: dnd5ebuilder0000
+  exportSource: null
+sort: 4000000
+ownership:
+  default: 0
+_key: '!items!taSporesHaloSpr1'
+folder: null
