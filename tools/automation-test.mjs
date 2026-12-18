@@ -1541,4 +1541,49 @@ await test("Halo of Spores: asked when a foe moves within 10 ft or starts its tu
   delete globalThis.canvas;
 });
 
+await test("Cover by area: walls hiding half or three-quarters of the target raise Simple Cover's corner result", async () => {
+  const area = (await import(pathToFileURL(path.resolve("scripts/automations/cover-by-area.mjs")).href));
+  let wallX = 1070;
+  globalThis.canvas = { grid: { size: 100 } };
+  CONFIG.Canvas = { polygonBackends: { sight: { testCollision: (a, b) => (a.x - wallX) * (b.x - wallX) < 0 } } };
+  const attacker = { document: { x: 0, y: 0, width: 1, height: 1 } };
+  const target = { document: { x: 1000, y: 0, width: 1, height: 1 } };
+  let corner = { bonus: 2, cover: "half" };
+  const sniper = { name: "Spell Sniper", system: { identifier: "spell-sniper" } };
+  const sc = { active: true, api: { getCover: (o) => (o.activity?.actor?.items?.some(i => i === sniper) ? { bonus: 0, cover: "none" } : { ...corner }) } };
+  game.modules.set("simplecover5e", sc);
+  assert.equal(area.wrapSimpleCover({ enabled: () => game.settings.get(MODULE_ID, "coverByArea") }), true);
+  assert.equal(area.wrapSimpleCover({ enabled: () => true }), false, "wrapped once");
+
+  assert.equal(area.areaCover(attacker, target), "none", "2 of 5 columns hidden: 40 %");
+  wallX = 1040;
+  assert.equal(area.areaCover(attacker, target), "half", "60 % hidden");
+  wallX = 1020;
+  assert.equal(area.areaCover(attacker, target), "threeQuarters", "80 % hidden");
+  wallX = 500;
+  assert.equal(area.areaCover(attacker, target), "none", "all hidden: line of sight decides, not this");
+
+  wallX = 1020;
+  const bow = { type: "attack", actionType: "rwak", actor: { items: [], flags: {} }, item: { system: { properties: new Set() } } };
+  assert.deepEqual(sc.api.getCover({ attacker, target, activity: bow }), { bonus: 5, cover: "threeQuarters" }, "corners said Half, the area says Three-Quarters");
+  wallX = 1070;
+  assert.deepEqual(sc.api.getCover({ attacker, target, activity: bow }), { bonus: 2, cover: "half" }, "never lowered");
+  wallX = 1020;
+  const blast = { type: "attack", actionType: "rsak", actor: { items: [sniper], flags: {} }, item: { system: { properties: new Set() } } };
+  assert.equal(sc.api.getCover({ attacker, target, activity: blast }).cover, "none", "Spell Sniper: Simple Cover took it away, stays away");
+  corner = { bonus: 0, cover: "none" };
+  assert.equal(sc.api.getCover({ attacker, target, activity: blast }).cover, "none", "Spell Sniper with no corner cover: area cover ignored too");
+  assert.equal(sc.api.getCover({ attacker, target, activity: bow }).cover, "threeQuarters");
+  corner = { bonus: null, cover: "total" };
+  assert.equal(sc.api.getCover({ attacker, target, activity: bow }).cover, "total", "total cover left alone");
+  corner = { bonus: 2, cover: "half" };
+  game.settings.set(MODULE_ID, "coverByArea", false);
+  assert.equal(sc.api.getCover({ attacker, target, activity: bow }).cover, "half", "switched off: Simple Cover's own result");
+  game.settings.set(MODULE_ID, "coverByArea", true);
+
+  game.modules.delete("simplecover5e");
+  delete CONFIG.Canvas;
+  delete globalThis.canvas;
+});
+
 console.log(`\n${passed} passed`);

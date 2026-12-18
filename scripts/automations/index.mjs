@@ -24,6 +24,7 @@ import spellScorchingRay from "./spell-scorching-ray.mjs";
 import warlockRepellingBlast from "./warlock-repelling-blast.mjs";
 import humanResourceful from "./human-resourceful.mjs";
 import heroicInspiration from "./heroic-inspiration.mjs";
+import coverByArea from "./cover-by-area.mjs";
 import characterCleanup from "./character-cleanup.mjs";
 
 export default [
@@ -46,5 +47,6 @@ export default [
   spellScorchingRay,
   humanResourceful,
   heroicInspiration,
+  coverByArea,
   characterCleanup
 ];

@@ -390,6 +390,22 @@ HUD's gate lets the second action through. (The HUD did this itself by the featu
 name up to 1.22.) Found as `action-surge`, or by the name with a use count after it.
 Only in a running encounter.
 
+### Cover by area (PHB 2024)
+
+Needs Simple Cover 5e, set in Midi QoL under *Calculate Cover*. Simple Cover counts
+corners (the DMG rule: from the attacker's best corner, four lines to the target's
+corners; three blocked make Three-Quarters, one or two Half), so a creature mostly
+behind a wall can still get only Half Cover. This automation follows the 2024 wording
+instead: it looks at a 5x5 grid of points over the target's space from the attacker's
+best point, and if walls hide at least half of them the target has Half Cover, at least
+three-quarters, Three-Quarters Cover. It wraps Simple Cover's `api.getCover` (what Midi
+QoL asks on every attack, and what the HUD's target picker shows) and only ever raises
+the result: creatures still give Half Cover, total cover stays with the line-of-sight
+check, and Sharpshooter, Spell Sniper, Simple Cover's ignore-cover flags and the item
+property `ignoreCover` still remove it. Simple Cover's own hover badge on the token
+still counts corners; turn it off under Simple Cover's *Hover* setting if the two
+disagree. Switch: *Cover by area (PHB 2024)*.
+
 ## Character cleanup (GM)
 
 A **Clean up** button in the header of every character sheet (GM only) lists what is
