@@ -42,6 +42,7 @@ const CSS = `
 .ta-choice .ta-opt .ta-why { grid-column: 2 / 4; font-size: .8em; font-style: italic; }
 .ta-choice .ta-hint { font-size: .85em; opacity: .75; }
 .ta-choice .ta-roll-line { line-height: 1.4; }
+.ta-choice .ta-verdict { font-size: 1.5em; font-weight: 700; text-align: center; margin: 4px 0 0; }
 .ta-choice .ta-roll-line.ta-sub, .ta-choice .ta-roll-line .ta-sub { opacity: .7; font-size: .9em; }
 .ta-choice .ta-dice { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
 .ta-choice .ta-die { position: relative; margin: 0; cursor: pointer; }

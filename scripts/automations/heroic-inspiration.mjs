@@ -134,7 +134,8 @@ function attackTargets(roll) {
 }
 
 /**
- * Why this d20 roll is worth a reroll, or null: { against: "AC 15" | "DC 14", outcome }.
+ * Why this d20 roll is worth a reroll, or null: { outcome }. The AC or DC is never
+ * shown - the player sees "Miss - reroll?", not the number they had to beat.
  */
 export function d20Failure(roll, config) {
   const names = hookNames(config);
@@ -142,23 +143,22 @@ export function d20Failure(roll, config) {
   if (names.includes("attack")) {
     if (roll.isCritical) return null;
     const acs = attackTargets(roll);
-    if (roll.isFumble) return { against: acs.length ? `AC ${Math.max(...acs)}` : "", outcome: "natural 1, a miss" };
+    if (roll.isFumble) return { outcome: "Miss" };
     const missed = acs.filter(ac => total < ac);
     if (!missed.length) return null;
-    const ac = Math.min(...missed);
-    return { against: `AC ${acs.length > 1 ? missed.join(", ") : ac}`, outcome: acs.length > 1 && missed.length < acs.length ? "misses some targets" : "a miss" };
+    return { outcome: acs.length > 1 && missed.length < acs.length ? "Missed a target" : "Miss" };
   }
   if (names.includes("deathSave")) {
     const d20 = lowestD20(roll)?.result?.result;
     if (roll.isCritical || (d20 === 20)) return null;
     const target = Number(roll.options?.target ?? 10);
     if (total >= target) return null;
-    return { against: `DC ${target}`, outcome: roll.isFumble ? "natural 1, two failures" : "a failure" };
+    return { outcome: roll.isFumble ? "Natural 1 - two failures" : "Failed" };
   }
   const target = Number(roll.options?.target);
   if (roll.options?.target === undefined || roll.options?.target === null || !Number.isFinite(target)) return null;
   if (total >= target) return null;
-  return { against: `DC ${target}`, outcome: "fails" };
+  return { outcome: "Failed" };
 }
 
 /** The d20 to reroll: the lowest one that still counts or was dropped by advantage. */
@@ -195,15 +195,16 @@ async function offerD20(actor, roll, config, message) {
   const kept = d20s.length > 1 ? ` <span class="ta-sub">(d20s: ${d20s.join(", ")})</span>` : "";
   const content = body(
     header({ img: actor.img, title: "Heroic Inspiration", sub: esc(actor.name) }),
-    [`<div class="ta-roll-line"><strong>${esc(rollLine(label, roll))}</strong>${failure.against ? ` vs ${esc(failure.against)}` : ""} - ${esc(failure.outcome)}${kept}</div>`],
-    `Reroll the d20 that shows ${pick.result.result}? The new roll counts, even if it is lower.`
+    [`<div class="ta-verdict">${esc(failure.outcome)} - reroll?</div>`,
+     `<div class="ta-roll-line ta-sub">${esc(rollLine(label, roll))}${kept}</div>`],
+    "The new roll counts, even if it is lower."
   );
   const answer = await foundry.applications.api.DialogV2.wait({
     window: { title: "Heroic Inspiration", icon: "fa-solid fa-star" },
     position: { width: 400 },
     content,
     buttons: [
-      { action: "reroll", label: `Reroll the ${pick.result.result}`, icon: "fa-solid fa-dice-d20" },
+      { action: "reroll", label: "Reroll", icon: "fa-solid fa-dice-d20" },
       { action: "keep", label: "Keep", icon: "fa-solid fa-xmark", default: true }
     ],
     rejectClose: false

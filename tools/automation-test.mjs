@@ -1160,7 +1160,9 @@ await test("Heroic Inspiration: asked only on a miss or failure, rerolls the low
   let roll = new FakeRoll([d20([4, 9], "kh")], 5, { target: 15 });
   await D20Roll.buildEvaluate([roll], attack, {});
   assert.equal(dialogs.length, 1);
-  assert.match(dialogs[0].content, /Attack: 9 \+ 5 = 14<\/strong> vs AC 15 - a miss/);
+  assert.match(dialogs[0].content, /Miss - reroll\?/);
+  assert.match(dialogs[0].content, /Attack: 9 \+ 5 = 14/);
+  assert.doesNotMatch(dialogs[0].content, /AC|15/, "the AC is never shown");
   assert.equal(roll.total, 22);
   assert.equal(roll.terms[0].results[0].rerolled, true);
   assert.equal(pc.system.attributes.inspiration, false);
@@ -1186,7 +1188,8 @@ await test("Heroic Inspiration: asked only on a miss or failure, rerolls the low
   dialogAnswer = "keep";
   await D20Roll.buildEvaluate([new FakeRoll([d20([7])], 0, {})], { subject: pc, hookNames: ["deathSave"] }, {});
   assert.equal(dialogs.length, before + 1);
-  assert.match(dialogs.at(-1).content, /Death save: 7 \+ 0 = 7<\/strong> vs DC 10 - a failure/);
+  assert.match(dialogs.at(-1).content, /Failed - reroll\?/);
+  assert.doesNotMatch(dialogs.at(-1).content, /DC/);
   assert.equal(pc.system.attributes.inspiration, true, "kept: not spent");
 
   // Damage after an attack: the attack line on top, the dice as chips, the 1 preselected.

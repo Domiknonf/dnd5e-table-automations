@@ -253,8 +253,10 @@ off starts on again here). The first two fire when a creature drops to 0 HP:
   Heroic Inspiration:
   - a **missed attack** (against the target's AC; with several targets, a miss on any),
     a **failed save, check or death save** (against the DC; 10 for death saves), or a
-    natural 1 on an attack. One button rerolls the lowest d20 - with advantage the
-    dropped die, with disadvantage the kept one, the only choice that can help.
+    natural 1 on an attack. The dialog says only "Miss - reroll?" or "Failed -
+    reroll?" with the roll below it; the AC or DC is never shown. "Reroll" rerolls the
+    lowest d20 - with advantage the dropped die, with disadvantage the kept one, the
+    only choice that can help.
   - a **damage roll**: one line per roll (`Damage (Fire): 23 = 23 (8d6)`), the attack
     that led to it above, and the dice as one row of chips, the lowest preselected.
   The roll is changed before it is posted and before Midi QoL checks hits or saves
