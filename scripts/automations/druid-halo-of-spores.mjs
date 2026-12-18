@@ -331,7 +331,7 @@ export async function answerQuery(request) {
       ui.notifications.warn("Too late for Halo of Spores - nothing was spent.");
       return false;
     }
-    return await useOn(activity, target);
+    return await useOn(activity, target, sceneId && tokenId ? `Scene.${sceneId}.Token.${tokenId}` : null);
   } catch (err) {
     console.error(`${MODULE_ID} | Halo of Spores prompt failed`, err);
     return false;
@@ -340,9 +340,16 @@ export async function answerQuery(request) {
 
 /**
  * The activity, with the creature as this user's only target - Midi QoL and dnd5e
- * both take the targets from there. The user's own targets come back afterwards.
+ * both take the targets from there; Midi gets them in its own options as well.
+ *
+ * The user's own targets come back only once Midi QoL has FINISHED the roll: its
+ * activity.use() returns while the workflow still runs, and the save step reads the
+ * user's targets later. Putting them back at once left it with none (live, 0.12.0:
+ * "No targets to save").
  */
-async function useOn(activity, target) {
+const MIDI_WAIT = 20000;
+
+async function useOn(activity, target, tokenUuid = null) {
   const layer = globalThis.canvas?.tokens;
   const before = [...(game.user?.targets ?? [])].map(t => t.id);
   const aim = (ids) => {
@@ -353,15 +360,43 @@ async function useOn(activity, target) {
       for (const id of ids) layer.get(id)?.setTarget(true, { releaseOthers: false, groupSelection: true });
     }
   };
+  const restore = () => {
+    try { aim(before); } catch (err) { console.warn(`${MODULE_ID} | could not restore your targets`, err); }
+  };
+  const uuid = tokenUuid ?? target?.document?.uuid ?? null;
+  const usage = uuid ? { midiOptions: { targetUuids: [uuid] } } : {};
+  const finished = globalThis.MidiQOL ? midiFinished(activity) : null;
   if (target) aim([target.id]);
+  let result;
   try {
-    const result = await activity.use({}, { configure: false });
-    return !!result;
-  } finally {
-    if (target) {
-      try { aim(before); } catch (err) { console.warn(`${MODULE_ID} | could not restore your targets`, err); }
-    }
+    result = await activity.use(usage, { configure: false });
+  } catch (err) {
+    if (target) restore();
+    throw err;
   }
+  if (target) {
+    if (finished && result) finished.then(restore);
+    else restore();
+  }
+  return !!result;
+}
+
+/** Resolves when Midi QoL's workflow for this item is over, or after MIDI_WAIT. */
+function midiFinished(activity) {
+  const itemUuid = activity?.item?.uuid;
+  return new Promise(resolve => {
+    let id = null;
+    const done = () => {
+      clearTimeout(timer);
+      if (id !== null) Hooks.off("midi-qol.RollComplete", id);
+      resolve();
+    };
+    const timer = setTimeout(done, MIDI_WAIT);
+    id = Hooks.on("midi-qol.RollComplete", (workflow) => {
+      const uuid = workflow?.item?.uuid ?? workflow?.activity?.item?.uuid;
+      if (!itemUuid || uuid === itemUuid) done();
+    });
+  });
 }
 
 /**

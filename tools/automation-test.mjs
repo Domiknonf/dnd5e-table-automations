@@ -1292,10 +1292,12 @@ await test("Halo of Spores: asked when a foe moves within 10 ft or starts its tu
   druid.testUserPermission = () => true;
   const uses = [];
   const save = { id: "sv", type: "save", activation: { type: "reaction" }, damage: { parts: [{ custom: { enabled: true, formula: "1d(min(10, 4 + 2 * floor((@classes.druid.levels - 2) / 4)))" } }] },
-    async use() { uses.push([...game.user.targets].map(t => t.id)); return {}; } };
+    async use(usage) { uses.push([...game.user.targets].map(t => t.id)); lastUsage = usage; return {}; } };
+  let lastUsage = null;
   const activities = [save];
   activities.get = (id) => activities.find(a => a.id === id);
   const halo = { id: "halo", identifier: "halo-of-spores", name: "Halo of Spores", uuid: "Item.halo", system: { activities } };
+  save.item = halo;
   druid.items = [halo];
   druid.items.get = (id) => druid.items.find(i => i.id === id);
   byUuid.set(druid.uuid, druid);
@@ -1303,7 +1305,7 @@ await test("Halo of Spores: asked when a foe moves within 10 ft or starts its tu
   const ally = makeActor({ name: "Pyroth", feature: false });
   const tokens = new Collection([
     ["td", { id: "td", name: "Xaloc", actor: druid, x: 0, y: 0, width: 1, height: 1, disposition: 1 }],
-    ["to", { id: "to", name: "Ogre", actor: ogre, x: 1000, y: 0, width: 2, height: 2, disposition: -1 }],
+    ["to", { id: "to", uuid: "Scene.scene.Token.to", name: "Ogre", actor: ogre, x: 1000, y: 0, width: 2, height: 2, disposition: -1 }],
     ["ta", { id: "ta", name: "Pyroth", actor: ally, x: 1000, y: 500, width: 1, height: 1, disposition: 1 }]
   ]);
   const scene = { id: "scene", tokens, grid: { type: 1, size: 100, sizeX: 100, sizeY: 100,
@@ -1383,6 +1385,23 @@ await test("Halo of Spores: asked when a foe moves within 10 ft or starts its tu
   assert.match(warnings[0], /no saving throw activity/);
   halo.system.activities = savedActivities;
   ui.notifications.warn = () => {};
+
+  // Under Midi QoL: use() returns while the workflow still runs - the targets stay
+  // until its RollComplete (live, 0.12.0: "No targets to save").
+  globalThis.MidiQOL = {};
+  await turn(combat, [4, 1], [5, 0]);
+  gm.targets = [{ id: "mine" }];
+  const used = await game.modules.get(MODULE_ID).api.druidHaloOfSpores.offer(tokens.get("td"), tokens.get("to"));
+  assert.equal(used, true);
+  assert.deepEqual(lastUsage, { midiOptions: { targetUuids: ["Scene.scene.Token.to"] } });
+  assert.deepEqual(gm.targets.map(t => t.id), ["to"], "still targeted while Midi works");
+  Hooks.callAll("midi-qol.RollComplete", { item: { uuid: "Item.other" } });
+  await settle();
+  assert.deepEqual(gm.targets.map(t => t.id), ["to"], "another item's workflow changes nothing");
+  Hooks.callAll("midi-qol.RollComplete", { item: { uuid: "Item.halo" } });
+  await settle();
+  assert.deepEqual(gm.targets.map(t => t.id), ["mine"], "back once Midi is done");
+  delete globalThis.MidiQOL;
 
   const { filterMidiReactions } = await import(pathToFileURL(path.resolve("scripts/automations/druid-halo-of-spores.mjs")).href);
   const reactions = [{ uuid: "a", item: { identifier: "halo-of-spores" } }, { uuid: "b", item: { identifier: "shield" } },
