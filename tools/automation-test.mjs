@@ -1592,4 +1592,28 @@ await test("Cover by area: walls hiding half or three-quarters of the target rai
   delete globalThis.canvas;
 });
 
+await test("Partly visible tokens: a token shows when any part of its space is in sight", async () => {
+  const pv = await import(pathToFileURL(path.resolve("scripts/automations/token-partly-visible.mjs")).href);
+  let wallX = 1060;   // everything right of it is out of sight
+  class CanvasVisibility { testVisibility(p, { tolerance = 2 } = {}) { return p.x + tolerance < wallX; } }
+  globalThis.foundry = { ...(globalThis.foundry ?? {}), canvas: { groups: { CanvasVisibility } } };
+  globalThis.canvas = { grid: { size: 100 } };
+  const ctx = { enabled: () => game.settings.get(MODULE_ID, "tokenPartlyVisible") };
+  assert.equal(pv.wrapVisibility(ctx), true);
+  assert.equal(pv.wrapVisibility(ctx), false, "wrapped once");
+  const vis = new CanvasVisibility();
+  const token = { document: { documentName: "Token", x: 1000, y: 0, width: 1, height: 1 }, center: { x: 1050, y: 50 } };
+  assert.equal(vis.testVisibility(token.center, { tolerance: 25, object: token }), true, "centre hidden, the left of its space in sight: shown");
+  wallX = 1000;
+  assert.equal(vis.testVisibility(token.center, { tolerance: 25, object: token }), false, "fully behind the wall: hidden");
+  wallX = 1060;
+  assert.equal(vis.testVisibility({ x: 1050, y: 50 }, { tolerance: 25 }), false, "not a token: Foundry's own answer");
+  game.settings.set(MODULE_ID, "tokenPartlyVisible", false);
+  assert.equal(vis.testVisibility(token.center, { tolerance: 25, object: token }), false, "switched off: Foundry's own answer");
+  game.settings.set(MODULE_ID, "tokenPartlyVisible", true);
+  assert.equal(pv.spacePoints(token).length, 24);
+  delete globalThis.foundry.canvas;
+  delete globalThis.canvas;
+});
+
 console.log(`\n${passed} passed`);

@@ -406,6 +406,18 @@ property `ignoreCover` still remove it. Simple Cover's own hover badge on the to
 still counts corners; turn it off under Simple Cover's *Hover* setting if the two
 disagree. Switch: *Cover by area (PHB 2024)*.
 
+### Partly visible tokens
+
+Foundry shows a token only when its centre (or a few points close around it) is in
+sight, so a creature whose centre stands just behind the end of a wall disappears, even
+though a corner of its space is in view - and what you can't see you can't click in the
+HUD's target picker. With this on, when Foundry's own test says no, a 5x5 grid of points
+over the token's space is tried with Foundry's own test; one point in sight shows the
+token. Light, darkvision, detection modes and the Invisible condition still decide,
+hidden tokens stay hidden, and a token fully behind a wall stays out of sight. It wraps
+`CanvasVisibility#testVisibility` and applies for every player, always. Switch:
+*Partly visible tokens*.
+
 ## Character cleanup (GM)
 
 A **Clean up** button in the header of every character sheet (GM only) lists what is
