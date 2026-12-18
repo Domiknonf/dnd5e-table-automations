@@ -1070,6 +1070,16 @@ await test("Resourceful: a long rest grants Heroic Inspiration, a short rest doe
     await new Promise(r => setTimeout(r, 120));
     assert.equal(dialogs.length, 1, "named on the invocation: covered");
     warlock.actor.items[2].name = "Repelling Blast";
+    const warnings = [];
+    ui.notifications.warn = (m) => warnings.push(m);
+    warlock.actor.items[2].flags = { "chris-premades": { info: {} } };
+    warlock.actor.items[2].uuid = "Item.rb";
+    dialogAnswer = "none";
+    blast(goblin); blast(goblin);
+    await new Promise(r => setTimeout(r, 200));
+    assert.equal(warnings.length, 1, "CPR's own push on the invocation: warned once");
+    delete warlock.actor.items[2].flags;
+    ui.notifications.warn = () => {};
     game.user = savedUser;
   });
 

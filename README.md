@@ -9,7 +9,7 @@ Made to be played together with
 which it requires: what an automation takes away from a creature (a reaction,
 Multiattack) shows up on the HUD's bar.
 
-**Foundry v13–v14** · **dnd5e 5.x–6.x** · requires the HUD **1.24.0+** · MIT · `0.7.0`
+**Foundry v13–v14** · **dnd5e 5.x–6.x** · requires the HUD **1.24.0+** · MIT · `0.7.1`
 
 ## Compatibility
 
@@ -183,7 +183,10 @@ map. Every beam is its own attack, so every beam that hits asks on its own.
   stops takes 1d6 bludgeoning damage; with a wall right behind it, the dialog offers
   *Into the wall*. Not in the rules.
 - Replaces the world script that did this over `game.socket` - remove that one, or the
-  creature is pushed twice.
+  creature is pushed twice. The same goes for CPR's *Repelling Blast* (a 2014 automation
+  that asks and slides the token itself): use the plain item from the Player's Handbook
+  or the SRD. The module warns once per session when the invocation still carries a
+  CPR or Gambit's automation.
 - By hand: `game.modules.get("dnd5e-table-automations").api.warlockRepellingBlast.push(casterToken, targetToken)`.
 
 ### Druids and warlocks (moved from the HUD)

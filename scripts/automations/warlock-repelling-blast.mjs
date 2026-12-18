@@ -84,9 +84,25 @@ function covers(actor, item) {
   return !!name && invocations.some(i => (i.name ?? "").toLowerCase().includes(name));
 }
 
+/** Items already warned about once this session. */
+const warned = new Set();
+
+/**
+ * CPR's Repelling Blast (2014, `actorRollFinished`) asks and slides the token itself:
+ * with it on the item, a hit would push twice. Say so once; the push here still runs.
+ */
+function warnPremade(actor) {
+  for (const item of actor.items.filter(i => i.identifier === INVOCATION || i.identifier?.startsWith(INVOCATION + "-"))) {
+    if (warned.has(item.uuid) || !(item.flags?.["chris-premades"] || item.flags?.["gambits-premades"])) continue;
+    warned.add(item.uuid);
+    ui.notifications.warn(`${actor.name}'s ${item.name} still carries a premade automation that pushes on its own - every hit would push twice. Replace it with the plain Repelling Blast from the Player's Handbook or SRD.`, { permanent: true });
+  }
+}
+
 async function onBlast(workflow) {
   const actor = workflow?.actor;
   if (!actor?.isOwner || !covers(actor, workflow.item)) return;
+  warnPremade(actor);
   if (workflow.activity && workflow.activity.type !== "attack") return;
   const caster = workflow.token?.object ?? workflow.token ?? actor.getActiveTokens?.()[0];
   if (!caster) return;
