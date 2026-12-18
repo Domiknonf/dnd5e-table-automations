@@ -2,6 +2,7 @@ import { MODULE_ID } from "../const.mjs";
 import { combatantOf, featureOf } from "../lib/actors.mjs";
 import { esc, header, body } from "../lib/choice-dialog.mjs";
 import { dieFaces, symbiosisActive } from "./symbiotic-entity.mjs";
+import { warnConflict } from "../lib/conflicts.mjs";
 
 /**
  * Halo of Spores (Circle of Spores, TCE):
@@ -31,7 +32,8 @@ import { dieFaces, symbiosisActive } from "./symbiotic-entity.mjs";
  *
  * The item needs a SAVE activity. Imported 2014 items often have an attack activity
  * instead (Plutonium's TCE import: a melee spell attack); with one of those the GM is
- * warned once and nothing is asked - use this module's compendium version (Medkit).
+ * warned once and nothing is asked - the GM's Clean up (or the Medkit) swaps in this
+ * module's compendium version.
  */
 
 const ID = "druidHaloOfSpores";
@@ -48,8 +50,6 @@ const lastSeen = new Map();
 const spentHere = new Set();
 /** druid actor uuid -> the question in flight; a second trigger meanwhile waits for it. */
 const pending = new Map();
-/** Items already warned about, by uuid. */
-const warned = new Set();
 
 export default {
   id: ID,
@@ -310,13 +310,8 @@ async function offer(druidToken, creatureToken, why) {
   const druid = druidToken.actor;
   const item = featureOf(druid, HALO);
   const activity = haloActivity(item);
-  if (!activity) {
-    if (item && !warned.has(item.uuid)) {
-      warned.add(item.uuid);
-      ui.notifications.warn(`Halo of Spores on ${druid.name} has no saving throw activity, so it cannot be used for the reaction. Replace it with the Table Automations compendium version (CPR Medkit).`, { permanent: true });
-    }
-    return false;
-  }
+  if (item) warnConflict(druid, item);
+  if (!activity) return false;
 
   const levels = Number(druid.classes?.druid?.system?.levels) || 0;
   const formula = haloFormula(item, activity, druid, levels);

@@ -1,6 +1,9 @@
 import { MODULE_ID, HUD_ID } from "../const.mjs";
 import { untilEndOfTurn } from "./next-turn.mjs";
 import { effectFrom } from "./effects.mjs";
+import { premade, warnConflict } from "./conflicts.mjs";
+
+export { premade };
 
 /**
  * Spells of several beams or rays, each its own attack (Eldritch Blast, Scorching Ray):
@@ -47,7 +50,7 @@ export function registerBeams(ctx, spell) {
   ctx.on("dnd5e.postUseActivity", (activity, usageConfig) => {
     if (activity?.item?.identifier !== spell.identifier || !activity.actor?.isOwner) return;
     const actor = activity.actor;
-    warnPremade(activity.item);
+    warnConflict(actor, activity.item);
     markRepeat(actor, activity.item);
     const free = pending.get(actor.uuid);
     pending.delete(actor.uuid);
@@ -56,18 +59,6 @@ export function registerBeams(ctx, spell) {
   });
 }
 
-/** CPR stamps `chris-premades` (Medkit) and its automation under `cat`; Gambit's its own. */
-export const premade = (item) => !!item && !item.flags?.[MODULE_ID]?.medkit && !!(item.flags?.["chris-premades"]
-  || item.flags?.["gambits-premades"] || item.flags?.cat?.automation?.source === "chris-premades");
-
-const warned = new Set();
-
-/** A premade that fires every beam from one cast would add beams to these: say so, once. */
-function warnPremade(item) {
-  if (!premade(item) || warned.has(item.uuid)) return;
-  warned.add(item.uuid);
-  ui.notifications.warn(`${item.name} still carries a premade automation that fires every beam at once. Replace it in the Medkit with the D&D 5e Table Automations version.`, { permanent: true });
-}
 
 /** The HUD aims an item flagged so again after each use, while beams are left. */
 function markRepeat(actor, item) {

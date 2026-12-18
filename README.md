@@ -9,7 +9,7 @@ Made to be played together with
 which it requires: what an automation takes away from a creature (a reaction,
 Multiattack) shows up on the HUD's bar.
 
-**Foundry v13–v14** · **dnd5e 5.x–6.x** · requires the HUD **1.24.0+** · MIT · `0.12.2`
+**Foundry v13–v14** · **dnd5e 5.x–6.x** · requires the HUD **1.24.0+** · MIT · `0.13.0`
 
 ## Compatibility
 
@@ -118,7 +118,8 @@ What was ticked is used once the roll is over, with each feature's own item on t
 creature that was hit: Stunning Strike's save and its effects, Hand of Harm's damage
 (only if the strike dealt damage), each spending its own Focus Point. The items should
 be this module's compendium versions (see *In CPR's Medkit*): a premade's own
-automation on them would ask a second time, and the module warns once when it sees one.
+automation on them would ask a second time; the module warns once when it sees one, and
+the GM's *Clean up* swaps it.
 
 By hand: `game.modules.get("dnd5e-table-automations").api.monkOnHit.offer(actor, targetToken)`.
 
@@ -184,7 +185,8 @@ sets on any other.
   Agonizing* (its name ends in "(Agonizing)").
 - **Repelling Blast** asks on every beam that hits, since every beam is its own attack.
 - Use this module's Eldritch Blast (Medkit): CPR's version fires every beam from one
-  cast by itself, which would add beams to these. The module warns once when it sees one.
+  cast by itself, which would add beams to these. The module warns once when it sees one;
+  the GM's *Clean up* swaps it.
 - A Counterspell would stop one beam, not the whole spell: the one difference from
   casting the spell once.
 
@@ -367,7 +369,7 @@ the damage, and Symbiotic Entity adds its second die to the roll.
 - Midi QoL no longer offers Halo of Spores when the druid is hit.
 - **The item needs a saving throw activity.** Plutonium's import of the TCE feature has a
   melee spell attack instead; with that one the GM gets a warning once and nothing is
-  asked. Swap it for this module's compendium version (Medkit).
+  asked. The GM's *Clean up* (or the Medkit) swaps in this module's compendium version.
 - By hand (GM): `game.modules.get("dnd5e-table-automations").api.druidHaloOfSpores.offer(druidToken, creatureToken)`.
 
 ### Druid: Wild Shape uses that point nowhere
@@ -390,10 +392,31 @@ Only in a running encounter.
 ## Character cleanup (GM)
 
 A **Clean up** button in the header of every character sheet (GM only) lists what is
-left over on that character, each with the reason, and removes only what you tick:
+left over or clashing on that character, each with the reason, and removes or replaces
+only what you tick:
 
+- **Clashes** with an automation of this module - replaced, when ticked, by this
+  module's compendium version (not ticked by default):
+  - **Premade clash**: the item carries a CPR or Gambit's automation that does the same
+    thing on its own. Repelling Blast (pushes twice), Eldritch Blast and Scorching Ray
+    (every beam from one cast), Agonizing Blast, Halo of Spores and Uncanny Metabolism
+    (ask twice), Stunning Strike, Hand of Harm, Empowered Strikes and Physician's Touch
+    (the on-hit dialog asks as well).
+  - **Wrong activity**: the item lacks the activity the automation fires - Halo of
+    Spores without a save (Plutonium's import is an attack), Stunning Strike without a
+    save, Hand of Harm without damage, Eldritch Blast / Scorching Ray without an attack.
+  - **Wild Shape** and **Wild Companion** with a premade automation are swapped for
+    dnd5e's own item (the system's or the Player's Handbook's compendium), never CPR's:
+    this module counts on dnd5e's transform and summon.
+  - The swap makes the new item first and deletes the old one only then; it keeps the
+    uses spent, the class advancement link and, for spells, the class and the way it
+    is cast. Items this module's version is already next to show up as duplicates.
+  - These are the same checks behind the one-time warnings in play, which point here.
 - **Duplicate** features with the same identifier (this module's compendium version is
   kept, else the 2024 one, else the first).
+- **Duplicate spell**: the same spell twice for the same class and cast the same way
+  (Command from CPR and from Gambit's). This module's copy is kept, else CPR's, else
+  the 2024 one - not ticked by default. A copy from a feat or an innate one is left alone.
 - **Legacy (2014)** features (source rules 2014) on a 2024 character - not ticked by
   default. dnd5e's own 2024 monk features are labelled "Ki Ability" too, so that label
   says nothing.

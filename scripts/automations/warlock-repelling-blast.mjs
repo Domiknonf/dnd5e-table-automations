@@ -1,5 +1,6 @@
 import { MODULE_ID } from "../const.mjs";
 import { esc, header, option, body } from "../lib/choice-dialog.mjs";
+import { warnConflict } from "../lib/conflicts.mjs";
 
 /**
  * Warlock - Repelling Blast (Eldritch Invocation, 2024):
@@ -84,20 +85,14 @@ function covers(actor, item) {
   return !!name && invocations.some(i => (i.name ?? "").toLowerCase().includes(name));
 }
 
-/** Items already warned about once this session. */
-const warned = new Set();
-
 /**
  * CPR's Repelling Blast (2014, `actorRollFinished`) asks and slides the token itself:
- * with it on the item, a hit would push twice. Say so once; the push here still runs.
+ * with it on the item, a hit would push twice. Say so once (lib/conflicts.mjs; the
+ * GM's Clean up swaps it); the push here still runs.
  */
 function warnPremade(actor) {
   for (const item of actor.items.filter(i => i.identifier === INVOCATION || i.identifier?.startsWith(INVOCATION + "-"))) {
-    // The Medkit stamps its info flag on every item it swaps in, this module's too.
-    if (warned.has(item.uuid) || item.flags?.[MODULE_ID]?.medkit) continue;
-    if (!(item.flags?.["chris-premades"] || item.flags?.["gambits-premades"] || item.flags?.cat?.automation?.source === "chris-premades")) continue;
-    warned.add(item.uuid);
-    ui.notifications.warn(`${actor.name}'s ${item.name} still carries a premade automation that pushes on its own - every hit would push twice. Replace it in the Medkit with the D&D 5e Table Automations version.`, { permanent: true });
+    warnConflict(actor, item);
   }
 }
 

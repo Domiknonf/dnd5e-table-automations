@@ -3,6 +3,7 @@ import { untilEndOfNextTurn } from "../lib/next-turn.mjs";
 import { featureOf, combatantOf } from "../lib/actors.mjs";
 import { focusPool } from "./monk-uncanny-metabolism.mjs";
 import { esc, header, option, body, budget } from "../lib/choice-dialog.mjs";
+import { warnConflict } from "../lib/conflicts.mjs";
 
 /**
  * Monk - everything that happens ON an Unarmed Strike hit, in ONE question (2024):
@@ -55,8 +56,6 @@ const chosen = new WeakMap();
 const finished = new WeakSet();
 /** Turns this client already spent a feature in: `${feature}:${combat}:${combatant}:${turn}`. */
 const usedHere = new Set();
-/** Items already warned about once this session for carrying a premade's automation. */
-const warned = new Set();
 
 export default {
   id: ID,
@@ -135,20 +134,6 @@ function activityOf(item, type) {
   return all.find(a => a.type === type) ?? all[0] ?? null;
 }
 
-/** A premade's own automation on the item would ask a second time: say so, once. */
-function warnPremade(item) {
-  if (!item || warned.has(item.uuid)) return;
-  // The Medkit stamps its own info flag on EVERY item it swaps in, ours included: an
-  // item carrying this module's marker is ours, whatever else it carries.
-  if (item.flags?.[MODULE_ID]?.medkit) return;
-  const info = item.flags?.["chris-premades"]?.info;
-  if (info && JSON.stringify(info).includes(MODULE_ID)) return;
-  const premade = info || item.flags?.["gambits-premades"];
-  if (!premade) return;
-  warned.add(item.uuid);
-  ui.notifications.warn(`${item.name} still carries a premade automation and may ask again. Replace it in the Medkit with the D&D 5e Table Automations version.`, { permanent: true });
-}
-
 const forceChosen = (actor) => actor.getFlag?.(MODULE_ID, FORCE_FLAG) !== false;
 
 /**
@@ -168,8 +153,9 @@ async function ask(actor, target) {
   const canStun = stunWhy === "";
   const canHarm = harmWhy === "";
   if (!canStun && !canHarm) return null;
-  warnPremade(stunItem);
-  warnPremade(harmItem);
+  // A premade's own automation would ask a second time: said once (lib/conflicts.mjs).
+  if (stunItem) warnConflict(actor, stunItem);
+  if (harmItem) warnConflict(actor, harmItem);
   const empItem = featureOf(actor, EMPOWERED);
   const touchItem = harmWhy !== null ? featureOf(actor, TOUCH) : null;
 

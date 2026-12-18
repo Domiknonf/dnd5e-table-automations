@@ -776,8 +776,89 @@ await test("Cleanup: duplicates, 2014 Ki features, above-level features and orph
   assert.ok(by["Old:Orphaned effect"] && by["Gone item:Orphaned effect"]);
   assert.equal(found.length, 5, JSON.stringify(found.map(f => f.name)));
   assert.deepEqual(deleted, [], "finding removes nothing");
-  await by["Old:Orphaned effect"].remove();
+  await by["Old:Orphaned effect"].apply();
   assert.deepEqual(deleted, ["Old"]);
+});
+
+await test("Clean up: premade and wrong-activity clashes offered for replacement, nothing ticked; the swap keeps the character's data", async () => {
+  const { findLeftovers } = await import(pathToFileURL(path.resolve("scripts/automations/character-cleanup.mjs")).href);
+  const { warnConflict } = await import(pathToFileURL(path.resolve("scripts/lib/conflicts.mjs")).href);
+  const pc = makeActor({ name: "Maleth", feature: false });
+  pc.system.details = { level: 6 };
+  const deleted = [];
+  const created = [];
+  const CPR = { "chris-premades": { info: { identifier: "x" } } };
+  const GPS = { "gambits-premades": { gpsUuid: "y" } };
+  const item = (id, name, type, { identifier, flags = {}, activities = [], system = {} } = {}) => {
+    const it = {
+      id, uuid: `Actor.Maleth.Item.${id}`, name, type, img: "", flags, identifier: identifier ?? name.toLowerCase().replace(/[^a-z]+/g, "-"),
+      system: { source: { rules: "2024" }, type: { value: "class" }, prerequisites: {}, activities, ...system },
+      delete: async () => deleted.push(id)
+    };
+    it.toObject = () => structuredClone({ ...it, delete: undefined, toObject: undefined });
+    return it;
+  };
+  const list = [
+    { id: "cls", name: "Warlock", type: "class", identifier: "warlock", system: { levels: 6, source: { rules: "2024" } }, flags: {} },
+    item("rb", "Repelling Blast", "feat", { flags: CPR, system: { uses: { spent: 0 } } }),
+    item("halo", "Halo of Spores", "feat", { activities: [{ type: "attack" }], system: { uses: { spent: 1 } } }),
+    item("ss", "Stunning Strike", "feat", { activities: [{ type: "save" }] }),
+    item("ws", "Wild Shape", "feat", { flags: GPS, activities: [{ type: "transform" }] }),
+    item("eb1", "Eldritch Blast", "spell", { flags: { [MODULE_ID]: { medkit: true }, ...CPR }, activities: [{ type: "attack" }], system: { sourceClass: "warlock", method: "spell" } }),
+    item("eb2", "Eldritch Blast", "spell", { flags: CPR, activities: [{ type: "attack" }], system: { sourceClass: "warlock", method: "spell" } }),
+    item("c1", "Command", "spell", { flags: GPS, system: { sourceClass: "cleric", method: "spell" } }),
+    item("c2", "Command", "spell", { flags: CPR, system: { sourceClass: "cleric", method: "spell" } }),
+    item("c3", "Command", "spell", { system: { sourceClass: "", method: "innate" } })
+  ];
+  pc.items = Object.assign(list, { has: (id) => list.some(i => i.id === id) });
+  pc.createEmbeddedDocuments = async (type, data) => { created.push(...data); return data; };
+
+  const found = findLeftovers(pc);
+  const by = Object.fromEntries(found.map(f => [f.id, f]));
+  assert.equal(by["clash-rb"].kind, "Premade clash");
+  assert.match(by["clash-rb"].reason, /CPR.*push twice/);
+  assert.equal(by["clash-halo"].kind, "Wrong activity");
+  assert.match(by["clash-halo"].reason, /no saving throw activity \(it has: attack\)/);
+  assert.match(by["clash-ws"].reason, /Gambit's.*dnd5e's own version/);
+  assert.ok(!by["clash-ss"], "a plain 2024 Stunning Strike with its save is fine");
+  assert.ok(!by["clash-eb1"], "ours, though the Medkit stamped its CPR info on it");
+  assert.equal(by["dup-eb2"]?.action, "Remove", "CPR's Eldritch Blast beside ours: a duplicate, not a swap");
+  assert.ok(!by["clash-eb2"]);
+  assert.match(by["dup-c1"].reason, /CPR\); this copy: Gambit's/, "Lays' Command: CPR's kept");
+  assert.ok(!by["dup-c2"] && !by["dup-c3"], "an innate copy is on purpose");
+  assert.ok(found.every(f => !f.id.startsWith("clash-") && !f.kind.startsWith("Duplicate spell") || !f.checked), "nothing of these ticked");
+  assert.deepEqual(deleted, []);
+
+  // The swap: this module's compendium version, the character's uses and origin kept.
+  const pack = {
+    documentName: "Item", metadata: { packageType: "module", packageName: MODULE_ID },
+    getIndex: async () => [{ _id: "taHalo", name: "Halo of Spores", type: "feat", system: { identifier: "halo-of-spores", source: { rules: "2024" } } }],
+    getDocument: async () => ({ uuid: `Compendium.${MODULE_ID}.ta-class-features.Item.taHalo`, name: "Halo of Spores", flags: { [MODULE_ID]: { medkit: true } },
+      toObject: () => ({ _id: "taHalo", name: "Halo of Spores", type: "feat", flags: { [MODULE_ID]: { medkit: true } }, system: { uses: { spent: 0, max: "@prof" }, activities: { a: { type: "save" } } } }) })
+  };
+  game.packs = new Map([[`${MODULE_ID}.ta-class-features`, pack]]);
+  globalThis.foundry ??= {};
+  list.find(i => i.id === "halo").flags = { dnd5e: { advancementOrigin: "cls.adv" } };
+  await by["clash-halo"].apply();
+  assert.equal(created.length, 1);
+  assert.equal(created[0].system.uses.spent, 1, "uses spent carried over");
+  assert.equal(created[0].system.uses.max, "@prof");
+  assert.equal(created[0].flags.dnd5e.advancementOrigin, "cls.adv");
+  assert.ok(!("_id" in created[0]));
+  assert.match(created[0]._stats.compendiumSource, /taHalo/);
+  assert.deepEqual(deleted, ["halo"], "the old one goes once the new one is there");
+  await assert.rejects(by["clash-rb"].apply(), /No Repelling Blast in the Table Automations compendium/);
+  assert.deepEqual(deleted, ["halo"], "no replacement: nothing deleted");
+  delete game.packs;
+
+  const warnings = [];
+  ui.notifications.warn = (m) => warnings.push(m);
+  warnConflict(pc, list.find(i => i.id === "rb"));
+  warnConflict(pc, list.find(i => i.id === "rb"));
+  warnConflict(pc, list.find(i => i.id === "ss"));
+  assert.equal(warnings.length, 1, "once per item, and only for a clash");
+  assert.match(warnings[0], /Clean up/);
+  ui.notifications.warn = () => {};
 });
 
 await test("Patient Defense / Step of the Wind put Dodge, Disengage and Dash on the monk", async () => {
