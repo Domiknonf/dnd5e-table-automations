@@ -1239,23 +1239,23 @@ await test("Eldritch Blast and Scorching Ray: one beam per cast, the rest free o
   let used = await cast(blast);
   assert.equal(used.usage.consume, true, "the first cast is a normal one");
   const first = fx("warlockEldritchBlast");
-  assert.deepEqual(first.flags[HUD_ID].freeUses, { count: 2, items: ["eldritch-blast"], note: "Eldritch Blast: 2 more beams, no action" });
+  assert.deepEqual(first.flags[HUD_ID].freeUses, { count: 2, left: 2, items: ["eldritch-blast"], note: "Eldritch Blast: 2 more beams, no action" });
   used = await cast(blast);
   assert.equal(used.usage.consume.spellSlot, false);
   assert.equal(used.dialog.configure, false, "no question for a free beam");
   await cast(blast);
   assert.equal(fx("warlockEldritchBlast").id, first.id, "beams 2 and 3 are the free ones");
-  assert.equal(fx("warlockEldritchBlast").flags[MODULE_ID].left, 0);
+  assert.equal(fx("warlockEldritchBlast").flags[HUD_ID].freeUses.left, 0);
   used = await cast(blast);
   assert.equal(used.usage.consume, true, "a fourth cast (Action Surge) is a normal one");
   assert.notEqual(fx("warlockEldritchBlast").id, first.id, "and starts over");
 
   used = await cast(ray, "spell3");
   assert.equal(used.usage.consume, true, "the first ray spends the slot");
-  assert.equal(fx("spellScorchingRay").flags[MODULE_ID].left, 3, "a 3rd-level slot: 4 rays, 3 more");
+  assert.equal(fx("spellScorchingRay").flags[HUD_ID].freeUses.left, 3, "a 3rd-level slot: 4 rays, 3 more");
   for (let i = 0; i < 3; i++) assert.equal((await cast(ray)).usage.consume.spellSlot, false);
   assert.equal((await cast(ray, "spell2")).usage.consume, true, "rays used up: the next cast is a new spell");
-  assert.equal(fx("spellScorchingRay").flags[MODULE_ID].left, 2, "2nd level: 3 rays");
+  assert.equal(fx("spellScorchingRay").flags[HUD_ID].freeUses.left, 2, "2nd level: 3 rays");
 
   game.combat = null;
   for (const e of [...warlock.effects]) warlock.effects.drop(e.id);

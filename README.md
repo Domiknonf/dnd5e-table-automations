@@ -9,7 +9,7 @@ Made to be played together with
 which it requires: what an automation takes away from a creature (a reaction,
 Multiattack) shows up on the HUD's bar.
 
-**Foundry v13–v14** · **dnd5e 5.x–6.x** · requires the HUD **1.24.0+** · MIT · `0.10.0`
+**Foundry v13–v14** · **dnd5e 5.x–6.x** · requires the HUD **1.24.0+** · MIT · `0.11.0`
 
 ## Compatibility
 
@@ -170,6 +170,12 @@ beams are left - 1 more at level 5, 2 at 11, 3 at 17 - and each further cast tak
 **with no action** (the HUD's `freeUses`, counted on the bar in combat). A cast after
 those (Action Surge) starts over. The effect goes at the end of the turn (outside
 combat with its last beam, or after two minutes).
+
+With the HUD 1.26.0 or later, a cast from the bar keeps the **target picker coming
+back** after each beam (once the roll is over, Repelling Blast's question included)
+until no beam is left; Escape stops, and a click on the slot carries on. The item
+needs the HUD's `repeat` flag, which the compendium version has and the first cast
+sets on any other.
 
 - **Agonizing Blast**: with an item `agonizing-blast`, every beam's damage roll gets +
   the Charisma modifier. Another cantrip when the invocation's name says so,

@@ -122,6 +122,8 @@ flags:
     riders:
       activity: []
       effect: []
+  dnd5e-hud-to-rule-them-all:
+    repeat: true
   dnd5e-table-automations:
     medkit: true
     automation: spellScorchingRay

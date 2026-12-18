@@ -15,8 +15,10 @@ import { effectFrom } from "./effects.mjs";
  *   consumption switched off and its dialog skipped (the beams do not get stronger
  *   with the slot, only more).
  *
- * The count is this module's own (`flags[MODULE_ID].left` on the effect), so it holds
- * outside combat too. The effect ends at the end of the caster's turn, or after
+ * The count is this module's own (`freeUses.left` in the HUD's flag on the effect,
+ * which the HUD reads to bring its target picker back after each beam - with the
+ * item flagged `flags[HUD].repeat`, set here on first use), so it holds outside
+ * combat too. The effect ends at the end of the caster's turn, or after
  * OUT_OF_COMBAT_MS outside an encounter, or with its last beam. A cast while it lasts
  * but with none left starts over (Action Surge).
  *
@@ -46,6 +48,7 @@ export function registerBeams(ctx, spell) {
     if (activity?.item?.identifier !== spell.identifier || !activity.actor?.isOwner) return;
     const actor = activity.actor;
     warnPremade(activity.item);
+    markRepeat(actor, activity.item);
     const free = pending.get(actor.uuid);
     pending.delete(actor.uuid);
     if (free) return takeBeam(actor, spell.id);
@@ -66,6 +69,13 @@ function warnPremade(item) {
   ui.notifications.warn(`${item.name} still carries a premade automation that fires every beam at once. Replace it in the Medkit with the D&D 5e Table Automations version.`, { permanent: true });
 }
 
+/** The HUD aims an item flagged so again after each use, while beams are left. */
+function markRepeat(actor, item) {
+  const own = actor.items?.get?.(item?.id);
+  if (!own || own.flags?.[HUD_ID]?.repeat === true || !own.update) return;
+  return own.update({ [`flags.${HUD_ID}.repeat`]: true });
+}
+
 /** Out of combat there are no turns: the beams left go stale after this long. */
 export const OUT_OF_COMBAT_MS = 120000;
 
@@ -73,9 +83,9 @@ export const OUT_OF_COMBAT_MS = 120000;
 export function beamsLeft(actor, id) {
   const effect = effectFrom(actor, MODULE_ID, id);
   if (!effect || effect.disabled) return 0;
-  const data = effect.flags?.[MODULE_ID] ?? {};
-  if (!game.combat?.started && Date.now() - (Number(data.at) || 0) > OUT_OF_COMBAT_MS) return 0;
-  return Number(data.left) || 0;
+  const at = Number(effect.flags?.[MODULE_ID]?.at) || 0;
+  if (!game.combat?.started && Date.now() - at > OUT_OF_COMBAT_MS) return 0;
+  return Number(effect.flags?.[HUD_ID]?.freeUses?.left) || 0;
 }
 
 /** The level a spell was cast at: the slot used, else the item's level plus its scaling. */
@@ -92,10 +102,10 @@ export function castLevel(activity, usageConfig) {
 async function takeBeam(actor, id) {
   const effect = effectFrom(actor, MODULE_ID, id);
   if (!effect) return;
-  const left = (Number(effect.flags?.[MODULE_ID]?.left) || 0) - 1;
+  const left = (Number(effect.flags?.[HUD_ID]?.freeUses?.left) || 0) - 1;
   if (left <= 0 && !game.combat?.started) return actor.deleteEmbeddedDocuments("ActiveEffect", [effect.id]);
   // In combat it stays to the end of the turn: the HUD's count is keyed to its id.
-  return effect.update({ [`flags.${MODULE_ID}.left`]: Math.max(0, left) });
+  return effect.update({ [`flags.${HUD_ID}.freeUses.left`]: Math.max(0, left) });
 }
 
 async function start(actor, activity, usageConfig, spell) {
@@ -112,8 +122,8 @@ async function start(actor, activity, usageConfig, spell) {
     description: `<p>${what} of this ${spell.name}: cast it again, at the same target or another - no action, no spell slot.</p>`
       + "<p><em>Counted on the HUD's bar. Removed at the end of the turn.</em></p>",
     flags: {
-      [MODULE_ID]: { automation: spell.id, expiry: untilEndOfTurn(), left: more, at: Date.now() },
-      [HUD_ID]: { freeUses: { count: more, items: [spell.identifier], note: `${spell.name}: ${what}, no action` } }
+      [MODULE_ID]: { automation: spell.id, expiry: untilEndOfTurn(), at: Date.now() },
+      [HUD_ID]: { freeUses: { count: more, left: more, items: [spell.identifier], note: `${spell.name}: ${what}, no action` } }
     }
   }]);
 }
