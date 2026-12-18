@@ -47,15 +47,32 @@ export function registerBeams(ctx, spell) {
     usageConfig.consume.spellSlot = false;
     if (dialogConfig) dialogConfig.configure = false;
   });
-  ctx.on("dnd5e.postUseActivity", (activity, usageConfig) => {
+  ctx.on("dnd5e.postUseActivity", async (activity, usageConfig, results) => {
     if (activity?.item?.identifier !== spell.identifier || !activity.actor?.isOwner) return;
     const actor = activity.actor;
     warnConflict(actor, activity.item);
     markRepeat(actor, activity.item);
     const free = pending.get(actor.uuid);
     pending.delete(actor.uuid);
-    if (free) return takeBeam(actor, spell.id);
-    return start(actor, activity, usageConfig, spell);
+    const id = results?.message?.id;
+    const at = Date.now();
+    const done = free ? takeBeam(actor, spell.id) : start(actor, activity, usageConfig, spell);
+    if (id) undo.set(id, { actor, id: spell.id, free, at, done });
+    return done;
+  });
+  // Midi QoL calls a cast off after dnd5e ran it (range, total cover): it refunds what
+  // dnd5e consumed and deletes the card. The beam goes back too.
+  Hooks.on("deleteChatMessage", async (message) => {
+    const entry = undo.get(message?.id);
+    if (!entry || entry.id !== spell.id) return;
+    undo.delete(message.id);
+    if (Date.now() - entry.at > UNDO_WINDOW_MS) return;
+    await entry.done;
+    const effect = effectFrom(entry.actor, MODULE_ID, spell.id);
+    if (!effect) return;
+    if (!entry.free) return entry.actor.deleteEmbeddedDocuments("ActiveEffect", [effect.id]);
+    const left = (Number(effect.flags?.[HUD_ID]?.freeUses?.left) || 0) + 1;
+    return effect.update({ [`flags.${HUD_ID}.freeUses.left`]: left });
   });
 }
 
@@ -66,6 +83,10 @@ function markRepeat(actor, item) {
   if (!own || own.flags?.[HUD_ID]?.repeat === true || !own.update) return;
   return own.update({ [`flags.${HUD_ID}.repeat`]: true });
 }
+
+/** Usage cards of beams, by message id, for a cast Midi calls off right after. */
+const undo = new Map();
+const UNDO_WINDOW_MS = 15000;
 
 /** Out of combat there are no turns: the beams left go stale after this long. */
 export const OUT_OF_COMBAT_MS = 120000;

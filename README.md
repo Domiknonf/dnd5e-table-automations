@@ -9,7 +9,7 @@ Made to be played together with
 which it requires: what an automation takes away from a creature (a reaction,
 Multiattack) shows up on the HUD's bar.
 
-**Foundry v13–v14** · **dnd5e 5.x–6.x** · requires the HUD **1.24.0+** · MIT · `0.13.0`
+**Foundry v13–v14** · **dnd5e 5.x–6.x** · requires the HUD **1.24.0+** · MIT · `0.13.1`
 
 ## Compatibility
 
@@ -170,7 +170,8 @@ says. The first cast puts an effect *Eldritch Blast* on the warlock that says ho
 beams are left - 1 more at level 5, 2 at 11, 3 at 17 - and each further cast takes one,
 **with no action** (the HUD's `freeUses`, counted on the bar in combat). A cast after
 those (Action Surge) starts over. The effect goes at the end of the turn (outside
-combat with its last beam, or after two minutes).
+combat with its last beam, or after two minutes). A cast Midi QoL calls off after
+it started (out of range, total cover) gives its beam back.
 
 With the HUD 1.26.0 or later, a cast from the bar keeps the **target picker coming
 back** after each beam (once the roll is over, Repelling Blast's question included)

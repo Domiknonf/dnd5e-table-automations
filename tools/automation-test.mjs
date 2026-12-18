@@ -1338,6 +1338,25 @@ await test("Eldritch Blast and Scorching Ray: one beam per cast, the rest free o
   assert.equal((await cast(ray, "spell2")).usage.consume, true, "rays used up: the next cast is a new spell");
   assert.equal(fx("spellScorchingRay").flags[HUD_ID].freeUses.left, 2, "2nd level: 3 rays");
 
+  // Midi calls a cast off (total cover): the card is deleted, the beam comes back.
+  let n = 0;
+  const castCard = async (item) => {
+    const activity = { item, actor: warlock, type: "attack" };
+    const usage = { consume: true }, id = `msg${++n}`;
+    Hooks.call("dnd5e.preUseActivity", activity, usage, {}, {});
+    Hooks.callAll("dnd5e.postUseActivity", activity, usage, { message: { id } });
+    await settle();
+    return id;
+  };
+  const before = fx("spellScorchingRay").flags[HUD_ID].freeUses.left;
+  Hooks.callAll("deleteChatMessage", { id: await castCard(ray) });
+  await settle();
+  assert.equal(fx("spellScorchingRay").flags[HUD_ID].freeUses.left, before, "a free ray called off is given back");
+  for (const e of [...warlock.effects]) warlock.effects.drop(e.id);
+  Hooks.callAll("deleteChatMessage", { id: await castCard(ray) });
+  await settle();
+  assert.equal(fx("spellScorchingRay"), undefined, "a first cast called off leaves no rays behind");
+
   game.combat = null;
   for (const e of [...warlock.effects]) warlock.effects.drop(e.id);
   await cast(ray, "spell2");
