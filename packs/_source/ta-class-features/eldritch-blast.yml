@@ -136,7 +136,7 @@ flags:
   dnd5e-table-automations:
     medkit: true
     automation: warlockEldritchBlast
-    version: 0.9.0
+    version: 0.10.0
 _stats:
   duplicateSource: null
   coreVersion: '13.344'

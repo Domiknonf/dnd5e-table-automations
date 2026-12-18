@@ -9,7 +9,7 @@ Made to be played together with
 which it requires: what an automation takes away from a creature (a reaction,
 Multiattack) shows up on the HUD's bar.
 
-**Foundry v13–v14** · **dnd5e 5.x–6.x** · requires the HUD **1.24.0+** · MIT · `0.9.0`
+**Foundry v13–v14** · **dnd5e 5.x–6.x** · requires the HUD **1.24.0+** · MIT · `0.10.0`
 
 ## Compatibility
 
@@ -165,11 +165,11 @@ By hand: `game.modules.get("dnd5e-table-automations").api.monkUncannyMetabolism.
 > each beam.
 
 One cast of Eldritch Blast is **one beam at one target**, as the item's own targeting
-says. In a running encounter, the first cast of a turn puts an effect *Eldritch Blast*
-on the warlock until the end of the turn that tells the HUD (`freeUses`) that the next
-casts - 1 more at level 5, 2 at 11, 3 at 17 - **cost no action**. The HUD counts them
-down. A cast after those (Action Surge) starts a fresh count. Outside an encounter,
-just cast again.
+says. The first cast puts an effect *Eldritch Blast* on the warlock that says how many
+beams are left - 1 more at level 5, 2 at 11, 3 at 17 - and each further cast takes one,
+**with no action** (the HUD's `freeUses`, counted on the bar in combat). A cast after
+those (Action Surge) starts over. The effect goes at the end of the turn (outside
+combat with its last beam, or after two minutes).
 
 - **Agonizing Blast**: with an item `agonizing-blast`, every beam's damage roll gets +
   the Charisma modifier. Another cantrip when the invocation's name says so,
@@ -181,6 +181,17 @@ just cast again.
   cast by itself, which would add beams to these. The module warns once when it sees one.
 - A Counterspell would stop one beam, not the whole spell: the one difference from
   casting the spell once.
+
+### Scorching Ray
+
+> You hurl three fiery rays. [...] Make a ranged spell attack for each ray. [...] One
+> additional ray for each spell slot level above 2.
+
+The same as Eldritch Blast's beams: one cast is **one ray at one target**. The first
+cast spends the slot and leaves an effect with the rays left (2 more at 2nd level, 3 at
+3rd, ...). Each further cast of Scorching Ray takes one, with **no action and no spell
+slot** - dnd5e's slot consumption is switched off and its slot question skipped, since
+the rays get more with the slot, not stronger. Use this module's compendium version.
 
 ### Warlock: Repelling Blast
 
@@ -357,8 +368,9 @@ The module brings a compendium, **Table Automations: Features & Spells** (pack
 `ta-class-features`), with the dnd5e 2024 (SRD 5.2) versions of the features its
 automations are built on: *Monk's Focus*, *Uncanny Metabolism*, *Stunning Strike*,
 *Empowered Strikes* and *Action Surge*, plus *Hand of Harm* and *Physician's Touch*
-(Warrior of Mercy, in this module's own words), and for warlocks *Eldritch Blast* (one
-beam per cast) with *Agonizing Blast* and *Repelling Blast* (plain invocations; dnd5e
+(Warrior of Mercy, in this module's own words), for warlocks *Eldritch Blast* (one
+beam per cast) with *Agonizing Blast* and *Repelling Blast*, and *Scorching Ray* (one ray
+per cast) (plain invocations; dnd5e
 6's own use enchantments that dnd5e 5 cannot read).
 Stunning Strike's save carries the Stunned effect for a failure and two for a success
 (Speed halved; the next attack against it has Advantage), all ending at the start of

@@ -19,6 +19,7 @@ import wildCompanion from "./wild-companion.mjs";
 import fungalInfestation from "./fungal-infestation.mjs";
 import darkOnesBlessing from "./dark-ones-blessing.mjs";
 import warlockEldritchBlast from "./warlock-eldritch-blast.mjs";
+import spellScorchingRay from "./spell-scorching-ray.mjs";
 import warlockRepellingBlast from "./warlock-repelling-blast.mjs";
 import humanResourceful from "./human-resourceful.mjs";
 import heroicInspiration from "./heroic-inspiration.mjs";
@@ -40,6 +41,7 @@ export default [
   darkOnesBlessing,
   warlockEldritchBlast,
   warlockRepellingBlast,
+  spellScorchingRay,
   humanResourceful,
   heroicInspiration,
   characterCleanup

@@ -1217,34 +1217,52 @@ await test("Heroic Inspiration: asked only on a miss or failure, rerolls the low
   delete globalThis.Roll;
 });
 
-await test("Eldritch Blast: the first cast opens the free beams, free casts use them, the next cast starts over", async () => {
+await test("Eldritch Blast and Scorching Ray: one beam per cast, the rest free of action and slot, then it starts over", async () => {
   const warlock = makeActor({ name: "Maleth", feature: false });
   warlock.system.details = { level: 11 };
   warlock.system.abilities = { cha: { mod: 4 } };
   const blast = { identifier: "eldritch-blast", name: "Eldritch Blast", type: "spell", uuid: "Item.eb", img: "eb.webp", flags: {}, system: { level: 0 } };
-  warlock.items = [blast, { identifier: "agonizing-blast", name: "Agonizing Blast", flags: {} }];
-  const freeUsed = {};
-  const combat = makeCombat(warlock);
-  for (const c of combat.combatants.values()) c.flags = { [HUD_ID]: { economy: { freeUsed } } };
-  game.combat = { started: true, combatants: combat.combatants };
-  const cast = async () => {
-    const activity = { item: blast, actor: warlock, type: "attack" };
-    Hooks.call("dnd5e.preUseActivity", activity, {});
-    // The HUD books a free use when the effect has one left.
-    const fx = [...warlock.effects][0];
-    if (fx && (freeUsed[fx.id]?.n ?? 0) < fx.flags[HUD_ID].freeUses.count) freeUsed[fx.id] = { n: (freeUsed[fx.id]?.n ?? 0) + 1 };
-    Hooks.callAll("dnd5e.postUseActivity", activity, {}, {});
+  const ray = { identifier: "scorching-ray", name: "Scorching Ray", type: "spell", uuid: "Item.sr", flags: {}, system: { level: 2 } };
+  warlock.items = [blast, { identifier: "agonizing-blast", name: "Agonizing Blast", flags: {} }, ray];
+  game.combat = { started: true, combatants: makeCombat(warlock).combatants };
+  const cast = async (item, slot = undefined) => {
+    const activity = { item, actor: warlock, type: "attack" };
+    const usage = { consume: true, ...(slot ? { spell: { slot } } : {}) };
+    const dialog = { configure: true };
+    Hooks.call("dnd5e.preUseActivity", activity, usage, dialog, {});
+    Hooks.callAll("dnd5e.postUseActivity", activity, usage, {});
     await settle();
+    return { usage, dialog };
   };
-  await cast();
-  let [fx] = [...warlock.effects];
-  assert.deepEqual(fx.flags[HUD_ID].freeUses, { count: 2, items: ["eldritch-blast"], note: "Eldritch Blast: 2 more beams, no action" });
-  const first = fx.id;
-  await cast(); await cast();
-  assert.equal([...warlock.effects][0].id, first, "beams 2 and 3 are the free ones");
-  await cast();
-  assert.notEqual([...warlock.effects][0].id, first, "a fourth cast (Action Surge) starts over");
-  assert.equal(warlock.effects.size, 1);
+  const fx = (id) => [...warlock.effects].find(e => e.flags[MODULE_ID].automation === id);
+
+  let used = await cast(blast);
+  assert.equal(used.usage.consume, true, "the first cast is a normal one");
+  const first = fx("warlockEldritchBlast");
+  assert.deepEqual(first.flags[HUD_ID].freeUses, { count: 2, items: ["eldritch-blast"], note: "Eldritch Blast: 2 more beams, no action" });
+  used = await cast(blast);
+  assert.equal(used.usage.consume.spellSlot, false);
+  assert.equal(used.dialog.configure, false, "no question for a free beam");
+  await cast(blast);
+  assert.equal(fx("warlockEldritchBlast").id, first.id, "beams 2 and 3 are the free ones");
+  assert.equal(fx("warlockEldritchBlast").flags[MODULE_ID].left, 0);
+  used = await cast(blast);
+  assert.equal(used.usage.consume, true, "a fourth cast (Action Surge) is a normal one");
+  assert.notEqual(fx("warlockEldritchBlast").id, first.id, "and starts over");
+
+  used = await cast(ray, "spell3");
+  assert.equal(used.usage.consume, true, "the first ray spends the slot");
+  assert.equal(fx("spellScorchingRay").flags[MODULE_ID].left, 3, "a 3rd-level slot: 4 rays, 3 more");
+  for (let i = 0; i < 3; i++) assert.equal((await cast(ray)).usage.consume.spellSlot, false);
+  assert.equal((await cast(ray, "spell2")).usage.consume, true, "rays used up: the next cast is a new spell");
+  assert.equal(fx("spellScorchingRay").flags[MODULE_ID].left, 2, "2nd level: 3 rays");
+
+  game.combat = null;
+  for (const e of [...warlock.effects]) warlock.effects.drop(e.id);
+  await cast(ray, "spell2");
+  await cast(ray); await cast(ray);
+  assert.equal(fx("spellScorchingRay"), undefined, "out of combat the effect goes with its last ray");
+  game.combat = { started: true, combatants: makeCombat(warlock).combatants };
 
   const damage = (item = blast) => {
     const config = { subject: { item, actor: warlock }, rolls: [{ parts: ["1d10"] }] };
