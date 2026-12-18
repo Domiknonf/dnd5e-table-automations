@@ -1116,4 +1116,93 @@ await test("Resourceful: a long rest grants Heroic Inspiration, a short rest doe
   });
 }
 
+await test("Heroic Inspiration: asked only on a miss or failure, rerolls the lowest d20, one die of damage", async () => {
+  const hi = (await import(pathToFileURL(path.resolve("scripts/automations/heroic-inspiration.mjs")).href)).default;
+  // dnd5e's rolls, as far as the wrap reads them: terms with results, keep modifiers, a total.
+  class FakeRoll {
+    constructor(terms, bonus = 0, options = {}) { this.terms = terms; this.bonus = bonus; this.options = options; this._evaluated = true; this.formula = "f"; }
+    get total() {
+      return this.terms.reduce((n, t) => n + t.results.filter(r => r.active !== false).reduce((a, r) => a + r.result, 0), 0) + this.bonus;
+    }
+    get result() { return `${this.total - this.bonus} + ${this.bonus}`; }
+    get isCritical() { return false; }
+    get isFumble() { return this.terms[0].results.some(r => r.active !== false && r.result === 1); }
+    _evaluateTotal() { return this.total; }
+  }
+  const d = (faces, values, modifiers = []) => {
+    const term = { faces, modifiers, results: values.map(result => ({ result, active: true })) };
+    return term;
+  };
+  const d20 = (values, mod) => {
+    const term = d(20, values, mod ? [mod] : []);
+    hi.api.applyKeep(term);
+    return term;
+  };
+  class D20Roll { static async buildEvaluate() {} }
+  class DamageRoll { static async buildEvaluate() {} }
+  hi.api.patchRolls({ enabled: () => true }, { D20Roll, DamageRoll });
+  let nextDie = 17;
+  globalThis.Roll = class { constructor() {} async evaluate() { this.total = nextDie; return this; } };
+  const pc = {
+    name: "Artimus", uuid: "Actor.artimus", img: "a.webp", isOwner: true, documentName: "Actor",
+    system: { attributes: { inspiration: true } },
+    async update(changes) { for (const [k, v] of Object.entries(changes)) setPath(this, k, v); }
+  };
+  const attack = { subject: { actor: pc }, hookNames: ["attack", "d20Test"] };
+  dialogs.length = 0;
+
+  // A hit: nothing asked.
+  await D20Roll.buildEvaluate([new FakeRoll([d20([12])], 5, { target: 15 })], attack, {});
+  assert.equal(dialogs.length, 0);
+
+  // A miss with advantage (4, 9 +5 = 14 vs 15): the 4 is rerolled, 17 counts -> 22.
+  dialogAnswer = "reroll";
+  let roll = new FakeRoll([d20([4, 9], "kh")], 5, { target: 15 });
+  await D20Roll.buildEvaluate([roll], attack, {});
+  assert.equal(dialogs.length, 1);
+  assert.match(dialogs[0].content, /Attack: 9 \+ 5 = 14<\/strong> vs AC 15 - a miss/);
+  assert.equal(roll.total, 22);
+  assert.equal(roll.terms[0].results[0].rerolled, true);
+  assert.equal(pc.system.attributes.inspiration, false);
+
+  // Without inspiration: nothing asked.
+  await D20Roll.buildEvaluate([new FakeRoll([d20([2])], 0, { target: 15 })], attack, {});
+  assert.equal(dialogs.length, 1);
+
+  // Disadvantage (12, 6 +2 = 8 vs DC 10): the kept 6 is rerolled, min(12, 15) = 12 -> 14.
+  pc.system.attributes.inspiration = true;
+  nextDie = 15;
+  roll = new FakeRoll([d20([12, 6], "kl")], 2, { target: 10 });
+  await D20Roll.buildEvaluate([roll], { subject: pc, hookNames: ["dex", "savingThrow", "d20Test"] }, { data: { flavor: "Dexterity Saving Throw" } });
+  assert.match(dialogs.at(-1).content, /Dexterity Saving Throw: 8 \+ 2 = 8|Dexterity Saving Throw: 6 \+ 2 = 8/);
+  assert.equal(roll.total, 14);
+
+  // A check without a DC, a death save of 12: nothing. A death save of 7: asked.
+  pc.system.attributes.inspiration = true;
+  const before = dialogs.length;
+  await D20Roll.buildEvaluate([new FakeRoll([d20([3])], 1, {})], { subject: pc, hookNames: ["skill", "abilityCheck", "d20Test"] }, {});
+  await D20Roll.buildEvaluate([new FakeRoll([d20([12])], 0, {})], { subject: pc, hookNames: ["deathSave"] }, {});
+  assert.equal(dialogs.length, before);
+  dialogAnswer = "keep";
+  await D20Roll.buildEvaluate([new FakeRoll([d20([7])], 0, {})], { subject: pc, hookNames: ["deathSave"] }, {});
+  assert.equal(dialogs.length, before + 1);
+  assert.match(dialogs.at(-1).content, /Death save: 7 \+ 0 = 7<\/strong> vs DC 10 - a failure/);
+  assert.equal(pc.system.attributes.inspiration, true, "kept: not spent");
+
+  // Damage after an attack: the attack line on top, the dice as chips, the 1 preselected.
+  await D20Roll.buildEvaluate([new FakeRoll([d20([16])], 5, { target: 15 })], attack, {});
+  roll = new FakeRoll([d(6, [5, 1, 4])], 2, { type: "fire" });
+  dialogAnswer = "0-0-1";
+  nextDie = 6;
+  await DamageRoll.buildEvaluate([roll], { subject: { actor: pc }, hookNames: ["damage"] }, {});
+  const content = dialogs.at(-1).content;
+  assert.match(content, /Attack: 16 \+ 5 = 21/);
+  assert.match(content, /Damage \(fire\): 10 \+ 2 = 12/);
+  assert.match(content, /value="0-0-1" checked/);
+  assert.equal((content.match(/class="ta-die"/g) ?? []).length, 3);
+  assert.equal(roll.total, 17);
+  assert.equal(pc.system.attributes.inspiration, false);
+  delete globalThis.Roll;
+});
+
 console.log(`\n${passed} passed`);

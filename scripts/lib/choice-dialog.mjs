@@ -41,6 +41,16 @@ const CSS = `
 .ta-choice .ta-opt.off, .ta-choice .ta-opt:has(input:disabled) { opacity: .45; cursor: not-allowed; }
 .ta-choice .ta-opt .ta-why { grid-column: 2 / 4; font-size: .8em; font-style: italic; }
 .ta-choice .ta-hint { font-size: .85em; opacity: .75; }
+.ta-choice .ta-roll-line { line-height: 1.4; }
+.ta-choice .ta-roll-line.ta-sub, .ta-choice .ta-roll-line .ta-sub { opacity: .7; font-size: .9em; }
+.ta-choice .ta-dice { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
+.ta-choice .ta-die { position: relative; margin: 0; cursor: pointer; }
+.ta-choice .ta-die > input { position: absolute !important; opacity: 0 !important; width: 1px !important; height: 1px !important; margin: 0 !important; pointer-events: none; }
+.ta-choice .ta-die > span { display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 38px; height: 40px;
+  padding: 0 4px; border-radius: 8px; border: 1px solid rgba(127,127,127,.45); font-weight: 700; font-size: 1.1em; line-height: 1; }
+.ta-choice .ta-die > span small { font-weight: 400; font-size: .65em; opacity: .7; margin-top: 2px; }
+.ta-choice .ta-die:hover > span { border-color: rgba(127,127,127,.9); }
+.ta-choice .ta-die:has(input:checked) > span { border-color: #3fb6d6; background: rgba(63,182,214,.18); }
 `;
 
 /** The heading: who did what, with a picture, and the points bar if there is one. */

@@ -20,6 +20,7 @@ import fungalInfestation from "./fungal-infestation.mjs";
 import darkOnesBlessing from "./dark-ones-blessing.mjs";
 import warlockRepellingBlast from "./warlock-repelling-blast.mjs";
 import humanResourceful from "./human-resourceful.mjs";
+import heroicInspiration from "./heroic-inspiration.mjs";
 import characterCleanup from "./character-cleanup.mjs";
 
 export default [
@@ -38,5 +39,6 @@ export default [
   darkOnesBlessing,
   warlockRepellingBlast,
   humanResourceful,
+  heroicInspiration,
   characterCleanup
 ];

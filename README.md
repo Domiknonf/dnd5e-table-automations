@@ -247,6 +247,23 @@ off starts on again here). The first two fire when a creature drops to 0 HP:
   with the rest's own update, by the client that rests. A short rest gives nothing;
   the feature is found as an item identified as `resourceful`.
 
+- **Heroic Inspiration** (*Heroic Inspiration: reroll one die after the roll*) — the
+  2024 rule: spend it to reroll one die right after rolling, the new roll counts. It is
+  offered only when it can matter, on the client that rolled, for a creature that has
+  Heroic Inspiration:
+  - a **missed attack** (against the target's AC; with several targets, a miss on any),
+    a **failed save, check or death save** (against the DC; 10 for death saves), or a
+    natural 1 on an attack. One button rerolls the lowest d20 - with advantage the
+    dropped die, with disadvantage the kept one, the only choice that can help.
+  - a **damage roll**: one line per roll (`Damage (Fire): 23 = 23 (8d6)`), the attack
+    that led to it above, and the dice as one row of chips, the lowest preselected.
+  The roll is changed before it is posted and before Midi QoL checks hits or saves
+  (dnd5e's `buildEvaluate` is wrapped for `D20Roll` and `DamageRoll`), so there is one
+  card and Midi works with the new number. The old die stays in the tooltip, struck
+  through. A check without a known DC asks nothing; its chat message has **Heroic
+  Inspiration: reroll d20** in the context menu, which posts the reroll as a new
+  message. Replaces CPR's own *Heroic Inspiration* mechanic: switch that one off.
+
 The limits:
 
 - **No line-of-sight check.** 10 ft is measured edge to edge on the token's own scene,
