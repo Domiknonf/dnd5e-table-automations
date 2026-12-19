@@ -25,6 +25,7 @@ import spellMirrorImage from "./spell-mirror-image.mjs";
 import warlockRepellingBlast from "./warlock-repelling-blast.mjs";
 import humanResourceful from "./human-resourceful.mjs";
 import heroicInspiration from "./heroic-inspiration.mjs";
+import invisibleAttacks from "./invisible-attacks.mjs";
 import coverByArea from "./cover-by-area.mjs";
 import tokenPartlyVisible from "./token-partly-visible.mjs";
 import characterCleanup from "./character-cleanup.mjs";
@@ -50,6 +51,7 @@ export default [
   spellMirrorImage,
   humanResourceful,
   heroicInspiration,
+  invisibleAttacks,
   coverByArea,
   tokenPartlyVisible,
   characterCleanup

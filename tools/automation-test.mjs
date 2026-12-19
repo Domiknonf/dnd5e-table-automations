@@ -1715,4 +1715,43 @@ await test("Mirror Image: 3 duplicates on a cast; a hit rolls a d6 each, any 3+ 
   delete globalThis.Roll;
 });
 
+await test("Invisible: Advantage for an Invisible attacker, Disadvantage against an Invisible target, unless the other one sees it", async () => {
+  const tracker = () => {
+    const make = () => ({ by: [], add(source, label) { this.by.push(label); } });
+    return { advantage: make(), disadvantage: make() };
+  };
+  const tokenFor = (actor, extra = {}) => ({ actor, document: { detectionModes: [], ...extra } });
+  const attack = async (attacker, target) => {
+    const workflow = { actor: attacker.actor, token: attacker, targets: new Set([target]), attackRollModifierTracker: tracker() };
+    await Promise.all((hooks.get("midi-qol.preAttackRollConfig") ?? []).map(fn => fn(workflow)));
+    return { adv: workflow.attackRollModifierTracker.advantage.by, dis: workflow.attackRollModifierTracker.disadvantage.by };
+  };
+  const quasit = makeActor({ name: "Quasit", feature: false });
+  const pc = makeActor({ name: "Brombert", feature: false });
+  quasit.statuses = new Set(["invisible"]);
+  pc.statuses = new Set();
+  const q = tokenFor(quasit), b = tokenFor(pc);
+
+  assert.deepEqual(await attack(q, b), { adv: ["Attacker invisible"], dis: [] });
+  assert.deepEqual(await attack(b, q), { adv: [], dis: ["Target invisible"] });
+  pc.system.attributes.senses = { ranges: { truesight: 60 } };
+  assert.deepEqual(await attack(q, b), { adv: [], dis: [] }, "Truesight (6.x shape): the target sees it");
+  assert.deepEqual(await attack(b, q), { adv: [], dis: [] });
+  pc.system.attributes.senses = { blindsight: 10 };
+  globalThis.MidiQOL = { computeDistance: () => 30 };
+  assert.deepEqual(await attack(b, q), { adv: [], dis: ["Target invisible"] }, "Blindsight 10 ft at 30 ft: out of range");
+  globalThis.MidiQOL.computeDistance = () => 5;
+  assert.deepEqual(await attack(b, q), { adv: [], dis: [] }, "Blindsight 10 ft at 5 ft");
+  pc.system.attributes.senses = {};
+  const seer = tokenFor(pc, { detectionModes: [{ id: "seeInvisibility", enabled: true, range: 0 }] });
+  assert.deepEqual(await attack(seer, q), { adv: [], dis: [] }, "See Invisibility on the token");
+  delete globalThis.MidiQOL;
+  quasit.statuses = new Set();
+  assert.deepEqual(await attack(q, b), { adv: [], dis: [] }, "nobody invisible: nothing, whatever the token vision says");
+  game.settings.set(MODULE_ID, "invisibleAttacks", false);
+  quasit.statuses = new Set(["invisible"]);
+  assert.deepEqual(await attack(q, b), { adv: [], dis: [] }, "switched off");
+  game.settings.set(MODULE_ID, "invisibleAttacks", true);
+});
+
 console.log(`\n${passed} passed`);

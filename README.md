@@ -416,6 +416,24 @@ HUD's gate lets the second action through. (The HUD did this itself by the featu
 name up to 1.22.) Found as `action-surge`, or by the name with a use count after it.
 Only in a running encounter.
 
+### Invisible on attacks
+
+> Attack rolls against you have Disadvantage, and your attack rolls have Advantage. If a
+> creature can somehow see you, you don't gain this benefit against that creature.
+
+An attacker with the **Invisible** condition gets Advantage ("Attacker invisible"); an
+attack against an Invisible target gets Disadvantage ("Target invisible"). The other
+creature "sees" it with **Truesight** or **Blindsight** (in range, measured by Midi) or
+with Foundry's **See Invisibility** detection mode switched on for its token. By
+condition only: token vision, light and walls play no part.
+
+- Replaces Midi QoL's own rule, which asks token vision and so gave "Attacker not
+  detected" whenever an NPC token had no sight or stood in the dark. Switch that one
+  off: *Midi QoL → Workflow Settings → Rules → "Unseen/Invisible attackers have
+  advantage/disadvantage on attacks" → "Do not apply"*.
+- Runs at `midi-qol.preAttackRollConfig` (Midi 13: after Midi worked out advantage,
+  before the roll). Like Midi, it looks at the first target.
+
 ### Cover by area (PHB 2024)
 
 Needs Simple Cover 5e, set in Midi QoL under *Calculate Cover*. Simple Cover counts
