@@ -51,6 +51,7 @@ export const RULES = {
   "eldritch-blast": { why: BEAMS, needs: "attack", from: "ta" },
   "agonizing-blast": { why: "adds its bonus its own way; this module adds it per beam of its own Eldritch Blast.", from: "ta" },
   "scorching-ray": { why: BEAMS, needs: "attack", from: "ta" },
+  "mirror-image": { why: "rolls for the duplicates by itself - every hit would be rolled twice.", from: "ta" },
   "halo-of-spores": { why: "asks for the reaction by itself; this module asks as well.", needs: "save", needsWhy: "so it cannot be used for the reaction", from: "ta" },
   "stunning-strike": { why: ON_HIT, needs: "save", from: "ta" },
   "hand-of-harm": { why: ON_HIT, needs: "damage", from: "ta" },

@@ -9,7 +9,7 @@ Made to be played together with
 which it requires: what an automation takes away from a creature (a reaction,
 Multiattack) shows up on the HUD's bar.
 
-**Foundry v13–v14** · **dnd5e 5.x–6.x** · requires the HUD **1.24.0+** · MIT · `0.13.1`
+**Foundry v13–v14** · **dnd5e 5.x–6.x** · requires the HUD **1.24.0+** · MIT · `0.16.0`
 
 ## Compatibility
 
@@ -201,6 +201,32 @@ cast spends the slot and leaves an effect with the rays left (2 more at 2nd leve
 3rd, ...). Each further cast of Scorching Ray takes one, with **no action and no spell
 slot** - dnd5e's slot consumption is switched off and its slot question skipped, since
 the rays get more with the slot, not stronger. Use this module's compendium version.
+
+### Mirror Image
+
+> Each time a creature hits you with an attack roll during the spell's duration, roll a
+> d6 for each of your remaining duplicates. If any of the d6s rolls a 3 or higher, one
+> of the duplicates is hit instead of you, and the duplicate is destroyed. [...] A
+> creature is unaffected by this spell if it has the Blinded condition, Blindsight, or
+> Truesight.
+
+Casting Mirror Image (identifier `mirror-image`) puts an effect **Mirror Image** on the
+caster with **3 duplicates** and dnd5e's 1 minute (core duration; Times Up ends it).
+The HUD's bar says how many are left. Casting it again starts over with 3.
+
+Each time an attack hits the caster (Midi QoL, `midi-qol.hitsChecked`: the hits are
+decided, not yet shown, no damage rolled), a **d6 per duplicate** is rolled to chat.
+Any 3 or higher: the attack is taken out of Midi's hits - a miss on the card, no
+damage, nothing that comes with a hit (Stunning Strike, Repelling Blast...) - and one
+duplicate is gone; the last one ends the spell. An attacker that is **Blinded** or has
+**Blindsight** or **Truesight** (any range) rolls nothing.
+
+- Needs Midi QoL with hit checking on ("auto check hit"). The dice are rolled on the
+  attacker's client; when that client does not own the caster (a player hitting a
+  monster's images), the GM's client takes the duplicate away.
+- Use this module's compendium version: CPR's rolls for the duplicates itself, so a
+  hit would be rolled twice. The GM's *Clean up* swaps it.
+- By hand: `game.modules.get("dnd5e-table-automations").api.spellMirrorImage.apply(actor)`.
 
 ### Warlock: Repelling Blast
 
@@ -430,7 +456,7 @@ only what you tick:
   module's compendium version (not ticked by default):
   - **Premade clash**: the item carries a CPR or Gambit's automation that does the same
     thing on its own. Repelling Blast (pushes twice), Eldritch Blast and Scorching Ray
-    (every beam from one cast), Agonizing Blast, Halo of Spores and Uncanny Metabolism
+    (every beam from one cast), Mirror Image (rolls twice), Agonizing Blast, Halo of Spores and Uncanny Metabolism
     (ask twice), Stunning Strike, Hand of Harm, Empowered Strikes and Physician's Touch
     (the on-hit dialog asks as well).
   - **Wrong activity**: the item lacks the activity the automation fires - Halo of
@@ -465,8 +491,8 @@ The module brings a compendium, **Table Automations: Features & Spells** (pack
 automations are built on: *Monk's Focus*, *Uncanny Metabolism*, *Stunning Strike*,
 *Empowered Strikes* and *Action Surge*, plus *Hand of Harm* and *Physician's Touch*
 (Warrior of Mercy, in this module's own words), for warlocks *Eldritch Blast* (one
-beam per cast) with *Agonizing Blast* and *Repelling Blast*, and *Scorching Ray* (one ray
-per cast), and for Circle of Spores druids *Halo of Spores* (a save, not an attack; in this
+beam per cast) with *Agonizing Blast* and *Repelling Blast*, *Scorching Ray* (one ray
+per cast) and *Mirror Image* (its duplicates rolled on each hit), and for Circle of Spores druids *Halo of Spores* (a save, not an attack; in this
 module's own words) (plain invocations; dnd5e
 6's own use enchantments that dnd5e 5 cannot read).
 Stunning Strike's save carries the Stunned effect for a failure and two for a success

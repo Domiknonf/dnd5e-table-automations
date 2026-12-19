@@ -1,0 +1,124 @@
+name: Mirror Image
+system:
+  description:
+    value: >-
+      <p>Three illusory duplicates of yourself appear in your space. Until the
+      spell ends, the duplicates move with you and mimic your actions, shifting
+      position so it's impossible to track which image is real.</p><p>Each time
+      a creature hits you with an attack roll during the spell's duration, roll
+      a d6 for each of your remaining duplicates. If any of the d6s rolls a 3 or
+      higher, one of the duplicates is hit instead of you, and the duplicate is
+      destroyed. The duplicates otherwise ignore all other damage and effects.
+      The spell ends when all three duplicates are destroyed.</p><p>A creature
+      is unaffected by this spell if it has the Blinded condition, Blindsight,
+      or Truesight.</p><p><em>Table Automations: casting it gives you the
+      duplicates (counted on the HUD); each hit on you rolls the d6s by itself
+      (Midi QoL).</em></p>
+    chat: ''
+  source:
+    custom: ''
+    rules: '2024'
+    license: CC-BY-4.0
+    book: SRD 5.2
+  activation:
+    type: action
+    condition: ''
+    value: null
+  duration:
+    value: '1'
+    units: minute
+  target:
+    affects:
+      choice: false
+      count: ''
+      type: self
+      special: ''
+    template:
+      units: ''
+      contiguous: false
+  range:
+    value: ''
+    units: self
+  uses:
+    max: ''
+    recovery: []
+    spent: 0
+  level: 2
+  school: ill
+  properties:
+    - vocal
+    - somatic
+  materials:
+    value: ''
+    consumed: false
+    cost: 0
+    supply: 0
+  preparation:
+    mode: prepared
+    prepared: false
+  activities:
+    dnd5eactivity000:
+      _id: dnd5eactivity000
+      type: utility
+      activation:
+        type: action
+        value: null
+        override: false
+      consumption:
+        targets: []
+        scaling:
+          allowed: false
+          max: ''
+      description:
+        chatFlavor: ''
+      duration:
+        units: inst
+        override: false
+      effects: []
+      range:
+        override: false
+      target:
+        prompt: false
+        template:
+          contiguous: false
+          units: ft
+        affects:
+          choice: false
+        override: false
+      roll:
+        formula: ''
+        name: ''
+        prompt: false
+        visible: false
+      uses:
+        spent: 0
+        recovery: []
+      sort: 0
+  identifier: mirror-image
+_id: taSpellMirrorImg
+type: spell
+img: icons/magic/control/silhouette-hold-change-blue.webp
+effects: []
+folder: null
+sort: 3400000
+ownership:
+  default: 0
+flags:
+  dnd5e:
+    riders:
+      activity: []
+      effect: []
+  dnd5e-table-automations:
+    medkit: true
+    automation: spellMirrorImage
+    version: 0.16.0
+_stats:
+  duplicateSource: null
+  coreVersion: '13.344'
+  systemId: dnd5e
+  systemVersion: 4.4.0
+  createdTime: 1724425969632
+  modifiedTime: 1745256797805
+  lastModifiedBy: dnd5ebuilder0000
+  exportSource: null
+_key: '!items!taSpellMirrorImg'

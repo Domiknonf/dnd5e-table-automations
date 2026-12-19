@@ -1628,4 +1628,91 @@ await test("Partly visible tokens: a token shows when any part of its space is i
   delete globalThis.canvas;
 });
 
+await test("Mirror Image: 3 duplicates on a cast; a hit rolls a d6 each, any 3+ turns it into a miss and takes one", async () => {
+  const caster = makeActor({ name: "Maleth", feature: false });
+  const spell = { identifier: "mirror-image", name: "Mirror Image", type: "spell", uuid: "Item.mi", img: "mi.webp", flags: {}, system: { level: 2 } };
+  caster.items = [spell];
+  const fx = () => [...caster.effects].find(e => e.flags[MODULE_ID]?.automation === "spellMirrorImage");
+  // Every effect knows its parent, as Foundry's do.
+  const create = caster.createEmbeddedDocuments.bind(caster);
+  caster.createEmbeddedDocuments = async (type, list) => (await create(type, list)).map(e => Object.assign(e, { parent: caster, isOwner: true }));
+
+  Hooks.callAll("dnd5e.postUseActivity", { item: spell, actor: caster, type: "utility" }, {}, {});
+  await settle();
+  assert.equal(fx().flags[MODULE_ID].duplicates, 3);
+  assert.equal(fx().duration.seconds, 60, "dnd5e's minute, the only end moment");
+  assert.match(fx().flags[HUD_ID].restrictions.note, /^3 duplicates left/);
+
+  let faces = [];
+  const rolled = [];
+  globalThis.Roll = class {
+    constructor(formula) { this.formula = formula; }
+    async evaluate() { rolled.push(this.formula); this.dice = [{ results: faces.map(result => ({ result })) }]; return this; }
+    async toMessage(data) { chat.push(data); }
+  };
+  const token = { name: "Maleth", actor: caster, document: { uuid: "Scene.s.Token.maleth" } };
+  const other = { name: "Guard", actor: makeActor({ name: "Guard", feature: false }), document: { uuid: "Scene.s.Token.guard" } };
+  const goblin = makeActor({ name: "Goblin", feature: false });
+  const attack = (attacker = goblin, targets = [token]) => {
+    const workflow = {
+      actor: attacker, token: { name: attacker.name }, attackRoll: { total: 18 }, activity: { type: "attack" },
+      hitTargets: new Set(targets), hitTargetsEC: new Set(),
+      hitDisplayData: Object.fromEntries(targets.map(t => [t.document.uuid, { isHit: true, hitClass: "success", hitSymbol: "fa-check", acIcons: [] }]))
+    };
+    return { workflow, done: Promise.all((hooks.get("midi-qol.hitsChecked") ?? []).map(fn => fn(workflow))) };
+  };
+
+  faces = [1, 2, 6];
+  let { workflow, done } = attack(goblin, [token, other]);
+  await done;
+  assert.deepEqual(rolled, ["3d6"]);
+  assert.deepEqual([...workflow.hitTargets], [other], "the duplicate takes it; the other target is still hit");
+  assert.equal(workflow.hitDisplayData[token.document.uuid].isHit, false, "the card shows a miss");
+  assert.equal(workflow.hitDisplayData[other.document.uuid].isHit, true);
+  assert.equal(fx().flags[MODULE_ID].duplicates, 2);
+  assert.match(fx().flags[HUD_ID].restrictions.note, /^2 duplicates left/);
+  assert.match(chat.at(-1).flavor, /duplicate is hit instead/);
+
+  faces = [1, 2];
+  ({ workflow, done } = attack());
+  await done;
+  assert.deepEqual([...workflow.hitTargets], [token], "no 3+: the caster is hit");
+  assert.equal(fx().flags[MODULE_ID].duplicates, 2, "and keeps both duplicates");
+  assert.equal(rolled.at(-1), "2d6", "a d6 per duplicate left");
+
+  rolled.length = 0;
+  goblin.statuses = new Set(["blinded"]);
+  ({ workflow, done } = attack());
+  await done;
+  goblin.statuses = new Set();
+  const bat = makeActor({ name: "Bat", feature: false });
+  bat.system.attributes.senses = { blindsight: 60 };
+  ({ workflow, done } = attack(bat));
+  await done;
+  const seer = makeActor({ name: "Seer", feature: false });
+  seer.system.attributes.senses = { ranges: { truesight: 30 } };
+  ({ workflow, done } = attack(seer));
+  await done;
+  assert.equal(rolled.length, 0, "Blinded, Blindsight or Truesight: no roll, the hit stands");
+  assert.deepEqual([...workflow.hitTargets], [token]);
+
+  faces = [3, 1];
+  await attack().done;
+  faces = [4];
+  await attack().done;
+  assert.equal(fx(), undefined, "the last duplicate ends the spell");
+  faces = [6];
+  ({ workflow, done } = attack());
+  await done;
+  assert.deepEqual([...workflow.hitTargets], [token], "with none left every hit lands");
+
+  Hooks.callAll("dnd5e.postUseActivity", { item: spell, actor: caster, type: "utility" }, {}, {});
+  await settle();
+  Hooks.callAll("dnd5e.postUseActivity", { item: spell, actor: caster, type: "utility" }, {}, {});
+  await settle();
+  assert.equal([...caster.effects].filter(e => e.flags[MODULE_ID]?.automation === "spellMirrorImage").length, 1, "a recast starts over, one effect");
+  assert.equal(fx().flags[MODULE_ID].duplicates, 3);
+  delete globalThis.Roll;
+});
+
 console.log(`\n${passed} passed`);

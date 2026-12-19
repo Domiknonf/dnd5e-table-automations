@@ -21,6 +21,7 @@ import druidHaloOfSpores from "./druid-halo-of-spores.mjs";
 import darkOnesBlessing from "./dark-ones-blessing.mjs";
 import warlockEldritchBlast from "./warlock-eldritch-blast.mjs";
 import spellScorchingRay from "./spell-scorching-ray.mjs";
+import spellMirrorImage from "./spell-mirror-image.mjs";
 import warlockRepellingBlast from "./warlock-repelling-blast.mjs";
 import humanResourceful from "./human-resourceful.mjs";
 import heroicInspiration from "./heroic-inspiration.mjs";
@@ -46,6 +47,7 @@ export default [
   warlockEldritchBlast,
   warlockRepellingBlast,
   spellScorchingRay,
+  spellMirrorImage,
   humanResourceful,
   heroicInspiration,
   coverByArea,
