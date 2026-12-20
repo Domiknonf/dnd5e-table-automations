@@ -105,7 +105,11 @@ async function onBlast(workflow) {
   if (!caster) return;
   for (const hit of workflow.hitTargets ?? []) {
     const target = hit.object ?? hit;
-    if (!SIZES.has(target.actor?.system?.traits?.size)) continue;
+    if (!SIZES.has(target.actor?.system?.traits?.size)) {
+      // RAW: Large or smaller. Said, so the missing dialog is not taken for a bug (live).
+      ui.notifications?.info?.(`Repelling Blast: ${target.name} is too big to push (Large or smaller only).`);
+      continue;
+    }
     await offer(caster, target);
   }
 }
@@ -218,7 +222,12 @@ async function offer(caster, target) {
   if (!choices.length && path.stop === "wall" && game.settings.get(MODULE_ID, WALL_SLAM)) {
     choices.push({ x: doc(target).x, y: doc(target).y, feet: 0, short: true });
   }
-  if (!choices.length) return;
+  if (!choices.length) {
+    // Said, so a hit without a dialog does not look like a broken automation (live,
+    // 2026-12-19: no dialog, the way was blocked).
+    ui.notifications?.info?.(`Repelling Blast: ${target.name} can't be pushed - ${why || "there is no room."}`);
+    return;
+  }
 
   const size = scene.grid?.size ?? 100;
   const spot = (c) => ({ x: c.x + (doc(target).width * size) / 2, y: c.y + (doc(target).height * size) / 2 });
