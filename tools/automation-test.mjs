@@ -1754,4 +1754,72 @@ await test("Invisible: Advantage for an Invisible attacker, Disadvantage against
   game.settings.set(MODULE_ID, "invisibleAttacks", true);
 });
 
+await test("Sneak Attack: the first qualifying hit of a turn adds the dice to the weapon's damage roll", async () => {
+  const flags = {};
+  const spy = makeActor({ name: "Orvex", feature: false });
+  spy.getFlag = (scope, key) => flags[key];
+  spy.setFlag = async (scope, key, value) => { flags[key] = value; };
+  spy.getRollData = () => ({});
+  spy.items = [{ identifier: "sneak-attack", name: "Sneak Attack (1/Turn)", flags: {},
+    system: { description: { value: "<p>The spy deals an extra 7 (2d6) damage when it hits...</p>" }, activities: [] } }];
+  const shortsword = { type: "weapon", name: "Shortsword", system: { properties: new Set(["fin", "lgt"]) } };
+  const club = { type: "weapon", name: "Club", system: { properties: new Set(["lgt"]) } };
+  const crossbow = { type: "weapon", name: "Hand Crossbow", system: { properties: new Set(["lgt"]) } };
+  const tok = (id, actor, disposition, x) => ({ id, name: actor.name, actor, document: { disposition, x, y: 0, width: 1, height: 1 } });
+  const ally = makeActor({ name: "Brombert", feature: false });
+  ally.statuses = new Set();
+  const foe = makeActor({ name: "Yuan-ti", feature: false });
+  const me = tok("t1", spy, 1, 0), target = tok("t2", foe, -1, 1000), friend = tok("t3", ally, 1, 1100);
+  globalThis.canvas = { grid: { size: 100 }, tokens: { placeables: [me, target, friend] } };
+  globalThis.ui.notifications.info = () => {};
+  const combatant = { id: "c0", actor: spy, tokenId: "t1", flags: {} };
+  game.combat = { id: "fight", started: true, round: 1, turn: 0, combatants: { find: (fn) => [combatant].find(fn) } };
+
+  const swing = async (item, { adv = false, dis = false, hit = true, type = "rwak" } = {}) => {
+    const activity = { type: "attack", actionType: type, actor: spy, item };
+    const workflow = { actor: spy, token: me, item, activity, hitTargets: new Set(hit ? [target] : []),
+      attackRoll: { hasAdvantage: adv, hasDisadvantage: dis } };
+    await Promise.all((hooks.get("midi-qol.AttackRollComplete") ?? []).map(fn => fn(workflow)));
+    const config = { subject: activity, workflow, rolls: [{ base: true, parts: ["1d6", "@mod"], options: { type: "piercing" } }] };
+    Hooks.callAll("dnd5e.preRollDamageV2", config, {}, {});
+    return config.rolls[0].parts;
+  };
+
+  assert.deepEqual(await swing(club, { adv: true, type: "mwak" }), ["1d6", "@mod"], "a Club is neither Finesse nor Ranged");
+  assert.deepEqual(await swing(shortsword, { hit: false, adv: true }), ["1d6", "@mod"], "a miss");
+  friend.document.x = 3000;
+  assert.deepEqual(await swing(shortsword, { type: "mwak" }), ["1d6", "@mod"], "no Advantage, no ally next to the target");
+  assert.deepEqual(await swing(shortsword, { adv: true, type: "mwak" }), ["1d6", "@mod", "2d6"], "Advantage: the description's 2d6");
+  assert.equal(flags.sneakAttackUsed, "fight:1:0");
+  assert.deepEqual(await swing(crossbow, { adv: true }), ["1d6", "@mod"], "once per turn");
+
+  game.combat.turn = 1;
+  friend.document.x = 1100;
+  assert.deepEqual(await swing(crossbow, { dis: true }), ["1d6", "@mod"], "ally next to the target, but Disadvantage");
+  ally.statuses = new Set(["unconscious"]);
+  assert.deepEqual(await swing(crossbow), ["1d6", "@mod"], "the ally is down");
+  ally.statuses = new Set();
+  assert.deepEqual(await swing(crossbow), ["1d6", "@mod", "2d6"], "on another creature's turn, ally within 5 ft: an Opportunity Attack can have it");
+
+  game.combat.turn = 2;
+  spy.items[0].flags = { "chris-premades": { info: { identifier: "sneakAttack" } } };
+  const warns = [];
+  globalThis.ui.notifications.warn = (m) => warns.push(m);
+  assert.deepEqual(await swing(shortsword, { adv: true }), ["1d6", "@mod"], "CPR's own Sneak Attack is left to CPR");
+  assert.equal(warns.length, 1);
+  globalThis.ui.notifications.warn = () => {};
+  spy.items[0].flags = {};
+
+  // A Rogue: the scale value wins over anything the feature says.
+  spy.getRollData = () => ({ scale: { rogue: { "sneak-attack": { formula: "3d6" } } } });
+  assert.deepEqual(await swing(shortsword, { adv: true }), ["1d6", "@mod", "3d6"]);
+
+  game.settings.set(MODULE_ID, "sneakAttack", false);
+  game.combat.turn = 3;
+  assert.deepEqual(await swing(shortsword, { adv: true }), ["1d6", "@mod"], "switched off");
+  game.settings.set(MODULE_ID, "sneakAttack", true);
+  delete game.combat;
+  delete globalThis.canvas;
+});
+
 console.log(`\n${passed} passed`);

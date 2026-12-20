@@ -9,7 +9,7 @@ Made to be played together with
 which it requires: what an automation takes away from a creature (a reaction,
 Multiattack) shows up on the HUD's bar.
 
-**Foundry v13–v14** · **dnd5e 5.x–6.x** · requires the HUD **1.24.0+** · MIT · `0.16.0`
+**Foundry v13–v14** · **dnd5e 5.x–6.x** · requires the HUD **1.24.0+** · MIT · `0.18.0`
 
 ## Compatibility
 
@@ -415,6 +415,36 @@ turn, with the HUD flag `pools: { action: 1 }`: a second action pip on the bar, 
 HUD's gate lets the second action through. (The HUD did this itself by the feature's
 name up to 1.22.) Found as `action-surge`, or by the name with a use count after it.
 Only in a running encounter.
+
+### Sneak Attack (Rogue, and monsters that have it)
+
+> Once per turn, you can deal extra damage to one creature you hit with an attack roll
+> if you have Advantage on the roll and the attack uses a Finesse or a Ranged weapon.
+> [...] You don't need Advantage on the attack roll if at least one of your allies is
+> within 5 feet of the target, the ally doesn't have the Incapacitated condition, and
+> you don't have Disadvantage on the attack roll.
+
+With Midi QoL, no question is asked: the first hit of a turn that qualifies gets the
+dice, and a notification says why (*Orvex: Sneak Attack +2d6 (Advantage)*).
+
+- **When:** a weapon attack with a Finesse weapon, a Ranged weapon or a thrown one hits,
+  and the roll has Advantage (net - Advantage and Disadvantage together cancel), or
+  another creature on the attacker's side stands within 5 ft of the target, is not
+  Incapacitated, Paralyzed, Petrified, Stunned or Unconscious and has hit points, and the
+  roll has no Disadvantage. "On the attacker's side" is the token disposition: the same
+  as the attacker's, or the opposite of the target's.
+- **The dice** go into the weapon's damage roll (dnd5e.preRollDamageV2), so they take its
+  damage type and are doubled on a critical hit. They come from the Rogue's scale value
+  (`@scale.rogue.sneak-attack`), else the Sneak Attack feature's own damage formula, else
+  the dice its description names - a statblock's *"an extra 7 (2d6) damage"*.
+- **Once per turn**, every turn: an Opportunity Attack on someone else's turn can have it
+  too. The turn is stamped on the actor (`flags.dnd5e-table-automations.sneakAttackUsed`),
+  so every client agrees. Out of combat every qualifying hit gets it.
+- **Found by** the identifier `sneak-attack` or an item named *Sneak Attack...*. One that
+  carries CPR's or Gambit's automation is left to it (one warning), or the dice would come
+  twice.
+- By hand: `api.sneakAttack.check(workflow)` says why or why not, `api.sneakAttack.dice(actor)`
+  gives the dice, `api.sneakAttack.reset(actor)` frees this turn's use.
 
 ### Invisible on attacks
 

@@ -13,6 +13,7 @@ import monkFocusActions from "./monk-focus-actions.mjs";
 import monkDeflectAttacks from "./monk-deflect-attacks.mjs";
 import monkUncannyMetabolism from "./monk-uncanny-metabolism.mjs";
 import fighterActionSurge from "./fighter-action-surge.mjs";
+import sneakAttack from "./sneak-attack.mjs";
 import wildShapeUses from "./wild-shape-uses.mjs";
 import symbioticEntity from "./symbiotic-entity.mjs";
 import wildCompanion from "./wild-companion.mjs";
@@ -38,6 +39,7 @@ export default [
   monkDeflectAttacks,
   monkUncannyMetabolism,
   fighterActionSurge,
+  sneakAttack,
   // Before the features that spend a Wild Shape use: their targets are mended first.
   wildShapeUses,
   symbioticEntity,
