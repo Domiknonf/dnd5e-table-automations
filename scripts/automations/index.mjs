@@ -31,6 +31,7 @@ import heroicInspiration from "./heroic-inspiration.mjs";
 import invisibleAttacks from "./invisible-attacks.mjs";
 import coverByArea from "./cover-by-area.mjs";
 import tokenPartlyVisible from "./token-partly-visible.mjs";
+import quietDoubleDeletes from "./quiet-double-deletes.mjs";
 import characterCleanup from "./character-cleanup.mjs";
 
 export default [
@@ -60,5 +61,6 @@ export default [
   invisibleAttacks,
   coverByArea,
   tokenPartlyVisible,
+  quietDoubleDeletes,
   characterCleanup
 ];

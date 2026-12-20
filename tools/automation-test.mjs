@@ -1946,4 +1946,34 @@ await test("Invisibility: the quasit's one-round stand-in lasts as long as the c
   globalThis.ui.notifications.info = () => {};
 });
 
+await test("Quiet double deletes: an effect already gone or being deleted is not sent again", async () => {
+  const { wrapDeletes } = await import(pathToFileURL(path.resolve("scripts/automations/quiet-double-deletes.mjs")).href);
+  const sent = [];
+  const effects = new Map([["a", {}], ["b", {}]]);
+  const cls = { async deleteDocuments(ids, operation) {
+    for (const id of ids) {
+      if (!operation.parent.effects.has(id)) throw new Error(`ActiveEffect "${id}" does not exist!`);
+    }
+    sent.push([...ids]);
+    await new Promise(r => setTimeout(r, 10));            // the round trip to the server
+    ids.forEach(id => effects.delete(id));
+    return ids;
+  } };
+  const before = CONFIG.ActiveEffect.documentClass;
+  CONFIG.ActiveEffect.documentClass = cls;
+  wrapDeletes({ enabled: () => true });
+  wrapDeletes({ enabled: () => true });                    // once only
+  const parent = { name: "Quasit", uuid: "Actor.q", effects };
+  // Times Up deletes "a" and, while that is underway, dnd5e's rider cascade and Times Up
+  // both delete "b"; afterwards something deletes "a" again.
+  await Promise.all([
+    cls.deleteDocuments(["a"], { parent }),
+    cls.deleteDocuments(["b"], { parent }),
+    cls.deleteDocuments(["b"], { parent })
+  ]);
+  assert.deepEqual(await cls.deleteDocuments(["a"], { parent }), []);
+  assert.deepEqual(sent, [["a"], ["b"]], "each effect sent once, no error");
+  CONFIG.ActiveEffect.documentClass = before;
+});
+
 console.log(`\n${passed} passed`);

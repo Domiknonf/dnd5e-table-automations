@@ -537,6 +537,17 @@ hidden tokens stay hidden, and a token fully behind a wall stays out of sight. I
 `Token#isVisible` and applies for every player, always. Switch:
 *Partly visible tokens*.
 
+### Quiet double deletes of effects
+
+Foundry's red **"ActiveEffect ... does not exist!"** comes from two deletes of the same
+effect: Times Up ends an expired effect, dnd5e deletes the effects hanging on it (a
+concentration's riders, the Invisible condition under Invisibility), and Times Up or
+Midi QoL delete those riders again because they expired too. The effect is gone either
+way. This wraps the ActiveEffect class's `deleteDocuments` (at `ready`, Midi's or
+dnd5e's class) and leaves out effects this client no longer has or is already deleting;
+with nothing left, nothing is sent. Two clients deleting the same effect in the same
+instant still show it (rare).
+
 ## Character cleanup (GM)
 
 A **Clean up** button in the header of every character sheet (GM only) lists what is
