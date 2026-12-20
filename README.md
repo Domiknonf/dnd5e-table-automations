@@ -9,7 +9,7 @@ Made to be played together with
 which it requires: what an automation takes away from a creature (a reaction,
 Multiattack) shows up on the HUD's bar.
 
-**Foundry v13–v14** · **dnd5e 5.x–6.x** · requires the HUD **1.24.0+** · MIT · `0.19.0`
+**Foundry v13–v14** · **dnd5e 5.x–6.x** · requires the HUD **1.24.0+** · MIT · `0.20.0`
 
 ## Compatibility
 
@@ -226,6 +226,9 @@ duplicate is gone; the last one ends the spell. An attacker that is **Blinded** 
   monster's images), the GM's client takes the duplicate away.
 - Use this module's compendium version: CPR's rolls for the duplicates itself, so a
   hit would be rolled twice. The GM's *Clean up* swaps it.
+- **On the map** (with Sequencer): one tinted, half-transparent copy of the caster's
+  token per duplicate drifts beside it while the spell lasts. A destroyed duplicate
+  fades out, the end of the spell takes the rest. Played once, by the GM's client.
 - By hand: `game.modules.get("dnd5e-table-automations").api.spellMirrorImage.apply(actor)`.
 
 ### Warlock: Repelling Blast

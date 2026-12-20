@@ -1862,4 +1862,30 @@ await test("Cunning Action: Hide rolls Stealth against DC 15, Invisible on a suc
   globalThis.ui.notifications.info = () => {};
 });
 
+await test("Mirror Image on the map: one copy of the token per duplicate, a destroyed one fades out", async () => {
+  const { showDuplicates } = await import(pathToFileURL(path.resolve("scripts/automations/spell-mirror-image.mjs")).href);
+  const live = new Set();
+  const chain = (names) => new Proxy({}, { get: (o, k) => k === "name" ? (n) => { names.push(n); return chain(names); } : () => chain(names) });
+  globalThis.Sequence = class {
+    constructor() { this.names = []; }
+    effect() { return chain(this.names); }
+    play() { for (const n of this.names) live.add(n); }
+  };
+  globalThis.Sequencer = { EffectManager: {
+    getEffects: ({ name }) => live.has(name) ? [name] : [],
+    endEffects: ({ name }) => live.delete(name)
+  } };
+  const token = { id: "lays" };
+  showDuplicates(token, 3);
+  assert.equal(live.size, 3);
+  showDuplicates(token, 3);
+  assert.equal(live.size, 3, "already playing: not played twice");
+  showDuplicates(token, 2);
+  assert.deepEqual([...live].sort(), ["ta-mirror-image-lays-0", "ta-mirror-image-lays-1"]);
+  showDuplicates(token, 0);
+  assert.equal(live.size, 0, "the end of the spell takes the rest");
+  delete globalThis.Sequence;
+  delete globalThis.Sequencer;
+});
+
 console.log(`\n${passed} passed`);

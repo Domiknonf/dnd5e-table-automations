@@ -28,6 +28,12 @@ import { identifierOf, warnConflict } from "../lib/conflicts.mjs";
  *
  * Needs Midi QoL with hit checking on (its "auto check hit" setting); without it there
  * is no moment between the attack roll and the damage to step in.
+ *
+ * 3. On the map (with Sequencer): as many tinted, half-transparent copies of the
+ *    caster's token as duplicates are left, drifting around it while the spell lasts.
+ *    A destroyed duplicate fades out; the end of the spell takes the rest. Played by
+ *    one client (the active GM, else whoever changed the effect) from the effect's
+ *    own create / update / delete, so it follows the count however it changed.
  */
 
 const ID = "spellMirrorImage";
@@ -47,6 +53,9 @@ export default {
     CONFIG.queries[QUERY] = ctx.guard(answerDestroy);
     ctx.on("dnd5e.postUseActivity", (activity) => onCast(activity));
     ctx.on("midi-qol.hitsChecked", (workflow) => onHits(workflow));
+    ctx.on("createActiveEffect", (effect, options, userId) => onEffect(effect, userId));
+    ctx.on("updateActiveEffect", (effect, changes, options, userId) => onEffect(effect, userId));
+    ctx.on("deleteActiveEffect", (effect, options, userId) => onEffect(effect, userId, true));
   },
 
   api: {
@@ -193,4 +202,50 @@ async function takeOne(effect) {
     [`flags.${MODULE_ID}.duplicates`]: left,
     [`flags.${HUD_ID}.restrictions.note`]: noteFor(left)
   });
+}
+
+/* -------------------------------------------- */
+/*  3. On the map                                */
+/* -------------------------------------------- */
+
+/** Where each duplicate drifts, in grid units around the token: [x, y, drift ms]. */
+const SPOTS = [[-0.45, -0.1, 2300], [0.45, -0.1, 2700], [0, -0.45, 3100]];
+const visualName = (token, i) => `ta-mirror-image-${token.id}-${i}`;
+
+function onEffect(effect, userId, deleted = false) {
+  if (effect?.flags?.[MODULE_ID]?.automation !== ID) return;
+  if (!globalThis.Sequence || !game.modules.get("sequencer")?.active) return;
+  // One client plays (Sequencer shares it with everyone): the GM, else the one who changed it.
+  if (game.users.activeGM ? !game.user.isActiveGM : userId !== game.user.id) return;
+  const actor = effect.parent;
+  const n = deleted || effect.disabled ? 0 : Math.max(0, Number(effect.flags[MODULE_ID].duplicates ?? DUPLICATES) || 0);
+  for (const token of actor?.getActiveTokens?.() ?? []) showDuplicates(token, n);
+}
+
+export function showDuplicates(token, n) {
+  for (let i = n; i < SPOTS.length; i++) {
+    globalThis.Sequencer?.EffectManager?.endEffects?.({ name: visualName(token, i), object: token });
+  }
+  const playing = (i) => (globalThis.Sequencer?.EffectManager?.getEffects?.({ name: visualName(token, i), object: token }) ?? []).length > 0;
+  const sequence = new Sequence();
+  let any = false;
+  for (let i = 0; i < Math.min(n, SPOTS.length); i++) {
+    if (playing(i)) continue;
+    const [x, y, ms] = SPOTS[i];
+    any = true;
+    sequence.effect()
+      .name(visualName(token, i))
+      .copySprite(token)
+      // Offset on the attachment, not the sprite: the drift below loops the sprite's x.
+      .attachTo(token, { bindAlpha: false, offset: { x, y }, gridUnits: true })
+      .opacity(0.45)
+      .tint("#9fd4ff")
+      .belowTokens()
+      .loopProperty("sprite", "position.x", { from: -0.12, to: 0.12, duration: ms, pingPong: true, gridUnits: true, ease: "easeInOutSine" })
+      .loopProperty("alphaFilter", "alpha", { from: 0.6, to: 1, duration: ms * 0.7, pingPong: true })
+      .fadeIn(500)
+      .fadeOut(500)
+      .persist();
+  }
+  if (any) return sequence.play();
 }
