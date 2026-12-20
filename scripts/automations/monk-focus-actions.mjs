@@ -94,6 +94,14 @@ function effectData(actor, kind, origin, jump) {
   };
 }
 
+/**
+ * Puts Dodge / Disengage / Dash (and the jump note) on a creature. Also used by the
+ * Rogue's Cunning Action (rogue-cunning-action.mjs).
+ */
+export function takeActions(actor, activity, kinds) {
+  return apply(actor, activity, kinds);
+}
+
 async function apply(actor, activity, kinds) {
   const jump = kinds.includes("jump");
   const wanted = kinds.filter(k => k !== "jump");

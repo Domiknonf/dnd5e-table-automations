@@ -9,7 +9,7 @@ Made to be played together with
 which it requires: what an automation takes away from a creature (a reaction,
 Multiattack) shows up on the HUD's bar.
 
-**Foundry v13–v14** · **dnd5e 5.x–6.x** · requires the HUD **1.24.0+** · MIT · `0.18.0`
+**Foundry v13–v14** · **dnd5e 5.x–6.x** · requires the HUD **1.24.0+** · MIT · `0.19.0`
 
 ## Compatibility
 
@@ -446,6 +446,28 @@ dice, and a notification says why (*Orvex: Sneak Attack +2d6 (Advantage)*).
 - By hand: `api.sneakAttack.check(workflow)` says why or why not, `api.sneakAttack.dice(actor)`
   gives the dice, `api.sneakAttack.reset(actor)` frees this turn's use.
 
+### Rogue: Cunning Action, with Hide rolled
+
+> On your turn, you can take one of the following actions as a Bonus Action: Dash,
+> Disengage, or Hide.
+
+Using Cunning Action (from the sheet or the HUD) takes the action its activity names -
+this module's compendium version has one activity each, *Hide*, *Dash*, *Disengage* -
+or asks which, when the item has only one.
+
+- **Hide** rolls Dexterity (Stealth) against **DC 15** at once. On a success the creature
+  gets an effect *Hidden (Stealth N)* with the **Invisible** condition (N is what a
+  Perception check needs to find it); its next attack has Advantage (see *Invisible on
+  attacks*), so Sneak Attack applies. On a failure, a notification. The cover or
+  obscurement Hide needs is the GM's call; the question reminds of it.
+- Hidden ends after the creature's next **attack roll** (that roll keeps the Advantage)
+  or a spell with a **Verbal** component. Found by an enemy or loud: delete the effect,
+  or `api.rogueCunningAction.reveal(actor)`.
+- **Dash** and **Disengage** put on the same effects as the monk's Step of the Wind and
+  Patient Defense, until the end of the turn.
+- Found by the identifier `cunning-action` or an item named *Cunning Action*. By hand:
+  `api.rogueCunningAction.hide(actor)`.
+
 ### Invisible on attacks
 
 > Attack rolls against you have Disadvantage, and your attack rolls have Advantage. If a
@@ -540,7 +562,8 @@ automations are built on: *Monk's Focus*, *Uncanny Metabolism*, *Stunning Strike
 *Empowered Strikes* and *Action Surge*, plus *Hand of Harm* and *Physician's Touch*
 (Warrior of Mercy, in this module's own words), for warlocks *Eldritch Blast* (one
 beam per cast) with *Agonizing Blast* and *Repelling Blast*, *Scorching Ray* (one ray
-per cast) and *Mirror Image* (its duplicates rolled on each hit), and for Circle of Spores druids *Halo of Spores* (a save, not an attack; in this
+per cast) and *Mirror Image* (its duplicates rolled on each hit), for rogues *Cunning
+Action* (one activity each for Hide, Dash and Disengage), and for Circle of Spores druids *Halo of Spores* (a save, not an attack; in this
 module's own words) (plain invocations; dnd5e
 6's own use enchantments that dnd5e 5 cannot read).
 Stunning Strike's save carries the Stunned effect for a failure and two for a success

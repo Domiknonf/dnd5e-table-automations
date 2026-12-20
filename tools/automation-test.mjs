@@ -1822,4 +1822,44 @@ await test("Sneak Attack: the first qualifying hit of a turn adds the dice to th
   delete globalThis.canvas;
 });
 
+await test("Cunning Action: Hide rolls Stealth against DC 15, Invisible on a success, gone after the next attack roll", async () => {
+  const orvex = makeActor({ name: "Orvex", feature: false });
+  const notes = [];
+  globalThis.ui.notifications.info = (m) => notes.push(m);
+  let stealth = 17;
+  orvex.rollSkill = async (config) => { assert.equal(config.skill, "ste"); return [{ total: stealth }]; };
+  const cunning = { identifier: "cunning-action", name: "Cunning Action", type: "feat", img: "c.webp", uuid: "Item.cunning" };
+  const use = async (name) => {
+    await Promise.all((hooks.get("dnd5e.postUseActivity") ?? []).map(fn => fn({ actor: orvex, item: cunning, name, effects: [] })));
+    await settle();
+  };
+  const hidden = () => [...orvex.effects].filter(e => e.flags?.[MODULE_ID]?.kind === "hidden");
+
+  await use("Hide");
+  assert.equal(hidden().length, 1);
+  assert.equal(hidden()[0].name, "Hidden (Stealth 17)");
+  assert.deepEqual(hidden()[0].statuses, ["invisible"], "the Invisible condition, which gives the attack Advantage");
+
+  stealth = 12;
+  await use("Hide");
+  assert.equal(hidden().length, 1, "a failed second try leaves the first one standing");
+  assert.ok(notes.some(n => /fails to hide \(Stealth 12 vs DC 15\)/.test(n)));
+
+  await Promise.all((hooks.get("midi-qol.AttackRollComplete") ?? []).map(fn => fn({ actor: orvex, item: { type: "weapon" }, hitTargets: new Set() })));
+  await settle();
+  assert.equal(hidden().length, 0, "the attack roll ends it");
+
+  // No activity name: the question asks, Dash/Disengage go to the shared effects.
+  stealth = 20;
+  dialogAnswer = "hide";
+  await use("Cunning Action");
+  assert.equal(hidden()[0]?.name, "Hidden (Stealth 20)");
+  dialogAnswer = null;
+  const spell = { type: "spell", system: { properties: new Set(["vocal", "somatic"]) } };
+  await Promise.all((hooks.get("dnd5e.postUseActivity") ?? []).map(fn => fn({ actor: orvex, item: spell, name: "Cast", effects: [] })));
+  await settle();
+  assert.equal(hidden().length, 0, "a spell with a Verbal component ends it");
+  globalThis.ui.notifications.info = () => {};
+});
+
 console.log(`\n${passed} passed`);
