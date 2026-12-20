@@ -231,6 +231,24 @@ duplicate is gone; the last one ends the spell. An attacker that is **Blinded** 
   fades out, the end of the spell takes the rest. Played once, by the GM's client.
 - By hand: `game.modules.get("dnd5e-table-automations").api.spellMirrorImage.apply(actor)`.
 
+### Invisibility
+
+> A creature you touch has the Invisible condition until the spell ends. The spell ends
+> early immediately after the target makes an attack roll, deals damage, or casts a
+> spell. (Concentration, up to 1 hour.)
+
+- **It lasts.** A creature that "casts Invisibility" through a feature (dnd5e's 2024
+  Quasit: a Utility activity with an instantaneous duration) got an Invisibility effect
+  of **one round** - Midi/DAE's stand-in for an effect without a duration - and Times Up
+  took the condition away at the start of the next round, while the concentration ran
+  on for an hour. Such an effect now takes the caster's concentration duration and is
+  tied to it: it ends when the concentration ends. Greater Invisibility gets the same fix.
+- **It ends early.** The invisible creature's attack roll, or a spell it casts, ends
+  Invisibility, and the caster's concentration with it when nobody else is still
+  invisible from that casting. Not Greater Invisibility. Damage dealt without an attack
+  or a spell is left to the GM.
+- By hand: `api.spellInvisibility.mend(actor)` (the duration), `api.spellInvisibility.end(actor)`.
+
 ### Warlock: Repelling Blast
 
 > When you hit a Large or smaller creature with that cantrip, you can push the creature

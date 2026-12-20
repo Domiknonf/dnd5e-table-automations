@@ -1888,4 +1888,62 @@ await test("Mirror Image on the map: one copy of the token per duplicate, a dest
   delete globalThis.Sequencer;
 });
 
+await test("Invisibility: the quasit's one-round stand-in lasts as long as the concentration, an attack ends both", async () => {
+  // Live 2026-12-20: "Concentrating: Invisibility" 3600 s, "Invisibility" rounds 1 with
+  // the concentration as origin, and Times Up took it away in round 2.
+  const docs = new Map();
+  globalThis.fromUuidSync = (uuid) => docs.get(uuid) ?? null;
+  const notes = [];
+  globalThis.ui.notifications.info = (m) => notes.push(m);
+  const effects = new Map();
+  const quasit = {
+    name: "Quasit", uuid: "Scene.s.Token.t.Actor.q", isOwner: true,
+    effects: { [Symbol.iterator]: () => effects.values(), has: (id) => effects.has(id) },
+    async deleteEmbeddedDocuments(type, ids) {
+      for (const id of ids) { const e = effects.get(id); effects.delete(id); docs.delete(e?.uuid); }
+    }
+  };
+  const spell = { documentName: "Item", type: "spell", name: "Invisibility", identifier: "invisibility", uuid: quasit.uuid + ".Item.spell", actor: quasit };
+  docs.set(spell.uuid, spell);
+  const add = (data) => {
+    const id = `fx${nextId++}`;
+    const effect = { id, uuid: `${quasit.uuid}.ActiveEffect.${id}`, parent: quasit, flags: {}, ...data };
+    effect._source = { duration: effect.duration };
+    effect.update = async (changes) => { for (const [k, v] of Object.entries(changes)) setPath(effect, k, v); effect._source = { duration: effect.duration }; };
+    const deps = [];
+    effect.getDependents = () => deps.filter(d => effects.has(d.id));
+    effect.addDependent = async (d) => { deps.push(d); };
+    effects.set(id, effect); docs.set(effect.uuid, effect);
+    Hooks.callAll("createActiveEffect", effect, {}, "gm");
+    return effect;
+  };
+  const conc = add({ name: "Concentrating: Invisibility", statuses: new Set(["concentrating"]), origin: spell.uuid,
+    duration: { seconds: 3600, startTime: 100, startRound: 1, startTurn: 0 } });
+  const invis = add({ name: "Invisibility", statuses: new Set(["invisible"]), origin: conc.uuid,
+    duration: { rounds: 1, turns: 0, startTime: 100, startRound: 1, startTurn: 0 } });
+  await settle();
+  assert.equal(invis.duration.seconds, 3600, "the concentration's hour, not one round");
+  assert.equal(invis.duration.rounds, null);
+  assert.ok(conc.getDependents().includes(invis), "tied to the concentration");
+
+  // Cunning Action's Hidden (also Invisible) is not touched by any of this.
+  const hidden = add({ name: "Hidden (Stealth 17)", statuses: new Set(["invisible"]), flags: { [MODULE_ID]: { automation: "rogueCunningAction" } },
+    duration: { rounds: 1, turns: 0 } });
+  await settle();
+  assert.equal(hidden.duration.rounds, 1);
+  effects.delete(hidden.id);
+
+  // Casting Invisibility itself does not end it; its attack roll does, concentration too.
+  await Promise.all((hooks.get("dnd5e.postUseActivity") ?? []).map(fn => fn({ actor: quasit, item: spell })));
+  await settle();
+  assert.ok(effects.has(invis.id));
+  await Promise.all((hooks.get("midi-qol.AttackRollComplete") ?? []).map(fn => fn({ actor: quasit })));
+  await settle();
+  assert.ok(!effects.has(invis.id), "the attack roll ends it");
+  assert.ok(!effects.has(conc.id), "and the concentration with it");
+  assert.ok(notes.some(n => /Quasit attacks and is no longer invisible/.test(n)));
+  delete globalThis.fromUuidSync;
+  globalThis.ui.notifications.info = () => {};
+});
+
 console.log(`\n${passed} passed`);
