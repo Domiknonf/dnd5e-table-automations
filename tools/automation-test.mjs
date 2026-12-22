@@ -2035,10 +2035,16 @@ await test("Puzzle keys: only one workshop key has the outline of the six that b
 
 await test("Puzzle keys: stacking, ruling out, the keyhole, one warning and then the rays", async () => {
   const { PUZZLES } = await import(pathToFileURL(path.resolve("scripts/lib/puzzles.mjs")).href);
-  const { applyKeyMove, freshKeys, keysFit } = await import(pathToFileURL(path.resolve("scripts/lib/puzzle-rules.mjs")).href);
+  const { applyKeyMove, freshKeys, keysFit, nicheKeys, reveal, showParts } = await import(pathToFileURL(path.resolve("scripts/lib/puzzle-rules.mjs")).href);
   const def = PUZZLES.unkhKeys;
   const go = (state, move) => applyKeyMove(state, def, move);
-  const start = { ...freshKeys(def), solved: false, event: null };
+  const all = nicheKeys(def).filter(p => !p.stray).map(p => p.id);
+  const fresh = { ...freshKeys(def), solved: false, event: null };
+  assert.equal(fresh.at.stray, "lock", "the wrong key is in the keyhole already");
+  assert.equal(go(fresh, { piece: "stray", slot: null }).at.stray, "row6", "taken out: the spare row");
+  const first = go(fresh, { turn: true });
+  assert.deepEqual([first.event.kind, first.at.stray, first.wrong], ["glow", "row6", 1]);
+  const start = { ...fresh, found: all, at: { ...fresh.at, stray: "row6" } };
 
   let s = go(start, { piece: "niche3", slot: "row0" });
   assert.equal(s.at.niche3, "row0");
@@ -2071,6 +2077,31 @@ await test("Puzzle keys: stacking, ruling out, the keyhole, one warning and then
   assert.equal(go(s, { piece: "niche1", slot: "row3" }), null, "nothing moves once solved");
 
   assert.equal(keysFit(def, start), true);
+
+  // The workshop alone: its keys can be turned and ruled out, but there is no keyhole yet.
+  const parts = (state, chamber, workshop) => showParts(state, def, { chamber, workshop });
+  s = parts(go({ ...start, workshop: true }, { piece: "shop5", slot: "lock" }), false, true);
+  assert.deepEqual([s.chamber, s.workshop, s.at.shop5], [false, true, "shelf"]);
+  assert.ok(go(s, { piece: "shop2", flip: true }) && go(s, { piece: "shop2", mark: true }));
+  for (const move of [{ piece: "shop2", slot: "lock" }, { piece: "shop2", slot: "row0" }, { piece: "niche1", flip: true }, { turn: true }]) {
+    assert.equal(go(s, move), null, JSON.stringify(move));
+  }
+  assert.equal(freshKeys(def, s).chamber, false, "a reset keeps what is on the board");
+  assert.ok(go(parts(s, true, true), { piece: "shop2", slot: "lock" }));
+  assert.equal(parts(s, false, true), null);
+  assert.equal(parts(s, false, false), null);
+  const { found, ...stored } = start;             // 0.25.1
+  assert.equal(keysFit(def, stored), false);
+
+  // The niches one by one.
+  s = fresh;
+  assert.equal(go(s, { piece: "niche1", slot: "row3" }), null, "nobody has looked there yet");
+  s = go(reveal(s, def, ["niche1"], true), { piece: "niche1", slot: "row3" });
+  assert.deepEqual([s.found, s.at.niche1], [["niche1"], "row3"]);
+  assert.equal(reveal(s, def, ["niche1"], true), null);
+  assert.deepEqual(freshKeys(def, s).found, ["niche1"], "a reset hides nothing");
+  s = reveal(s, def, ["niche1"], false);
+  assert.deepEqual([s.found, s.at.niche1], [[], "row0"]);
   const { out, ...before } = start;               // what 0.24.0 stored: ten keys, no `out`
   assert.equal(keysFit(def, before), false);
 });

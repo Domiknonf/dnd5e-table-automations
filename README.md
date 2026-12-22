@@ -578,23 +578,26 @@ Cubes can be added or taken away while the board is up.
 game.modules.get("dnd5e-table-automations").api.puzzleBoard.open("unkhKeys");
 ```
 
-1. The players see seven keys from the niches, each in its own row. Keys laid into the
-   same row lie exactly over each other and show the outline they make together. Some hang
-   with their teeth up: point at a key and **Turn over** appears on it (a double-click or
-   right-click does the same), and only a stack that lies all one way shows the outline.
-2. Only six of the seven belong together. The pedestal hints at it with six
-   carved keys, teeth down, all wound the same way, over the shrine's inscription. With its teeth down, the snail shell on
-   the seventh key's bow winds the other way.
-3. Once the group has searched the workshop, **Show the workshop's keys** adds its fifty
-   keys, on five boards of ten, partly upside down. Everyone leafs through the boards on
-   their own, and each tab shows who is looking at it, so the group can split up. A click
-   on a key's number rules it out, or back in, for everyone. Exactly one key has the
-   outline of the six, and another has the outline with the seventh left in (the GM's
-   window says which).
+The GM picks what is **on the board**: **Niches and statue**, **Workshop** or **Both**,
+whichever the group finds first. Keys go into the keyhole once the statue is there.
+
+1. Six niches hold a key each. The GM reveals them one by one, or **All**. Every key has
+   its own row; keys laid into the same row lie exactly over each other and show the outline
+   they make together. Some hang with their teeth up: point at a key and **Turn over**
+   appears on it (a double-click or right-click does the same), and only a stack that lies
+   all one way shows the outline.
+2. A seventh key is already in the keyhole, and it is the wrong one: take it out to try
+   another. With its teeth down, the snail shell on its bow winds the other way than those
+   of the six. The pedestal hints at it with six carved keys, teeth down, all wound the
+   same way, over the shrine's inscription.
+3. The workshop has fifty keys, on five boards of ten, partly upside down. Everyone leafs
+   through the boards on their own, and each tab shows who is looking at it, so the group
+   can split up. A click on a key's number rules it out, or back in, for everyone. Exactly
+   one key has the outline of the six, and another has the outline with the seventh added
+   (the GM's window says which).
 4. **Into the keyhole** on the key, or dragging it there, puts it in, and **Turn the key**
-   tries it. The first wrong key only
-   makes the shell glow (a house rule; `warnings` in the puzzle's data). Every one after
-   that fires the rays, and the GM gets a button that rolls 6d10 radiant and applies it to
+   tries it. The first wrong key only makes the shell glow (a house rule; `warnings` in the
+   puzzle's data). Every one after that fires the rays, and the GM gets a button that rolls 6d10 radiant and applies it to
    the selected tokens: select those who failed the DC 18 Dexterity save first.
 5. The right key brings up the cube.
 
