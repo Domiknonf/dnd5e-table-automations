@@ -1,28 +1,44 @@
 import { esc } from "./choice-dialog.mjs";
 import { playSound } from "./puzzle-sounds.mjs";
 import { stone } from "./puzzle-window.mjs";
+import { BOARD, boardCount, isShopKey, nicheKeys, shopKeys } from "./puzzle-rules.mjs";
 
 /**
  * The puzzle window's second kind: keys to lay over each other, and a keyhole. Every
  * key is drawn at the same scale and starts at the same place in its row, so keys in
  * one row show the outline they make together.
+ *
+ * The workshop's keys hang on boards of ten. Which board one looks at is one's own
+ * affair, so that a group can divide them; who stands at which, and which keys are ruled
+ * out, everybody sees.
  */
 
 const GLOW_MS = 2800;
 const RAYS_MS = 2200;
 const COLUMN = 372;       // px, one column of keys with its padding
-const IRON = ["#7f858b", "#8b8278", "#74807f", "#8d8a80", "#7b7a86", "#868f86"];
+const IRON = ["#7f858b", "#8b8278", "#74807f", "#8d8a80", "#7b7a86", "#868f86", "#87817a"];
 const BRONZE = "#a06f36";
 
-/** One key as SVG, 340 x 52 px: a snail-shell bow, the shaft across the middle, the teeth hanging down. */
-export function keySVG(teeth, colour) {
-  const along = Object.entries(teeth).sort(([a], [b]) => b - a)     // the edge is drawn right to left
+/** A snail shell's spiral around 0 0, from the middle out to the right. */
+const SPIRAL = Array.from({ length: 61 }, (_, i) => {
+  const angle = (i / 60) * Math.PI * 3.5 - Math.PI * 1.5;
+  const r = 0.5 + (i / 60) * 12;
+  return `${i ? "L" : "M"}${(r * Math.cos(angle)).toFixed(1)} ${(r * Math.sin(angle)).toFixed(1)}`;
+}).join("");
+
+/**
+ * One key as SVG, 340 x 52 px: a snail-shell bow, the shaft across the middle, the teeth
+ * hanging down. The spiral of a `stray` key turns the other way.
+ */
+export function keySVG({ teeth, stray = false }, colour) {
+  const along = [...teeth].map((length, position) => [position, Number(length)]).filter(([, length]) => length)
+    .reverse()                                     // the edge is drawn right to left
     .map(([position, length]) => `H${111 + position * 19}v${length * 6}h-11v-${length * 6}`).join("");
   return `<svg viewBox="0 -9 340 52" width="340" height="52" aria-hidden="true">
     <g stroke="#14120d" stroke-width="1.4" stroke-linejoin="round" fill="${colour}">
       <path d="M34 13H336v8${along}H34z"/><circle cx="20" cy="17" r="16"/>
     </g>
-    <path d="M20 17c0-3 5-3 5 1 0 5-9 6-10-1-1-8 10-11 15-4 4 6 1 13-5 15" fill="none" stroke="#14120d" stroke-width="1.8"/>
+    <path d="${SPIRAL}" transform="translate(20 17)${stray ? " scale(1 -1)" : ""}" fill="none" stroke="#14120d" stroke-width="2.4" stroke-linecap="round"/>
     <path d="M38 15H334" stroke="#fff" stroke-opacity=".3"/>
   </svg>`;
 }
@@ -46,7 +62,13 @@ export const KEY_CSS = `
 .ta-pk-key.drop { animation: ta-pz-drop .18s ease-in; }
 .ta-pk-shelf { box-sizing: border-box; width: ${COLUMN + 26}px; background: #4a3120; box-shadow: inset 0 0 14px #000; }
 .ta-pk-home { position: relative; height: 51px; border-bottom: 2px solid #2c1c11; box-sizing: border-box; }
-.ta-pk-home > b { position: absolute; left: 0; top: 14px; width: 22px; text-align: center; font-size: 13px; color: #2a261b; background: #d8c591; border-radius: 2px; }
+.ta-pk-home > button { position: absolute; left: 0; top: 13px; width: 26px !important; min-height: 24px !important; padding: 0 !important; font-size: 13px; font-weight: 700; color: #2a261b !important; background: #d8c591 !important; border-radius: 2px; }
+.ta-pk-home.out > button { color: #fff !important; background: #8c2f22 !important; text-decoration: line-through; }
+.ta-pk-home.out > .ta-pk-key { opacity: .28; }
+.ta-pk-tabs { display: flex; gap: 4px; margin-bottom: 6px; }
+.ta-pk-tabs button { flex: 1; min-width: 0; padding: 3px 2px !important; line-height: 1.2; align-self: stretch; }
+.ta-pk-tabs small { display: block; font-size: 11px; opacity: .85; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-height: 1.2em; }
+.ta-pk-tabs small + small { color: #ffd98a; }
 .ta-pk-home > .ta-pk-key { left: 32px; top: -1px; }
 .ta-pk-pedestal { position: relative; display: flex; align-items: stretch; height: 112px; border-radius: 4px; overflow: hidden; background-color: #5f5b4c; background-image: ${stone(9, "0.05")}, linear-gradient(#807a66, #4d4838); box-shadow: 0 0 0 3px #0b0a07; }
 .ta-pk-lock { position: relative; flex: 1; overflow: hidden; border-radius: 4px; }
@@ -85,7 +107,7 @@ export const defineKeyWindow = (Base, board) => class KeyWindow extends Base {
   };
 
   boardHTML(def) {
-    const { rows, workshop } = def.rule;
+    const { rows } = def.rule;
     return `
       <div class="ta-pk">
         <div class="ta-pk-left">
@@ -95,8 +117,11 @@ export const defineKeyWindow = (Base, board) => class KeyWindow extends Base {
             <div class="ta-pk-shell"><img class="ta-pk-statue" src="${esc(def.statue)}" alt="" draggable="false"><img class="ta-pk-cube" src="${esc(def.statue)}" alt="" draggable="false"><div class="ta-pk-hole"></div></div>
           </div>
         </div>
-        <div class="ta-pk-shelf" data-tray hidden>${workshop.map(id =>
-          `<div class="ta-pk-home" data-home="${esc(id)}"><b>${esc(def.pieces.find(p => p.id === id).name)}</b></div>`).join("")}</div>
+        <div class="ta-pk-shelf" data-tray hidden>
+          <div class="ta-pk-tabs">${Array.from({ length: boardCount(def) }, (_, n) => `<button type="button" data-do="board" data-board="${n}"></button>`).join("")}</div>
+          ${shopKeys(def).map((p, i) => `<div class="ta-pk-home" data-home="${esc(p.id)}" data-on="${Math.floor(i / BOARD)}">
+            <button type="button" data-do="mark" data-key="${esc(p.id)}" title="Rule this key out for everyone, or in again">${esc(p.name)}</button></div>`).join("")}
+        </div>
       </div>
       <div class="ta-pk-bar"><div class="ta-pz-status" aria-live="polite"></div>
         <button type="button" data-do="flip" title="Pick up a key first. Double-click or right-click on a key does the same.">Turn key over</button></div>
@@ -106,20 +131,20 @@ export const defineKeyWindow = (Base, board) => class KeyWindow extends Base {
   gmHTML(def) {
     const { right, warnings } = def.rule;
     return `
-      <div class="ta-pk-hint">Right key: no. ${esc(def.pieces.find(p => p.id === right).name)}. ${warnings ? `Wrong keys that only make the shell glow: ${warnings}. After that it fires.` : "Every wrong key fires."} <span data-wrong></span></div>
+      <div class="ta-pk-hint">Right key: no. ${esc(def.pieces.find(p => p.id === right).name)}. ${warnings ? `Wrong keys that only make the shell glow: ${warnings}. After that it fires.` : "Every wrong key fires."} ${esc(def.text.gm ?? "")} <span data-wrong></span></div>
       <div class="ta-pz-row"><button type="button" data-do="workshop"></button></div>`;
   }
 
   built(root, def) {
     for (const p of def.pieces) {
-      const niche = def.rule.keys.indexOf(p.id);
+      const niche = nicheKeys(def).indexOf(p);
       const key = document.createElement("div");
       key.className = "ta-pk-key";
       key.draggable = true;
       key.tabIndex = 0;
       key.dataset.piece = p.id;
       key.setAttribute("aria-label", niche < 0 ? `Workshop key ${p.name}` : `Key from niche ${niche + 1}`);
-      key.innerHTML = keySVG(p.teeth, niche < 0 ? BRONZE : IRON[niche % IRON.length]);
+      key.innerHTML = keySVG(p, niche < 0 ? BRONZE : IRON[niche % IRON.length]);
       this.pieces.set(p.id, key);
     }
     const flip = (event) => {
@@ -131,6 +156,36 @@ export const defineKeyWindow = (Base, board) => class KeyWindow extends Base {
     };
     root.addEventListener("dblclick", flip);
     root.addEventListener("contextmenu", flip);
+  }
+
+  page = null;                 // the board of hooks this user looks at
+
+  /** Where a user stands: where they last went, or else the players spread out. */
+  #lookingAt(state, user) {
+    const known = state.looking[user.id];
+    if (known !== undefined || user.isGM) return known ?? 0;
+    const players = game.users.filter(u => u.active && !u.isGM).map(u => u.id).sort();
+    return Math.max(0, players.indexOf(user.id)) % boardCount(board.puzzle());
+  }
+
+  #drawShelf(state) {
+    const def = board.puzzle();
+    this.page ??= this.#lookingAt(state, game.user);
+    const keys = shopKeys(def);
+    const there = game.users.filter(u => u.active && !u.isGM).map(u => ({ name: u.name, at: this.#lookingAt(state, u) }));
+    for (const tab of this.root.querySelectorAll('[data-do="board"]')) {
+      const n = Number(tab.dataset.board);
+      const mine = keys.slice(n * BOARD, (n + 1) * BOARD);
+      const left = mine.filter(p => !state.out.includes(p.id)).length;
+      const names = there.filter(u => u.at === n).map(u => u.name).join(", ");
+      tab.classList.toggle("on", n === this.page);
+      tab.innerHTML = `${esc(mine[0].name)}-${esc(mine.at(-1).name)}<small>${left} left</small><small>${esc(names)}</small>`;
+      tab.title = names;
+    }
+    for (const home of this.root.querySelectorAll(".ta-pk-home")) {
+      home.hidden = Number(home.dataset.on) !== this.page;
+      home.classList.toggle("out", state.out.includes(home.dataset.home));
+    }
   }
 
   accepts(slot) { return slot.dataset.slot !== "lock" || !slot.querySelector(".ta-pk-key"); }
@@ -149,8 +204,10 @@ export const defineKeyWindow = (Base, board) => class KeyWindow extends Base {
     const shelf = root.querySelector(".ta-pk-shelf");
     if (shelf.hidden === !!state.workshop) {
       shelf.hidden = !state.workshop;
+      if (state.workshop && !game.user.isGM) board.move({ look: this.#lookingAt(state, game.user) });
       this.setPosition({ width: state.workshop ? 2 * COLUMN + 64 : COLUMN + 26, height: "auto" });
     }
+    this.#drawShelf(state);
     if (["glow", "shock"].includes(fresh?.kind)) return this.#playWrong(state, fresh);
     this.#place(state, fresh);
     root.classList.toggle("opening", fresh?.kind === "solved");
@@ -204,11 +261,14 @@ export const defineKeyWindow = (Base, board) => class KeyWindow extends Base {
   }
 
   statusText(def, state) {
-    const { kind, by } = state.event ?? {};
+    const { kind, by, piece } = state.event ?? {};
+    const name = def.pieces.find(p => p.id === piece)?.name;
     return state.solved ? def.text.solved
       : kind === "shock" ? def.text.shock
       : kind === "glow" ? def.text.glow
       : kind === "insert" ? `${by} puts a key into the keyhole.`
+      : kind === "mark" ? `${by} rules out key ${name}.`
+      : kind === "unmark" ? `${by} puts key ${name} back in question.`
       : kind === "flip" ? `${by} turns a key over.`
       : kind === "lay" ? `${by} moves a key.`
       : def.text.intro;
@@ -222,14 +282,20 @@ export const defineKeyWindow = (Base, board) => class KeyWindow extends Base {
   }
 
   action(button) {
+    if (button.dataset.do === "board") {
+      this.page = Number(button.dataset.board);
+      this.#drawShelf(board.read());
+      return game.user.isGM ? null : board.move({ look: this.page });
+    }
     if (this.timer) return;
+    if (button.dataset.do === "mark") return board.move({ piece: button.dataset.key, mark: true });
     if (button.dataset.do === "turn") return board.move({ turn: true });
     if (button.dataset.do === "flip") return this.held && this.#flip(this.held);
     if (!game.user.isGM) return;
     // Hidden again, the workshop's keys go back to their hooks.
     return board.change(state => (state.solved ? null : {
       ...state, workshop: !state.workshop,
-      at: Object.fromEntries(Object.entries(state.at).map(([id, at]) => [id, board.puzzle().rule.workshop.includes(id) ? "shelf" : at]))
+      at: Object.fromEntries(Object.entries(state.at).map(([id, at]) => [id, isShopKey(id) ? "shelf" : at]))
     }));
   }
 };

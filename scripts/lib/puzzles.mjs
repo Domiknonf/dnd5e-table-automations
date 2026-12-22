@@ -9,12 +9,16 @@ import { MODULE_ID } from "../const.mjs";
  * the middle from each other (lib/puzzle-rules.mjs). `shock` is the damage the GM can
  * roll after a wrong piece. `slab` is the picture behind the slots.
  *
- * Keys: `teeth` maps a position along the shaft (0-11) to a length (1-3). Laid over each
- * other, the longest tooth at each position is what one sees; the workshop key with
+ * Keys: `teeth` are the lengths (0-3) along the shaft, one digit per position. Laid over
+ * each other, the longest tooth at each position is what one sees; the workshop key with
  * exactly that outline is the right one (a test holds the data to it). `flipped` keys
- * start with their teeth up; a stack only shows its outline with all of them one way.
+ * start with their teeth up; a stack only shows its outline with all of them one way. The
+ * `stray` key does not belong to the others: the spiral on its bow turns the other way.
  */
 const art = (name) => `modules/${MODULE_ID}/assets/puzzles/${name}.svg`;
+/** The hooks of a workshop, from 1: "^" in front of the teeth is a key that starts teeth up. */
+const hooks = (...keys) => keys.map((key, i) =>
+  ({ id: `shop${i + 1}`, name: String(i + 1), teeth: key.replace("^", ""), flipped: key.startsWith("^") }));
 const cube = (id, name) => ({ id, name, img: art(id) });
 
 export const PUZZLES = {
@@ -40,40 +44,41 @@ export const PUZZLES = {
       shock: "Lightning erupts from the cube. All cubes drop out.",
       solved: "The cubes flare with light and are gone. The slab slides up into the ceiling."
     }
-   },
+  },
 
-  // Tomb of Annihilation, chapter 3, area 8 (the shrine of Unkh). The ten workshop keys,
-  // keys lying upside down and the harmless first mistake are the owner's; the book has hundreds, and no warning.
+  // Tomb of Annihilation, chapter 3, area 8 (the shrine of Unkh). The book has six keys
+  // and one match among hundreds; the stray seventh key, keys lying upside down and the
+  // harmless first mistake are the owner's. No. 34 is what the six make with the stray.
   unkhKeys: {
     kind: "keys",
     title: "The Snail's Keyhole",
     statue: art("unkh"),
     pieces: [
-      { id: "niche1", teeth: { 0: 2, 5: 1, 9: 3 } },
-      { id: "niche2", teeth: { 2: 3, 5: 2 }, flipped: true },
-      { id: "niche3", teeth: { 0: 1, 7: 2, 11: 1 } },
-      { id: "niche4", teeth: { 3: 1, 9: 1, 11: 3 }, flipped: true },
-      { id: "niche5", teeth: { 2: 1, 7: 3 }, flipped: true },
-      { id: "niche6", teeth: { 3: 2, 10: 1 } },
-      { id: "shop1", name: "1", teeth: { 0: 2, 2: 3, 3: 2, 5: 2, 7: 3, 9: 3, 11: 3 }, flipped: true },
-      { id: "shop2", name: "2", teeth: { 0: 2, 2: 3, 3: 2, 5: 1, 7: 3, 9: 3, 10: 1, 11: 3 } },
-      { id: "shop3", name: "3", teeth: { 0: 3, 2: 3, 3: 2, 5: 2, 7: 3, 9: 3, 10: 1, 11: 3 } },
-      { id: "shop4", name: "4", teeth: { 0: 2, 2: 3, 3: 2, 5: 2, 7: 3, 9: 3, 10: 1, 11: 3 }, flipped: true },
-      { id: "shop5", name: "5", teeth: { 0: 1, 2: 3, 3: 2, 5: 2, 7: 3, 9: 3, 10: 1, 11: 3 }, flipped: true },
-      { id: "shop6", name: "6", teeth: { 0: 2, 2: 3, 3: 2, 5: 2, 7: 3, 8: 1, 9: 3, 10: 1, 11: 3 } },
-      { id: "shop7", name: "7", teeth: { 0: 2, 2: 3, 3: 2, 5: 2, 7: 2, 9: 3, 10: 1, 11: 3 }, flipped: true },
-      { id: "shop8", name: "8", teeth: { 0: 2, 2: 3, 3: 2, 5: 2, 7: 3, 9: 3, 10: 2, 11: 3 } },
-      { id: "shop9", name: "9", teeth: { 0: 2, 2: 3, 3: 2, 5: 3, 7: 3, 9: 3, 10: 1, 11: 3 } },
-      { id: "shop10", name: "10", teeth: { 0: 2, 2: 3, 3: 1, 5: 2, 7: 3, 9: 1, 10: 1, 11: 3 }, flipped: true }
+      { id: "niche1", teeth: "200001000300" },
+      { id: "niche2", teeth: "003002000000", flipped: true },
+      { id: "niche3", teeth: "100000020001" },
+      { id: "niche4", teeth: "000100000103", flipped: true },
+      { id: "niche5", teeth: "300000002100", stray: true },
+      { id: "niche6", teeth: "001000030000", flipped: true },
+      { id: "niche7", teeth: "000200000010" },
+      ...hooks(
+          "^233202033313", "203202130313", "^201202030313", "203201030312", "^203202030310",
+          "^203200032313", "^203222030313", "^203202030213", "203201030313", "^203202020303",
+          "^203102030313", "203202030333", "203003030313", "200202030213", "103202030313",
+          "203202030311", "^202202030313", "^213202330313", "^203200030313", "^203211030313",
+          "^203202030323", "^303202030313", "203203030313", "203202030303", "^203000030313",
+          "^203202020313", "^203202030313", "203202230313", "213202030313", "203102030303",
+          "^203202020333", "203202000313", "203232033313", "303202032313", "^203202030111",
+          "^203022030313", "223202030312", "^201302030313", "^233202030313", "^103202030113",
+          "203202033313", "203302030313", "003202030313", "203202030013", "203202330313",
+          "203002030313", "203202030312", "203202030113", "203212030313", "201201030313"
+      )
     ],
-    rule: {
-      keys: ["niche1", "niche2", "niche3", "niche4", "niche5", "niche6"],
-      workshop: ["shop1", "shop2", "shop3", "shop4", "shop5", "shop6", "shop7", "shop8", "shop9", "shop10"],
-      rows: 6, right: "shop4", warnings: 1
-    },
+    rule: { rows: 7, right: "shop27", warnings: 1 },
     shock: { formula: "6d10", type: "radiant", area: "everyone in the shrine who fails DC 18 Dexterity" },
     text: {
-      intro: "Six iron keys, and a keyhole at the foot of the pedestal.",
+      gm: "Row 5 is the key that does not belong. No. 34 is the outline with that one left in.",
+      intro: "Seven iron keys, and a keyhole at the foot of the pedestal.",
       glow: "The snail's shell glows white and hums. Your skin grows warm. Then the light fades.",
       shock: "Dazzling rays burst from the snail's shell in every direction.",
       solved: "The pedestal grinds around. A stone cube corkscrews up out of it."

@@ -578,18 +578,24 @@ Cubes can be added or taken away while the board is up.
 game.modules.get("dnd5e-table-automations").api.puzzleBoard.open("unkhKeys");
 ```
 
-1. The players see the six keys from the niches, each in its own row. Keys laid into the
+1. The players see seven keys from the niches, each in its own row. Keys laid into the
    same row lie exactly over each other and show the outline they make together. Some hang
    with their teeth up: **Turn key over** (or a double-click or right-click on the key)
    turns one, and only a stack that lies all one way shows the outline.
-2. Once the group has searched the workshop, **Show the workshop's keys** adds its ten
-   keys, drawn at the same scale and also partly upside down. One of them has that outline
-   (the GM's window says which).
-3. A key goes into the keyhole, and **Turn the key** tries it. The first wrong key only
+2. Only six of the seven belong together. With all teeth down, the snail shell on the
+   seventh key's bow winds the other way. Say it when you describe the statue: six keys are
+   carved on its shell, all wound the same way.
+3. Once the group has searched the workshop, **Show the workshop's keys** adds its fifty
+   keys, on five boards of ten, partly upside down. Everyone leafs through the boards on
+   their own, and each tab shows who is looking at it, so the group can split up. A click
+   on a key's number rules it out, or back in, for everyone. Exactly one key has the
+   outline of the six, and another has the outline with the seventh left in (the GM's
+   window says which).
+4. A key goes into the keyhole, and **Turn the key** tries it. The first wrong key only
    makes the shell glow (a house rule; `warnings` in the puzzle's data). Every one after
    that fires the rays, and the GM gets a button that rolls 6d10 radiant and applies it to
    the selected tokens: select those who failed the DC 18 Dexterity save first.
-4. The right key brings up the cube.
+5. The right key brings up the cube.
 
 ### Both
 
