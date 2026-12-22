@@ -583,7 +583,7 @@ game.modules.get("dnd5e-table-automations").api.puzzleBoard.open("unkhKeys");
    with their teeth up: point at a key and **Turn over** appears on it (a double-click or
    right-click does the same), and only a stack that lies all one way shows the outline.
 2. Only six of the seven belong together. The pedestal hints at it with six
-   carved keys, teeth down, all wound the same way. With its teeth down, the snail shell on
+   carved keys, teeth down, all wound the same way, over the shrine's inscription. With its teeth down, the snail shell on
    the seventh key's bow winds the other way.
 3. Once the group has searched the workshop, **Show the workshop's keys** adds its fifty
    keys, on five boards of ten, partly upside down. Everyone leafs through the boards on
