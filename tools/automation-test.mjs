@@ -2046,7 +2046,7 @@ await test("Puzzle keys: stacking, ruling out, the keyhole, one warning and then
   assert.equal(go(s, { piece: "niche3", slot: null }).at.niche3, "row2", "back to its own row");
   assert.equal(go(start, { piece: "niche2", flip: true }).flipped.niche2, false, "it started teeth up");
   for (const move of [{ slot: "lock" }, { flip: true }, { mark: true }]) {
-    assert.equal(go(start, { piece: "shop37", ...move }), null, "the workshop is not found yet");
+    assert.equal(go(start, { piece: "shop27", ...move }), null, "the workshop is not found yet");
   }
   assert.equal(go(start, { turn: true }), null, "nothing to turn");
   for (const slot of ["row7", "shelf", "nowhere", 3]) assert.equal(go(start, { piece: "niche1", slot }), null, String(slot));
@@ -2060,13 +2060,13 @@ await test("Puzzle keys: stacking, ruling out, the keyhole, one warning and then
   assert.deepEqual(go(go(s, { piece: "shop2", mark: true }), { piece: "shop2", mark: true }).out, []);
   assert.equal(go(s, { piece: "niche5", mark: true }), null);
   s = go(s, { piece: "shop1", slot: "lock" });
-  assert.equal(go(s, { piece: "shop37", slot: "lock" }), null, "one key at a time");
+  assert.equal(go(s, { piece: "shop27", slot: "lock" }), null, "one key at a time");
   s = go(s, { turn: true });
   assert.deepEqual([s.event.kind, s.wrong, s.at.shop1, s.out], ["glow", 1, "shelf", ["shop1"]]);
   s = go(go(s, { piece: "niche1", slot: "lock" }), { turn: true });
   assert.deepEqual([s.event.kind, s.at.niche1, s.out], ["shock", "row0", ["shop1"]]);
   assert.deepEqual([freshKeys(def, s).workshop, freshKeys(def, s).out], [true, []], "a reset leaves the workshop found");
-  s = go(go(s, { piece: "shop37", slot: "lock" }), { turn: true });
+  s = go(go(s, { piece: "shop27", slot: "lock" }), { turn: true });
   assert.deepEqual([s.event.kind, s.solved], ["solved", true]);
   assert.equal(go(s, { piece: "niche1", slot: "row3" }), null, "nothing moves once solved");
 
