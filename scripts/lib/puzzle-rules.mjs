@@ -118,7 +118,7 @@ export function showParts(state, def, { chamber, workshop }) {
 
 /**
  * The keys after a move: `{ piece, slot }` lays a key somewhere (null: where it came
- * from), `{ piece, flip: true }` turns it over where it lies (teeth up or down),
+ * from), `{ piece, flip: true }` turns it over (teeth up or down) if it lies alone,
  * `{ piece, mark: true }` rules a workshop key out or in again, `{ look: n }` is a player
  * stepping up to a board, and `{ turn: true }` turns the key in the keyhole. Null for a
  * move that does nothing.
@@ -156,6 +156,9 @@ export function applyKeyMove(state, def, { piece, slot = null, turn = false, fli
     };
   }
   if (flip) {
+    // Not in a stack: nobody could tell which of its keys is meant.
+    const at = state.at[piece];
+    if (at.startsWith("row") && def.pieces.some(p => p.id !== piece && state.at[p.id] === at && isShown(state, p))) return null;
     return { ...state, flipped: { ...state.flipped, [piece]: !state.flipped[piece] }, event: { ...event, kind: "flip", piece } };
   }
   if (!state.chamber) return null;                 // nowhere to lay it

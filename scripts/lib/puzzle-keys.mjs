@@ -7,9 +7,8 @@ import { BOARD, boardCount, isShopKey, isShown, nicheKeys, reveal, shopKeys, sho
 /**
  * The puzzle window's second kind: keys to lay over each other, and a keyhole. Every
  * key is drawn at the same scale and starts at the same place in its row, so keys in
- * one row show the outline they make together. Stacked keys cannot be told apart by
- * pointing, so a row has one set of buttons, beside the keys, and a number for each key:
- * the chosen one lies on top, and it is the one that is turned, dragged and picked up.
+ * one row show the outline they make together. A key can be turned over only where it lies
+ * alone: a stack has no buttons, one just takes the topmost key off again.
  *
  * The workshop's keys hang on boards of ten. Which board one looks at is one's own
  * affair, so that a group can divide them; who stands at which, and which keys are ruled
@@ -19,7 +18,6 @@ import { BOARD, boardCount, isShopKey, isShown, nicheKeys, reveal, shopKeys, sho
 const GLOW_MS = 2800;
 const RAYS_MS = 2200;
 const COLUMN = 372;       // px, one column of keys with its padding
-const SIDE = 196;          // px beside the keys of a row, for its buttons
 const IRON = ["#7f858b", "#8b8278", "#74807f", "#8d8a80", "#7b7a86", "#868f86", "#87817a"];
 const BRONZE = "#a06f36";
 
@@ -51,8 +49,6 @@ export function keySVG({ teeth, stray = false }, colour) {
 const carvedKey = `<svg viewBox="0 0 54 32" width="50" height="30" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
   <circle cx="14" cy="14" r="12.5"/><path d="${SPIRAL}" transform="translate(14 14) scale(.78)" stroke-width="2.4"/><path d="M26.5 12H52v4h-3v7h-5v-7h-4v7h-5v-7h-8.5"/></g></svg>`;
 
-const KEY_BUTTONS = `<div class="ta-pk-do"><button type="button" data-do="flip">Turn over</button><button type="button" data-do="insert">Into the keyhole</button></div>`;
-
 /** What the GM can put on the board: the group may find either part first. */
 const PARTS = {
   chamber: { label: "Niches and statue", chamber: true, workshop: false },
@@ -65,8 +61,6 @@ export const KEY_CSS = `
 .ta-pk-parts button { min-width: 30px; }
 .ta-pz.nochamber .ta-pk-do [data-do="insert"] { display: none !important; }
 .ta-pk-part { display: flex; flex-direction: column; gap: 4px; width: ${COLUMN}px; }
-.ta-pk-niches { width: ${COLUMN + SIDE}px; }
-.ta-pk-left:not(.wide) .ta-pk-part { width: ${COLUMN + SIDE}px; }
 .ta-pk-part > small { font-size: 12px; opacity: .8; }
 .ta-pk-statuebox { flex: 1; display: flex; flex-direction: column; }
 .ta-pk-left.wide { flex-direction: row; }
@@ -81,23 +75,15 @@ export const KEY_CSS = `
 .ta-pk-row { position: relative; height: 54px; border-bottom: 1px solid rgba(0,0,0,.35); box-sizing: border-box; border-radius: 3px; }
 .ta-pk-row:last-child { border-bottom: none; }
 .ta-pk-row.over, .ta-pk-lock.over, .ta-pz.holding .ta-pk-row:hover, .ta-pz.holding .ta-pk-lock:hover { box-shadow: 0 0 0 2px #e2b65c; background-color: rgba(226,182,92,.14); }
-.ta-pk-side { position: absolute; left: 354px; right: 2px; top: 0; bottom: 0; display: flex; flex-direction: column; gap: 4px; padding-top: 5px; }
-.ta-pk-chips { display: flex; min-height: 20px; gap: 3px; overflow-x: auto; scrollbar-width: none; }
-.ta-pk-chips button { flex: none; width: 22px; min-height: 0; padding: 0; font-size: 12px; line-height: 18px; font-weight: 700; border-radius: 9px; }
-.ta-pz.holding .ta-pk-row:not(:has(.held)) .ta-pk-side { pointer-events: none; }
-.ta-pk-row > .ta-pk-key.chosen { z-index: 1; }
-.ta-pk-row.stack:hover > .ta-pk-key.chosen, .ta-pk-row > .ta-pk-key.peeked { filter: drop-shadow(0 0 3px #ffd277) brightness(1.25); }
-.ta-pk-row.peek > .ta-pk-key:not(.peeked) { opacity: .25; }
-.ta-pk-row > .ta-pk-key.peeked { z-index: 2; }
+.ta-pk-row > small { position: absolute; left: 56px; bottom: 1px; font-size: 11px; color: #14120d; font-weight: 700; pointer-events: none; }
 .ta-pk-key { position: absolute; left: 8px; top: 0; width: 340px; height: 52px; cursor: grab; border-radius: 4px; }
 .ta-pk-key svg { display: block; pointer-events: none; max-width: none; transition: transform .25s; }
 .ta-pk-key.flipped svg { transform: scaleY(-1); }
 .ta-pk-key:hover { filter: brightness(1.15); }
 .ta-pk-do { position: absolute; left: 44px; top: 0; display: none; gap: 4px; }
 .ta-pk-key.flipped .ta-pk-do { top: 31px; }
-.ta-pk-side .ta-pk-do { position: static; }
-.ta-pk-home > .ta-pk-key:is(:hover, .held, :focus-visible, :has(:focus-visible)) .ta-pk-do, .ta-pk-row:is(:hover, :has(.held), :has(:focus-visible)) .ta-pk-side:not(.empty) .ta-pk-do { display: flex; }
-.ta-pz.holding .ta-pk-key:not(.held) .ta-pk-do, .ta-pz.holding .ta-pk-row:not(:has(.held)) .ta-pk-side .ta-pk-do, .ta-pk-key.dragging .ta-pk-do, .ta-pk-row:has(.dragging) .ta-pk-side .ta-pk-do, .ta-pk-lock .ta-pk-do, .ta-pz.solved .ta-pk-do, .ta-pz.full .ta-pk-do [data-do="insert"] { display: none; }
+.ta-pk-key:hover .ta-pk-do, .ta-pk-key.held .ta-pk-do, .ta-pk-key:is(:focus-visible, :has(:focus-visible)) .ta-pk-do { display: flex; }
+.ta-pz.holding .ta-pk-key:not(.held) .ta-pk-do, .ta-pk-row.stack .ta-pk-do, .ta-pk-key.dragging .ta-pk-do, .ta-pk-lock .ta-pk-do, .ta-pz.solved .ta-pk-do, .ta-pz.full .ta-pk-do [data-do="insert"] { display: none; }
 .ta-pk-do button { min-height: 0; padding: 1px 8px; font-size: 12px; line-height: 17px; white-space: nowrap; color: #fff; background: #5b4a22; border-color: #e2b65c; border-radius: 9px; }
 .ta-pk-do button:hover { background: #8a6d2c; }
 .ta-pk-key.held { z-index: 1; filter: drop-shadow(0 0 4px #ffd277) brightness(1.2); }
@@ -141,7 +127,7 @@ export const KEY_CSS = `
 .ta-pk-bar .ta-pz-status { flex: 1; }
 .ta-pk-hint { opacity: .8; font-size: .92em; }
 .ta-pk-frieze p { margin: 5px 0 0; }
-.ta-pk-frieze p svg { width: 100%; max-width: 400px; height: auto; margin: 0 auto; }
+.ta-pk-frieze p svg { width: 100%; height: auto; }
 @keyframes ta-pk-in { from { transform: translateX(-70px); } }
 @keyframes ta-pk-turn { from { transform: perspective(400px) rotateX(0); } to { transform: perspective(400px) rotateX(-82deg); } }
 @keyframes ta-pk-jam { 25%, 75% { transform: perspective(400px) rotateX(-22deg); } 50%, 100% { transform: none; } }
@@ -156,7 +142,7 @@ export const KEY_CSS = `
 export const defineKeyWindow = (Base, board) => class KeyWindow extends Base {
   static DEFAULT_OPTIONS = {
     window: { icon: "fa-solid fa-key" },
-    position: { width: 2 * COLUMN + SIDE + 38, height: "auto" }
+    position: { width: 2 * COLUMN + 38, height: "auto" }
   };
 
   boardHTML(def) {
@@ -165,8 +151,8 @@ export const defineKeyWindow = (Base, board) => class KeyWindow extends Base {
     return `
       <div class="ta-pk">
         <div class="ta-pk-left">
-          <div class="ta-pk-part ta-pk-niches"><small>The niches</small>
-          <div class="ta-pk-rows">${Array.from({ length: rows }, (_, i) => `<div class="ta-pk-row" data-slot="row${i}" tabindex="0"><div class="ta-pk-side"><div class="ta-pk-chips"></div>${KEY_BUTTONS}</div></div>`).join("")}</div>
+          <div class="ta-pk-part"><small>The niches</small>
+          <div class="ta-pk-rows">${Array.from({ length: rows }, (_, i) => `<div class="ta-pk-row" data-slot="row${i}" tabindex="0"><small></small></div>`).join("")}</div>
           </div><div class="ta-pk-part"><small>The statue and its pedestal</small>
           <div class="ta-pk-statuebox"><div class="ta-pk-pedestal">
             <div class="ta-pk-lock" data-slot="lock" tabindex="0"><div class="ta-pk-empty">Drag a key here to try it</div>
@@ -203,8 +189,9 @@ export const defineKeyWindow = (Base, board) => class KeyWindow extends Base {
       key.tabIndex = 0;
       key.dataset.piece = p.id;
       key.setAttribute("aria-label", niche < 0 ? `Workshop key ${p.name}` : p.inLock ? "The key from the keyhole" : `Key from niche ${niche + 1}`);
-      // On a hook the buttons sit on the side of the shaft that has no teeth.
-      key.innerHTML = `${keySVG(p, niche < 0 ? BRONZE : IRON[niche % IRON.length])}${niche < 0 ? KEY_BUTTONS : ""}`;
+      // The buttons sit on the side of the shaft that has no teeth.
+      key.innerHTML = `${keySVG(p, niche < 0 ? BRONZE : IRON[niche % IRON.length])}
+        <div class="ta-pk-do"><button type="button" data-do="flip">Turn over</button><button type="button" data-do="insert">Into the keyhole</button></div>`;
       this.pieces.set(p.id, key);
     }
     const flip = (event) => {
@@ -217,47 +204,6 @@ export const defineKeyWindow = (Base, board) => class KeyWindow extends Base {
     };
     root.addEventListener("dblclick", flip);
     root.addEventListener("contextmenu", flip);
-    root.addEventListener("focusin", ({ target }) => {     // the Tab key goes through a stack
-      if (target.matches(".ta-pk-row > .ta-pk-key:focus-visible")) this.#choose(target.dataset.piece);
-    });
-    const peek = (event) => this.#peek(event.type === "pointerover" ? event.target.closest('[data-do="choose"]')?.dataset.key : null);
-    root.addEventListener("pointerover", peek);
-    root.addEventListener("pointerleave", peek);
-  }
-
-  chosen = new Map();          // row -> the key in it that this user's buttons and mouse work on
-
-  #choose(piece) {
-    this.chosen.set(this.pieces.get(piece).parentElement.dataset.slot, piece);
-    this.#drawRows();
-  }
-
-  /** Shows which key of a stack a number stands for. */
-  #peek(piece = null) {
-    for (const [id, key] of this.pieces) key.classList.toggle("peeked", id === piece);
-    for (const row of this.root.querySelectorAll(".ta-pk-row")) row.classList.toggle("peek", !!row.querySelector(".peeked"));
-  }
-
-  #drawRows() {
-    const ids = [...this.pieces.keys()];
-    for (const row of this.root.querySelectorAll(".ta-pk-row")) {
-      const here = [...row.querySelectorAll(".ta-pk-key:not([hidden])")].map(key => key.dataset.piece);
-      const slot = row.dataset.slot;
-      if (!here.includes(this.chosen.get(slot))) this.chosen.set(slot, here.at(-1));
-      const chosen = this.chosen.get(slot);
-      for (const id of here) this.pieces.get(id).classList.toggle("chosen", id === chosen);
-      row.classList.toggle("stack", here.length > 1);
-      row.querySelector(".ta-pk-side").classList.toggle("empty", !here.length);
-      // Numbered in a fixed order, and only redrawn when a key comes or goes: not under the mouse.
-      const chips = row.querySelector(".ta-pk-chips");
-      const listed = here.length > 1 ? here.sort((a, b) => ids.indexOf(a) - ids.indexOf(b)) : [];
-      if (chips.dataset.keys !== listed.join(" ")) {
-        chips.dataset.keys = listed.join(" ");
-        chips.innerHTML = listed.map((id, i) => `<button type="button" data-do="choose" data-key="${esc(id)}" title="Key ${i + 1} of this stack">${i + 1}</button>`).join("");
-        this.#peek();
-      }
-      for (const chip of chips.children) chip.classList.toggle("on", chip.dataset.key === chosen);
-    }
   }
 
   page = null;                 // the board of hooks this user looks at
@@ -290,7 +236,7 @@ export const defineKeyWindow = (Base, board) => class KeyWindow extends Base {
     }
   }
 
-  boardWidth(state) { return !state.chamber ? COLUMN + 50 : 2 * COLUMN + SIDE + (state.workshop ? 62 : 36); }
+  boardWidth(state) { return !state.chamber ? COLUMN + 50 : 2 * COLUMN + (state.workshop ? 62 : 36); }
 
   accepts(slot) { return slot.dataset.slot !== "lock" || !slot.querySelector(".ta-pk-key"); }
 
@@ -340,9 +286,11 @@ export const defineKeyWindow = (Base, board) => class KeyWindow extends Base {
       }
     }
     if (this.held && !shown(this.held)) this.hold(null);
-    // What one lays down oneself is what one goes on with; others do not change one's choice.
-    if (fresh?.kind === "lay" && fresh.by === game.user.name) this.chosen.set(state.at[fresh.piece], fresh.piece);
-    this.#drawRows();
+    for (const row of this.root.querySelectorAll(".ta-pk-row")) {
+      const n = row.querySelectorAll(".ta-pk-key:not([hidden])").length;
+      row.classList.toggle("stack", n > 1);
+      row.querySelector("small").textContent = n > 1 ? `${n} keys` : "";
+    }
     const full = Object.values(state.at).includes("lock");
     this.root.classList.toggle("full", full);
     this.root.querySelector(".ta-pk-in").hidden = !full || !!state.solved;
@@ -400,14 +348,9 @@ export const defineKeyWindow = (Base, board) => class KeyWindow extends Base {
       return game.user.isGM ? null : board.move({ look: this.page });
     }
     if (this.timer) return;
-    if (button.dataset.do === "choose") {
-      this.hold(null);
-      return this.#choose(button.dataset.key);
-    }
     if (button.dataset.do === "mark") return board.move({ piece: button.dataset.key, mark: true });
     if (button.dataset.do === "turn") return board.move({ turn: true });
-    const piece = (button.closest(".ta-pk-key") ?? button.closest(".ta-pk-lock")?.querySelector(".ta-pk-key")
-      ?? button.closest(".ta-pk-row")?.querySelector(".ta-pk-key.chosen:not([hidden])"))?.dataset.piece;
+    const piece = (button.closest(".ta-pk-key") ?? button.closest(".ta-pk-lock")?.querySelector(".ta-pk-key"))?.dataset.piece;
     if (button.dataset.do === "flip") return piece && this.#flip(piece);
     if (["insert", "takeout"].includes(button.dataset.do)) {
       this.hold(null);

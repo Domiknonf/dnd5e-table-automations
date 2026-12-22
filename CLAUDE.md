@@ -51,6 +51,11 @@ shared window, `lib/puzzle-cubes.mjs` / `lib/puzzle-keys.mjs` what each kind loo
 clients; players' moves go to the active GM by `User#query`. Spoilers in this repo are fine
 with the owner (2026-12-22). Files Foundry must serve go in `assets/` (zipped by release.yml).
 
+The window's first `sync()` runs inside `_replaceHTML`, before Foundry has put the element on
+the page: `setPosition` throws there (live, 0.25.3/0.25.4: the window did not open while the
+workshop was on the board). The owner wants the controls idiot-proof: as few as possible, the
+players should think about the puzzle, never about the window.
+
 ## How to talk to the HUD
 
 Put `flags["dnd5e-hud-to-rule-them-all"].restrictions = { blocked, exclusive, items,
