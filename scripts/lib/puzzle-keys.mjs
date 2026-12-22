@@ -1,5 +1,6 @@
 import { esc } from "./choice-dialog.mjs";
 import { playSound } from "./puzzle-sounds.mjs";
+import { scriptSVG } from "./puzzle-script.mjs";
 import { stone } from "./puzzle-window.mjs";
 import { BOARD, boardCount, isShopKey, isShown, nicheKeys, reveal, shopKeys, showParts } from "./puzzle-rules.mjs";
 
@@ -120,6 +121,8 @@ export const KEY_CSS = `
 .ta-pk-bar { display: flex; align-items: center; gap: 10px; }
 .ta-pk-bar .ta-pz-status { flex: 1; }
 .ta-pk-hint { opacity: .8; font-size: .92em; }
+.ta-pk-frieze p { margin: 5px 0 0; }
+.ta-pk-frieze p svg { width: 100%; height: auto; }
 @keyframes ta-pk-in { from { transform: translateX(-70px); } }
 @keyframes ta-pk-turn { from { transform: perspective(400px) rotateX(0); } to { transform: perspective(400px) rotateX(-82deg); } }
 @keyframes ta-pk-jam { 25%, 75% { transform: perspective(400px) rotateX(-22deg); } 50%, 100% { transform: none; } }
@@ -150,7 +153,7 @@ export const defineKeyWindow = (Base, board) => class KeyWindow extends Base {
               <div class="ta-pk-in" hidden><button type="button" class="on" data-do="turn">Turn the key</button><button type="button" data-do="flip">Turn over</button><button type="button" data-do="takeout">Take out</button></div></div>
             <div class="ta-pk-shell"><img class="ta-pk-statue" src="${esc(def.statue)}" alt="" draggable="false"><img class="ta-pk-cube" src="${esc(def.statue)}" alt="" draggable="false"><div class="ta-pk-hole"></div></div>
           </div>
-          <div class="ta-pk-frieze"><div title="${carved} keys, carved into the stone">${carvedKey.repeat(carved)}</div></div></div>
+          <div class="ta-pk-frieze"><div title="${carved} keys, carved into the stone">${carvedKey.repeat(carved)}</div>${def.text.inscription ? `<p title="Writing you cannot read">${scriptSVG(def.text.inscription, 400)}</p>` : ""}</div></div>
         </div>
         <div class="ta-pk-shelf" data-tray hidden>
           <div class="ta-pk-tabs">${Array.from({ length: boardCount(def) }, (_, n) => `<button type="button" data-do="board" data-board="${n}"></button>`).join("")}</div>
