@@ -14,16 +14,16 @@ const COLUMN = 372;       // px, one column of keys with its padding
 const IRON = ["#7f858b", "#8b8278", "#74807f", "#8d8a80", "#7b7a86", "#868f86"];
 const BRONZE = "#a06f36";
 
-/** One key as SVG, 340 x 44 px: a snail-shell bow, the shaft, the teeth hanging down. */
+/** One key as SVG, 340 x 52 px: a snail-shell bow, the shaft across the middle, the teeth hanging down. */
 export function keySVG(teeth, colour) {
   const along = Object.entries(teeth).sort(([a], [b]) => b - a)     // the edge is drawn right to left
-    .map(([position, length]) => `H${111 + position * 19}v${length * 7}h-11v-${length * 7}`).join("");
-  return `<svg viewBox="0 0 340 44" width="340" height="44" aria-hidden="true">
+    .map(([position, length]) => `H${111 + position * 19}v${length * 6}h-11v-${length * 6}`).join("");
+  return `<svg viewBox="0 -9 340 52" width="340" height="52" aria-hidden="true">
     <g stroke="#14120d" stroke-width="1.4" stroke-linejoin="round" fill="${colour}">
-      <path d="M34 9H336v8${along}H34z"/><circle cx="20" cy="18" r="16"/>
+      <path d="M34 13H336v8${along}H34z"/><circle cx="20" cy="17" r="16"/>
     </g>
-    <path d="M20 18c0-3 5-3 5 1 0 5-9 6-10-1-1-8 10-11 15-4 4 6 1 13-5 15" fill="none" stroke="#14120d" stroke-width="1.8"/>
-    <path d="M38 11H334" stroke="#fff" stroke-opacity=".3"/>
+    <path d="M20 17c0-3 5-3 5 1 0 5-9 6-10-1-1-8 10-11 15-4 4 6 1 13-5 15" fill="none" stroke="#14120d" stroke-width="1.8"/>
+    <path d="M38 15H334" stroke="#fff" stroke-opacity=".3"/>
   </svg>`;
 }
 
@@ -32,26 +32,27 @@ export const KEY_CSS = `
 .ta-pk-left { display: flex; flex-direction: column; gap: 12px; width: ${COLUMN}px; }
 .ta-pk-rows, .ta-pk-shelf { border-radius: 4px; padding: 8px; }
 .ta-pk-rows { background-color: #6f6a5a; background-image: ${stone(5, "0.035")}, linear-gradient(160deg, #8b8570, #57523f); box-shadow: 0 0 0 3px #0b0a07; }
-.ta-pk-row { position: relative; height: 50px; border-bottom: 1px solid rgba(0,0,0,.35); box-sizing: border-box; border-radius: 3px; }
+.ta-pk-row { position: relative; height: 54px; border-bottom: 1px solid rgba(0,0,0,.35); box-sizing: border-box; border-radius: 3px; }
 .ta-pk-row:last-child { border-bottom: none; }
 .ta-pk-row.over, .ta-pk-lock.over, .ta-pz.holding .ta-pk-row:hover, .ta-pz.holding .ta-pk-lock:hover { box-shadow: 0 0 0 2px #e2b65c; background-color: rgba(226,182,92,.14); }
-.ta-pk-row > small { position: absolute; left: 58px; bottom: 5px; font-size: 11px; color: #14120d; font-weight: 700; pointer-events: none; }
-.ta-pk-key { position: absolute; left: 8px; top: 4px; width: 340px; height: 44px; cursor: grab; border-radius: 4px; }
-.ta-pk-key svg { display: block; pointer-events: none; max-width: none; }
+.ta-pk-row > small { position: absolute; left: 56px; bottom: 1px; font-size: 11px; color: #14120d; font-weight: 700; pointer-events: none; }
+.ta-pk-key { position: absolute; left: 8px; top: 0; width: 340px; height: 52px; cursor: grab; border-radius: 4px; }
+.ta-pk-key svg { display: block; pointer-events: none; max-width: none; transition: transform .25s; }
+.ta-pk-key.flipped svg { transform: scaleY(-1); }
 .ta-pk-key:hover { filter: brightness(1.15); }
 .ta-pk-key.held { filter: drop-shadow(0 0 4px #ffd277) brightness(1.2); }
 .ta-pk-key.dragging { opacity: .35; }
 .ta-pk-key:focus-visible { outline: 2px solid #e2b65c; }
 .ta-pk-key.drop { animation: ta-pz-drop .18s ease-in; }
-.ta-pk-shelf { box-sizing: border-box; width: ${COLUMN + 26}px; background: repeating-linear-gradient(#4a3120 0 45px, #2c1c11 45px 47px); box-shadow: inset 0 0 14px #000; }
-.ta-pk-home { position: relative; height: 47px; }
-.ta-pk-home > b { position: absolute; left: 0; top: 12px; width: 22px; text-align: center; font-size: 13px; color: #2a261b; background: #d8c591; border-radius: 2px; }
-.ta-pk-home > .ta-pk-key { left: 32px; top: 1px; }
+.ta-pk-shelf { box-sizing: border-box; width: ${COLUMN + 26}px; background: #4a3120; box-shadow: inset 0 0 14px #000; }
+.ta-pk-home { position: relative; height: 51px; border-bottom: 2px solid #2c1c11; box-sizing: border-box; }
+.ta-pk-home > b { position: absolute; left: 0; top: 14px; width: 22px; text-align: center; font-size: 13px; color: #2a261b; background: #d8c591; border-radius: 2px; }
+.ta-pk-home > .ta-pk-key { left: 32px; top: -1px; }
 .ta-pk-pedestal { position: relative; display: flex; align-items: stretch; height: 112px; border-radius: 4px; overflow: hidden; background-color: #5f5b4c; background-image: ${stone(9, "0.05")}, linear-gradient(#807a66, #4d4838); box-shadow: 0 0 0 3px #0b0a07; }
 .ta-pk-lock { position: relative; flex: 1; overflow: hidden; border-radius: 4px; }
-.ta-pk-lock .ta-pk-key { left: -18px; top: 12px; animation: ta-pk-in .35s ease-out; }
-.ta-pk-lock .ta-pk-key.turn { animation: ta-pk-turn .8s ease-in-out both; transform-origin: 50% 13px; }
-.ta-pk-lock .ta-pk-key.jam { animation: ta-pk-jam .5s linear; transform-origin: 50% 13px; }
+.ta-pk-lock .ta-pk-key { left: -18px; top: 4px; animation: ta-pk-in .35s ease-out; }
+.ta-pk-lock .ta-pk-key.turn { animation: ta-pk-turn .8s ease-in-out both; transform-origin: 50% 50%; }
+.ta-pk-lock .ta-pk-key.jam { animation: ta-pk-jam .5s linear; transform-origin: 50% 50%; }
 .ta-pk-lock button { position: absolute; left: 10px; bottom: 9px; }
 .ta-pk-shell { position: relative; flex: none; width: 104px; display: grid; place-items: center; background: radial-gradient(circle at 50% 45%, #6e6856, #38342a); border-left: 3px solid #1a1812; }
 .ta-pz img.ta-pk-statue { width: 84px !important; height: 84px !important; max-width: none; border: none !important; opacity: .55; pointer-events: none; }
@@ -64,6 +65,8 @@ export const KEY_CSS = `
 .ta-pk-flash { position: absolute; inset: 0; pointer-events: none; opacity: 0; background: radial-gradient(circle at var(--x) var(--y), #fff 0 4%, transparent 40%),
   repeating-conic-gradient(from 0deg at var(--x) var(--y), rgba(255,255,255,.95) 0 3deg, rgba(255,246,205,.1) 7deg 13deg, rgba(255,250,225,.75) 17deg); }
 .ta-pz.rays .ta-pk-flash { animation: ta-pk-rays ${RAYS_MS}ms ease-out; }
+.ta-pk-bar { display: flex; align-items: center; gap: 10px; }
+.ta-pk-bar .ta-pz-status { flex: 1; }
 .ta-pk-hint { opacity: .8; font-size: .92em; }
 @keyframes ta-pk-in { from { transform: translateX(-70px); } }
 @keyframes ta-pk-turn { from { transform: perspective(400px) rotateX(0); } to { transform: perspective(400px) rotateX(-82deg); } }
@@ -95,7 +98,8 @@ export const defineKeyWindow = (Base, board) => class KeyWindow extends Base {
         <div class="ta-pk-shelf" data-tray hidden>${workshop.map(id =>
           `<div class="ta-pk-home" data-home="${esc(id)}"><b>${esc(def.pieces.find(p => p.id === id).name)}</b></div>`).join("")}</div>
       </div>
-      <div class="ta-pz-status" aria-live="polite"></div>
+      <div class="ta-pk-bar"><div class="ta-pz-status" aria-live="polite"></div>
+        <button type="button" data-do="flip" title="Pick up a key first. Double-click or right-click on a key does the same.">Turn key over</button></div>
       <div class="ta-pk-flash"></div>`;
   }
 
@@ -118,9 +122,27 @@ export const defineKeyWindow = (Base, board) => class KeyWindow extends Base {
       key.innerHTML = keySVG(p.teeth, niche < 0 ? BRONZE : IRON[niche % IRON.length]);
       this.pieces.set(p.id, key);
     }
+    const flip = (event) => {
+      const id = event.target.closest?.(".ta-pk-key")?.dataset.piece;
+      if (!id) return;
+      event.preventDefault();
+      event.stopPropagation();
+      this.#flip(id);
+    };
+    root.addEventListener("dblclick", flip);
+    root.addEventListener("contextmenu", flip);
   }
 
   accepts(slot) { return slot.dataset.slot !== "lock" || !slot.querySelector(".ta-pk-key"); }
+
+  hold(piece) {
+    super.hold(piece);
+    this.root.querySelector('[data-do="flip"]').disabled = !piece;
+  }
+
+  #flip(piece) {
+    if (!this.timer) board.move({ piece, flip: true });
+  }
 
   draw(state, fresh) {
     const root = this.root;
@@ -134,7 +156,7 @@ export const defineKeyWindow = (Base, board) => class KeyWindow extends Base {
     root.classList.toggle("opening", fresh?.kind === "solved");
     root.classList.toggle("solved", !!state.solved);
     if (state.solved) this.pieces.get(board.puzzle().rule.right).classList.add("turn");
-    if (["lay", "insert"].includes(fresh?.kind)) playSound("key");
+    if (["lay", "insert", "flip"].includes(fresh?.kind)) playSound("key");
     if (fresh?.kind === "solved") playSound("unlock");
   }
 
@@ -144,8 +166,9 @@ export const defineKeyWindow = (Base, board) => class KeyWindow extends Base {
       const at = state.at[id];
       const parent = this.root.querySelector(at === "shelf" ? `[data-home="${CSS.escape(id)}"]` : `[data-slot="${CSS.escape(at)}"]`);
       key.classList.remove("turn", "jam");
+      key.classList.toggle("flipped", !!state.flipped[id]);
       // In `order`: the last one laid down lies on top. Untouched rows stay as they are.
-      if (key.parentElement !== parent || fresh?.piece === id) {
+      if (key.parentElement !== parent || (fresh?.piece === id && fresh.kind !== "flip")) {
         key.classList.remove("drop");
         parent.append(key);
         if (fresh?.piece === id && at !== "lock") key.classList.add("drop");
@@ -157,6 +180,7 @@ export const defineKeyWindow = (Base, board) => class KeyWindow extends Base {
     }
     const turn = this.root.querySelector('[data-do="turn"]');
     turn.hidden = state.solved || !Object.values(state.at).includes("lock");
+    this.root.querySelector('[data-do="flip"]').disabled = !this.held;
     if (this.held && state.at[this.held] === "shelf" && !state.workshop) this.hold(null);
   }
 
@@ -185,6 +209,7 @@ export const defineKeyWindow = (Base, board) => class KeyWindow extends Base {
       : kind === "shock" ? def.text.shock
       : kind === "glow" ? def.text.glow
       : kind === "insert" ? `${by} puts a key into the keyhole.`
+      : kind === "flip" ? `${by} turns a key over.`
       : kind === "lay" ? `${by} moves a key.`
       : def.text.intro;
   }
@@ -199,6 +224,7 @@ export const defineKeyWindow = (Base, board) => class KeyWindow extends Base {
   action(button) {
     if (this.timer) return;
     if (button.dataset.do === "turn") return board.move({ turn: true });
+    if (button.dataset.do === "flip") return this.held && this.#flip(this.held);
     if (!game.user.isGM) return;
     // Hidden again, the workshop's keys go back to their hooks.
     return board.change(state => (state.solved ? null : {

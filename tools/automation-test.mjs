@@ -2039,6 +2039,10 @@ await test("Puzzle keys: stacking, the keyhole, one warning and then the rays", 
   assert.equal(s.at.niche3, "row0");
   assert.equal(s.order.at(-1), "niche3", "on top");
   assert.equal(go(s, { piece: "niche3", slot: null }).at.niche3, "row2", "back to its own row");
+  assert.equal(start.flipped.niche2, true, "starts teeth up");
+  assert.equal(go(start, { piece: "niche2", flip: true }).flipped.niche2, false);
+  assert.equal(go(start, { piece: "niche2", flip: true }).at.niche2, "row1", "turned over where it lies");
+  assert.equal(go(start, { piece: "shop4", flip: true }), null, "the workshop is not found yet");
   assert.equal(go(start, { piece: "shop4", slot: "lock" }), null, "the workshop is not found yet");
   assert.equal(go(start, { turn: true }), null, "nothing to turn");
   for (const slot of ["row6", "shelf", "nowhere", 3]) assert.equal(go(start, { piece: "niche1", slot }), null, String(slot));

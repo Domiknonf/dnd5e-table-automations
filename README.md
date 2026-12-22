@@ -579,9 +579,12 @@ game.modules.get("dnd5e-table-automations").api.puzzleBoard.open("unkhKeys");
 ```
 
 1. The players see the six keys from the niches, each in its own row. Keys laid into the
-   same row lie exactly over each other and show the outline they make together.
+   same row lie exactly over each other and show the outline they make together. Some hang
+   with their teeth up: **Turn key over** (or a double-click or right-click on the key)
+   turns one, and only a stack that lies all one way shows the outline.
 2. Once the group has searched the workshop, **Show the workshop's keys** adds its ten
-   keys, drawn at the same scale. One of them has that outline (the GM's window says which).
+   keys, drawn at the same scale and also partly upside down. One of them has that outline
+   (the GM's window says which).
 3. A key goes into the keyhole, and **Turn the key** tries it. The first wrong key only
    makes the shell glow (a house rule; `warnings` in the puzzle's data). Every one after
    that fires the rays, and the GM gets a button that rolls 6d10 radiant and applies it to

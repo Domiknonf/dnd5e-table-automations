@@ -65,6 +65,7 @@ export function applyMove(state, rule, { piece, slot = null, by = "" }) {
 export const freshKeys = (def, old) => ({
   at: { ...Object.fromEntries(def.rule.keys.map((id, i) => [id, `row${i}`])), ...Object.fromEntries(def.rule.workshop.map(id => [id, "shelf"])) },
   order: [...def.rule.keys, ...def.rule.workshop],    // last: on top of its row
+  flipped: Object.fromEntries(def.pieces.map(p => [p.id, !!p.flipped])),
   workshop: old?.workshop ?? false,
   wrong: 0
 });
@@ -73,9 +74,10 @@ const keyHome = (rule, id) => (rule.workshop.includes(id) ? "shelf" : `row${rule
 
 /**
  * The keys after a move: `{ piece, slot }` lays a key somewhere (null: where it came
- * from), `{ turn: true }` turns the one in the keyhole. Null for a move that does nothing.
+ * from), `{ piece, flip: true }` turns it over where it lies (teeth up or down), and
+ * `{ turn: true }` turns the one in the keyhole. Null for a move that does nothing.
  */
-export function applyKeyMove(state, rule, { piece, slot = null, turn = false, by = "" }) {
+export function applyKeyMove(state, rule, { piece, slot = null, turn = false, flip = false, by = "" }) {
   if (state.solved) return null;
   const event = { n: (state.event?.n ?? 0) + 1, by };
   const inLock = Object.keys(state.at).find(id => state.at[id] === "lock");
@@ -92,6 +94,9 @@ export function applyKeyMove(state, rule, { piece, slot = null, turn = false, by
   }
 
   if (!(piece in state.at) || (rule.workshop.includes(piece) && !state.workshop)) return null;
+  if (flip) {
+    return { ...state, flipped: { ...state.flipped, [piece]: !state.flipped[piece] }, event: { ...event, kind: "flip", piece } };
+  }
   const to = slot ?? keyHome(rule, piece);
   const row = /^row(\d+)$/.exec(to);
   if (row ? Number(row[1]) >= rule.rows : !["lock", keyHome(rule, piece)].includes(to)) return null;
