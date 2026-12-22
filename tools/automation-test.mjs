@@ -2102,8 +2102,28 @@ await test("Puzzle keys: stacking, ruling out, the keyhole, one warning and then
   assert.deepEqual(freshKeys(def, s).found, ["niche1"], "a reset hides nothing");
   s = reveal(s, def, ["niche1"], false);
   assert.deepEqual([s.found, s.at.niche1], [[], "row0"]);
+
+  // Turned over only where it lies alone; a key nobody can see yet does not count.
+  s = go(start, { piece: "niche2", slot: "row0" });
+  for (const piece of ["niche1", "niche2"]) assert.equal(go(s, { piece, flip: true }), null, "in a stack");
+  assert.ok(go(go(s, { piece: "niche2", slot: "row1" }), { piece: "niche1", flip: true }));
+  s = go(reveal(fresh, def, ["niche1"], true), { piece: "niche1", slot: "row1" });
+  assert.ok(go(s, { piece: "niche1", flip: true }), "niche 2 is still hidden");
   const { out, ...before } = start;               // what 0.24.0 stored: ten keys, no `out`
   assert.equal(keysFit(def, before), false);
+});
+
+await test("Puzzle window: its first drawing may not touch the window's position", async () => {
+  const kept = globalThis.foundry.applications;
+  globalThis.foundry.applications = { api: { ApplicationV2: class { setPosition() { throw new Error("not on the page yet"); } } } };
+  try {
+    const { definePuzzleWindow } = await import("../scripts/lib/puzzle-window.mjs");
+    const window = new (definePuzzleWindow({}))();
+    window.root = { isConnected: false };
+    window.refit();
+    window.root = { isConnected: true };
+    assert.throws(() => window.refit(), /not on the page/, "once it is there, it does");
+  } finally { globalThis.foundry.applications = kept; }
 });
 
 console.log(`\n${passed} passed`);

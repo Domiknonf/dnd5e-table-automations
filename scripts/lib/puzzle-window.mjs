@@ -141,6 +141,9 @@ export function definePuzzleWindow(board) {
     /** The board has another shape now: back to a window that suits it. */
     refit() {
       this.fitted = null;
+      // The first drawing comes before Foundry has put the window on the page, and its
+      // setPosition throws there. The ResizeObserver fits the board once it is.
+      if (!this.root?.isConnected) return;
       this.setPosition({ height: "auto" });
       this.fit();
     }
