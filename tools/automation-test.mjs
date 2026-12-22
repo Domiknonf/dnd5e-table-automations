@@ -1976,4 +1976,44 @@ await test("Quiet double deletes: an effect already gone or being deleted is not
   CONFIG.ActiveEffect.documentClass = before;
 });
 
+await test("Puzzle board: rivals across, centre in the middle, a wrong piece empties it", async () => {
+  const { applyMove } = await import(pathToFileURL(path.resolve("scripts/lib/puzzle-rules.mjs")).href);
+  const rule = { centre: "x", rivals: [["a", "A"], ["b", "B"], ["c", "C"], ["d", "D"]] };
+  const all = ["x", "a", "A", "b", "B", "c", "C", "d", "D"];
+  const empty = { available: all, slots: Array(9).fill(null), solved: false, event: null };
+  const run = (moves, state = empty) => moves.reduce((s, [piece, slot]) => applyMove(s, rule, { piece, slot }) ?? s, state);
+  const kind = (moves) => run(moves).event.kind;
+
+  assert.equal(kind([["a", 0], ["A", 8]]), "place", "straight across");
+  assert.equal(kind([["a", 0], ["b", 8]]), "shock", "a stranger across");
+  assert.equal(kind([["a", 0], ["A", 5]]), "shock", "the rival is elsewhere, the slot across is empty");
+  assert.equal(kind([["a", 4]]), "shock", "only the centre piece in the middle");
+  assert.equal(kind([["x", 0]]), "shock", "the centre piece only in the middle");
+  assert.equal(kind([["a", 0], ["A", 8], ["a", 1]]), "shock", "moved away from its rival");
+  assert.equal(kind([["a", 0], ["a", 1], ["A", 7]]), "place", "a piece moved leaves its old slot");
+  const shocked = run([["a", 0], ["b", 8]]);
+  assert.ok(shocked.slots.every(s => s === null));
+  assert.deepEqual([shocked.event.seen[0], shocked.event.seen[8]], ["a", "b"]);
+  assert.equal(applyMove(run([["a", 0]]), rule, { piece: "b", slot: 0 }), null, "slot taken");
+  assert.equal(applyMove({ ...empty, available: ["a"] }, rule, { piece: "b", slot: 0 }), null, "not handed out");
+  for (const bad of [-1, 9, 1.5, "0"]) assert.equal(applyMove(empty, rule, { piece: "a", slot: bad }), null);
+
+  const done = run([["d", 3], ["a", 6], ["x", 4], ["A", 2], ["b", 0], ["B", 8], ["C", 1], ["c", 7], ["D", 5]]);
+  assert.equal(done.solved, true);
+  assert.equal(done.event.kind, "solved");
+  assert.equal(applyMove(done, rule, { piece: "a", slot: null }), null, "nothing moves once solved");
+});
+
+await test("Puzzles: every piece has a picture and exactly one place in the rule", async () => {
+  const { PUZZLES } = await import(pathToFileURL(path.resolve("scripts/lib/puzzles.mjs")).href);
+  const { existsSync } = await import("node:fs");
+  for (const [id, def] of Object.entries(PUZZLES)) {
+    assert.equal(def.pieces.length, def.cols * def.rows, id);
+    assert.deepEqual([def.rule.centre, ...def.rule.rivals.flat()].sort(), def.pieces.map(p => p.id).sort(), id);
+    for (const src of [def.slab, ...def.pieces.map(p => p.img)]) {
+      assert.ok(existsSync(src.replace(`modules/${MODULE_ID}/`, "")), src);
+    }
+  }
+});
+
 console.log(`\n${passed} passed`);

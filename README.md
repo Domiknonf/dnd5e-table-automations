@@ -9,7 +9,7 @@ Made to be played together with
 which it requires: what an automation takes away from a creature (a reaction,
 Multiattack) shows up on the HUD's bar.
 
-**Foundry v13–v14** · **dnd5e 5.x–6.x** · requires the HUD **1.24.0+** · MIT · `0.20.0`
+**Foundry v13–v14** · **dnd5e 5.x–6.x** · requires the HUD **1.24.0+** · MIT · `0.23.0`
 
 ## Compatibility
 
@@ -547,6 +547,35 @@ way. This wraps the ActiveEffect class's `deleteDocuments` (at `ready`, Midi's o
 dnd5e's class) and leaves out effects this client no longer has or is already deleting;
 with nothing left, nothing is sent. Two clients deleting the same effect in the same
 instant still show it (rare).
+
+## Puzzle board
+
+A window every player sees at the same time, with slots in a wall and pieces to put into
+them. The one puzzle so far is the first puzzle door of the Tomb of the Nine Gods (*Tomb
+of Annihilation*, area 4A; **spoilers in `scripts/lib/puzzles.mjs`**): nine cubes, nine
+cavities. Make a script macro with this one line:
+
+```js
+game.modules.get("dnd5e-table-automations").api.puzzleBoard.open();
+```
+
+1. Run it. Only the GM sees the window. Click the cubes the group has.
+2. **Show to all players** opens it on every screen. Everyone can drag cubes (or click a
+   cube, then a cavity), and everyone sees each move. A cube can be taken back out.
+3. Each cube is judged as it goes in. A wrong one sets off lightning and every cube drops
+   out; the GM gets a button that rolls the damage and applies it to the tokens selected
+   at that moment. With all nine in place, the slab slides up.
+
+Cubes can be added or taken away while the board is up. The board is kept when it is
+closed; running the macro again carries on. **Reset** empties it. Closing the GM's window
+closes it for everyone; a player who closed theirs gets it back with **show again**.
+Moves need a GM online.
+
+Another puzzle is another entry in `scripts/lib/puzzles.mjs`, opened by its id:
+`puzzleBoard.open("id")`.
+
+The animals on the cubes and the skulls are adapted from [game-icons.net](https://game-icons.net)
+(Lorc, Delapouite and contributors), [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/).
 
 ## Character cleanup (GM)
 

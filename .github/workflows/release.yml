@@ -76,7 +76,7 @@ jobs:
       - if: steps.v.outputs.skip != 'true'
         name: Zip
         run: |
-          zip -r module.zip module.json README.md LICENSE scripts lang packs -x "packs/_source/*"
+          zip -r module.zip module.json README.md LICENSE scripts lang packs assets -x "packs/_source/*"
 
       - if: steps.v.outputs.skip != 'true'
         name: Publish release
