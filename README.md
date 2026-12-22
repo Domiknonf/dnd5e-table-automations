@@ -550,23 +550,47 @@ instant still show it (rare).
 
 ## Puzzle board
 
-A window every player sees at the same time, with slots in a wall and pieces to put into
-them. The one puzzle so far is the first puzzle door of the Tomb of the Nine Gods (*Tomb
-of Annihilation*, area 4A; **spoilers in `scripts/lib/puzzles.mjs`**): nine cubes, nine
-cavities. Make a script macro with this one line:
+A window every player sees at the same time, with a puzzle whose pieces everyone can move.
+There are two so far, both from *Tomb of Annihilation* (**spoilers here and in
+`scripts/lib/puzzles.mjs`**). Each opens from a script macro with one line. Only the GM
+sees the window until **Show to all players**; from then on everyone can move the pieces
+(drag them, or click a piece and then a place) and sees every move.
+
+### The nine cubes (area 4A of the tomb)
+
+Nine cubes, nine cavities:
 
 ```js
 game.modules.get("dnd5e-table-automations").api.puzzleBoard.open();
 ```
 
-1. Run it. Only the GM sees the window. Click the cubes the group has.
-2. **Show to all players** opens it on every screen. Everyone can drag cubes (or click a
-   cube, then a cavity), and everyone sees each move. A cube can be taken back out.
+1. Run it and click the cubes the group has, then **Show to all players**.
+2. A cube can be taken back out.
 3. Each cube is judged as it goes in. A wrong one sets off lightning and every cube drops
    out; the GM gets a button that rolls the damage and applies it to the tokens selected
    at that moment. With all nine in place, the slab slides up.
 
-Cubes can be added or taken away while the board is up. The board is kept when it is
+Cubes can be added or taken away while the board is up.
+
+### The snail's keyhole (Unkh's shrine, area 8)
+
+```js
+game.modules.get("dnd5e-table-automations").api.puzzleBoard.open("unkhKeys");
+```
+
+1. The players see the six keys from the niches, each in its own row. Keys laid into the
+   same row lie exactly over each other and show the outline they make together.
+2. Once the group has searched the workshop, **Show the workshop's keys** adds its ten
+   keys, drawn at the same scale. One of them has that outline (the GM's window says which).
+3. A key goes into the keyhole, and **Turn the key** tries it. The first wrong key only
+   makes the shell glow (a house rule; `warnings` in the puzzle's data). Every one after
+   that fires the rays, and the GM gets a button that rolls 6d10 radiant and applies it to
+   the selected tokens: select those who failed the DC 18 Dexterity save first.
+4. The right key brings up the cube.
+
+### Both
+
+The board is kept when it is
 closed; running the macro again carries on. **Reset** empties it. Closing the GM's window
 closes it for everyone; a player who closed theirs gets it back with **show again**.
 Moves need a GM online.
