@@ -14,6 +14,7 @@ import { MODULE_ID } from "../const.mjs";
  * exactly that outline is the right one (a test holds the data to it). `flipped` keys
  * start with their teeth up; a stack only shows its outline with all of them one way. The
  * `stray` key does not belong to the others: the spiral on its bow turns the other way.
+ * The `inLock` key hangs in no niche but sticks in the keyhole from the start.
  */
 const art = (name) => `modules/${MODULE_ID}/assets/puzzles/${name}.svg`;
 /** The hooks of a workshop, from 1: "^" in front of the teeth is a key that starts teeth up. */
@@ -47,7 +48,7 @@ export const PUZZLES = {
   },
 
   // Tomb of Annihilation, chapter 3, area 8 (the shrine of Unkh). The book has six keys
-  // and one match among hundreds; the stray seventh key in the keyhole, keys lying upside down and the
+  // and one match among hundreds; the stray key in a niche with one of the six in the keyhole instead, keys lying upside down and the
   // harmless first mistake are the owner's. No. 34 is what the six make with the stray.
   unkhKeys: {
     kind: "keys",
@@ -57,10 +58,10 @@ export const PUZZLES = {
       { id: "niche1", teeth: "200001000300" },
       { id: "niche2", teeth: "003002000000", flipped: true },
       { id: "niche3", teeth: "100000020001" },
-      { id: "niche4", teeth: "000100000103", flipped: true },
+      { id: "niche4", teeth: "300000002100", flipped: true, stray: true },
       { id: "niche5", teeth: "001000030000", flipped: true },
       { id: "niche6", teeth: "000200000010" },
-      { id: "stray", teeth: "300000002100", stray: true },
+      { id: "first", teeth: "000100000103", inLock: true },
       ...hooks(
           "^233202033313", "203202130313", "^201202030313", "203201030312", "^203202030310",
           "^203200032313", "^203222030313", "^203202030213", "203201030313", "^203202020303",
@@ -77,9 +78,9 @@ export const PUZZLES = {
     rule: { rows: 7, right: "shop27", warnings: 1 },
     shock: { formula: "6d10", type: "radiant", area: "everyone in the shrine who fails DC 18 Dexterity" },
     text: {
-      gm: "The key already in the keyhole does not belong. No. 34 is the outline with that one left in.",
+      gm: "The key in niche 4 does not belong, the one already in the keyhole does. No. 34 is the outline of all seven.",
       inscription: "Unkh urges us to lay everything side by side before we act.",   // shown in a script nobody can read
-      glow: "The snail's shell glows white and hums. Your skin grows warm. Then the light fades.",
+      glow: "The snail's shell glows white and hums. Your skin grows warm. The hum dies down, the light stays.",
       shock: "Dazzling rays burst from the snail's shell in every direction.",
       solved: "The pedestal grinds around. A stone cube corkscrews up out of it."
     }

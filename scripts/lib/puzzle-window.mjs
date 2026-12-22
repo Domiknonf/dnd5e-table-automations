@@ -1,3 +1,7 @@
+const MAX_SCALE = 1.2;       // on a big screen
+const MIN_SCALE = 0.3;
+const ROOM = 0.95;           // of the screen, at most
+
 /**
  * What every puzzle window has in common, whatever the puzzle looks like: the shared
  * state drawn once and then only kept in step, pieces dragged or clicked into place,
@@ -18,7 +22,7 @@ export function definePuzzleWindow(board) {
     static DEFAULT_OPTIONS = {
       id: "ta-puzzle-{id}",
       classes: ["ta-puzzle"],
-      window: { icon: "fa-solid fa-cube", resizable: false },
+      window: { icon: "fa-solid fa-cube", resizable: true },
       position: { width: 470, height: "auto" }
     };
 
@@ -30,7 +34,13 @@ export function definePuzzleWindow(board) {
 
     get title() { return board.puzzle()?.title ?? "Puzzle"; }
 
+    #sizes = null;        // watches the board and the window for changes of size
+    #screen = () => this.fit();
+
     /* ---- for a kind ---- */
+
+    /** How wide the board is drawn, in px before it is scaled. */
+    boardWidth(state) { return 468; }
 
     /** The HTML between the frame and the GM's buttons. */
     boardHTML() { return ""; }
@@ -71,8 +81,16 @@ export function definePuzzleWindow(board) {
     }
 
     _replaceHTML(root, content) {
-      content.replaceChildren(root);
+      const frame = document.createElement("div");
+      frame.className = "ta-pz-frame";
+      frame.append(root);
+      content.replaceChildren(frame);
       this.root = root;
+      this.#sizes?.disconnect();
+      this.#sizes = new ResizeObserver(() => this.fit());
+      this.#sizes.observe(root);
+      this.#sizes.observe(content);
+      window.addEventListener("resize", this.#screen);
       clearTimeout(this.timer);
       this.timer = this.seen = this.held = null;
       this.sync();
@@ -82,7 +100,49 @@ export function definePuzzleWindow(board) {
       super._onClose(options);
       clearTimeout(this.timer);
       this.timer = null;
+      this.#sizes?.disconnect();
+      window.removeEventListener("resize", this.#screen);
       board.closed(this);
+    }
+
+    /**
+     * Scales the board, so that nothing of it is ever cut off: into the window, once the
+     * user has drawn that to a size of their own, else the window to the screen.
+     */
+    fit() {
+      const { root } = this;
+      const frame = root?.parentElement;
+      const content = frame?.parentElement;
+      if (!content?.isConnected || this.minimized) return;
+      const width = this.boardWidth(board.read());
+      root.style.width = `${width}px`;
+      const height = root.offsetHeight;               // the scale does not count in this
+      if (!height || !content.clientWidth) return;
+      const drawn = typeof this.position.height === "number";
+      const chrome = this.element.querySelector(".window-header")?.offsetHeight ?? 0;
+      const scale = Math.max(MIN_SCALE, drawn
+        ? Math.min(content.clientWidth / width, content.clientHeight / height)
+        : Math.min(MAX_SCALE, (window.innerWidth * ROOM) / width, (window.innerHeight * ROOM - chrome) / height));
+      root.style.transform = `scale(${scale})`;
+      frame.style.width = `${Math.floor(width * scale)}px`;
+      frame.style.height = `${Math.floor(height * scale)}px`;
+      const fitted = `${width} ${height} ${scale}`;
+      if (drawn || fitted === this.fitted) return;
+      this.fitted = fitted;
+      const position = { width: Math.ceil(width * scale) + 2, height: "auto" };
+      if (!this.placed) {                             // in the middle, the first time
+        this.placed = true;
+        position.left = Math.max(0, (window.innerWidth - position.width) / 2);
+        position.top = Math.max(0, (window.innerHeight - height * scale - chrome) / 2);
+      }
+      this.setPosition(position);
+    }
+
+    /** The board has another shape now: back to a window that suits it. */
+    refit() {
+      this.fitted = null;
+      this.setPosition({ height: "auto" });
+      this.fit();
     }
 
     /** Draws the current state; plays what happened since the last time. */
@@ -220,8 +280,9 @@ export function ensurePuzzleStyles(css) {
 export const stone = (seed, freq) => `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='240' height='240'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='${freq}' numOctaves='4' seed='${seed}' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .1  0 0 0 0 .1  0 0 0 0 .08  .9 .5 0 0 -.45'/></filter><rect width='240' height='240' filter='url(#n)'/></svg>`)}")`;
 
 export const FRAME_CSS = `
-.ta-puzzle .window-content { padding: 0; overflow: hidden auto; background: #17150f; color: #ddd6c4; }
-.ta-pz { display: flex; flex-direction: column; gap: 10px; padding: 12px; user-select: none; }
+.ta-puzzle .window-content { padding: 0; overflow: hidden; background: #17150f; color: #ddd6c4; }
+.ta-pz-frame { flex: none; margin: auto; overflow: hidden; }
+.ta-pz { display: flex; flex-direction: column; gap: 10px; padding: 12px; box-sizing: border-box; user-select: none; transform-origin: 0 0; }
 .ta-pz-status { min-height: 1.4em; text-align: center; font-style: italic; }
 .ta-pz-gm { display: flex; flex-direction: column; gap: 8px; padding-top: 10px; border-top: 1px solid #4a4433; }
 .ta-pz-row { display: flex; flex-wrap: wrap; gap: 6px; }
