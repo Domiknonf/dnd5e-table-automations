@@ -3,7 +3,7 @@ import { MODULE_ID } from "../const.mjs";
 /**
  * The puzzles of the puzzle board (automations/puzzle-board.mjs), by id. SPOILERS.
  *
- * `kind` is "cubes" (the default) or "keys".
+ * `kind` is "cubes" (the default), "keys", "treasure" or "masks".
  *
  * Cubes: `rule.centre` belongs in the middle slot, each pair in `rule.rivals` straight across
  * the middle from each other (lib/puzzle-rules.mjs). `shock` is the damage the GM can
@@ -15,11 +15,19 @@ import { MODULE_ID } from "../const.mjs";
  * start with their teeth up; a stack only shows its outline with all of them one way. The
  * `stray` key does not belong to the others: the spiral on its bow turns the other way.
  * The `inLock` key hangs in no niche but sticks in the keyhole from the start.
+ *
+ * Treasure: `pieces` are what everyone can pocket in secret; the door opens for whoever is
+ * the only one carrying any.
+ *
+ * Masks: through each of the `pieces` (the masks) one sees light fall on one `limb` of the
+ * statue. Water poured on `rule.right` brings the cube, on any other up to `rule.steam`
+ * steam mephits in all.
  */
 const art = (name) => `modules/${MODULE_ID}/assets/puzzles/${name}.svg`;
 /** The hooks of a workshop, from 1: "^" in front of the teeth is a key that starts teeth up. */
 const hooks = (...keys) => keys.map((key, i) =>
   ({ id: `shop${i + 1}`, name: String(i + 1), teeth: key.replace("^", ""), flipped: key.startsWith("^") }));
+const treasure = (id, name) => ({ id, name, img: art(`treasure-${id}`) });
 const cube = (id, name) => ({ id, name, img: art(id) });
 
 export const PUZZLES = {
@@ -83,6 +91,44 @@ export const PUZZLES = {
       glow: "The snail's shell glows white and hums. Your skin grows warm. The hum dies down, the light stays.",
       shock: "Dazzling rays burst from the snail's shell in every direction.",
       solved: "The pedestal grinds around. A stone cube corkscrews up out of it."
+    }
+  },
+
+  // Chapter 3, area 18B. The light in the door's joints is the owner's.
+  nangnangTreasure: {
+    kind: "treasure",
+    title: "Shrine of Nangnang",
+    statue: art("nangnang"),
+    relief: "modules/dnd5e-table-automations/assets/puzzles/nangnang-relief.webp",
+    pieces: [
+      treasure("coins", "Gold coins"), treasure("crown", "Crown"), treasure("pearls", "String of pearls"), treasure("chalice", "Jeweled chalice"),
+      treasure("amphora", "Amphora"), treasure("armor", "Ornate armor"), treasure("pendant", "Ruby pendant"), treasure("scarab", "Golden scarab")
+    ],
+    text: {
+      gm: "The door opens for the only one in the shrine who carries treasure. Its joints glow as long as exactly one does.",
+      inscription: "Whoever among you is the richest, bring me your gifts.",
+      solved: "The doors swing open."
+    }
+  },
+
+  // Chapter 3, area 12B/12C. Left and right are the statue's own. What is carved here is in
+  // the table's own German and readable, as the owner asked: it is the puzzle itself.
+  wongoMasks: {
+    kind: "masks",
+    title: "Shrine of Wongo",
+    statue: art("wongo"),
+    water: art("waterskin"),
+    pieces: [
+      { id: "lion", name: "Lion", limb: "rightHand", inscription: "Ich habe einen von den Freunden des Ebers gefressen." },
+      { id: "boar", name: "Boar", limb: "leftFoot", inscription: "Der Geier hat Glück, dass er noch lebt." },
+      { id: "zebra", name: "Zebra", limb: "rightFoot", inscription: "Mein einziger Freund ist verhungert." },
+      { id: "vulture", name: "Vulture", limb: "leftHand", inscription: "Einer von den anderen hat keine Freunde." }
+    ],
+    rule: { right: "leftHand", steam: 6 },
+    text: {
+      gm: "The vulture is Wongo's friend: water into the statue's left hand (on the right, seen from the front).",
+      inscription: "Wongos Freund weiß, wohin das Wasser gehört.",
+      voice: "Nimm den Preis und verfluche deine Freunde, oder kämpfe gegen meine Kinder. Was wählst du?"
     }
   }
 };

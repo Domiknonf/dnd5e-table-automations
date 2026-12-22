@@ -551,7 +551,7 @@ instant still show it (rare).
 ## Puzzle board
 
 A window every player sees at the same time, with a puzzle whose pieces everyone can move.
-There are two so far, both from *Tomb of Annihilation* (**spoilers here and in
+There are four so far, all from *Tomb of Annihilation* (**spoilers here and in
 `scripts/lib/puzzles.mjs`**). Each opens from a script macro with one line. Only the GM
 sees the window until **Show to all players**; from then on everyone can move the pieces
 (drag them, or click a piece and then a place) and sees every move.
@@ -602,7 +602,62 @@ whichever the group finds first. Keys go into the keyhole once the statue is the
    the selected tokens: select those who failed the DC 18 Dexterity save first.
 5. The right key brings up the cube.
 
-### Both
+### The chamber of greed (Nangnang's shrine, area 18)
+
+```js
+game.modules.get("dnd5e-table-automations").api.puzzleBoard.open("nangnangTreasure");
+```
+
+This is the door with the relief beside it, for everyone to see. The rest happens on the scene, through two regions
+(see *Regions* below):
+
+- **`treasure`**: whoever steps in gets the treasure on their own screen, with a bag. A click
+  (or dragging) puts something in, another click puts it back. **What is in a bag only its
+  owner and the GM see**; it is kept in the GM's browser and never sent to the other players.
+- **`door`**: whoever steps in steps up to the door. It opens for the only creature that carries
+  any treasure. The GM gets a notification either way, even with the door's window closed.
+
+The door's joints glow as long as exactly one creature carries treasure (a house rule), and go
+dark with the second one. Nobody is named. The GM's window lists who carries what and can put
+it back for them.
+
+### The masks (Wongo's shrine, area 12)
+
+```js
+game.modules.get("dnd5e-table-automations").api.puzzleBoard.open("wongoMasks");
+```
+
+This is the statue, for everyone to see. The masks are four regions on the scene: **`lion`**,
+**`boar`**, **`zebra`** and **`vulture`**. Whoever steps into one looks through that mask, on
+their own screen only: on which hand or foot the light falls, and below it what is carved
+there. The view closes when they step out.
+
+1. **Pour water** (drag it, or click it and then a hand or foot). In a wrong place it turns
+   into 1d3 steam mephits, six at most until a **Reset**; the GM places the tokens.
+2. In the right one the cube appears, and only the one who poured reads what the voice says.
+   Taking the cube brings the curse, and the GM's window lists who last looked through which
+   mask. **Nobody takes it: the su-monsters come** is the GM's button for the other way.
+
+The GM shows the inscription on the statue's base once somebody has searched for it.
+
+### Regions
+
+One script macro per region, with the region's name from above:
+
+```js
+game.modules.get("dnd5e-table-automations").api.puzzleBoard.region("lion", event);
+```
+
+On the region, add the behavior **Execute Macro**, choose the macro, subscribe to **Token
+Enters** and **Token Exits** (the door needs only the first), and leave **Everyone** off. The
+players need no permission for the macro.
+
+The window opens for the player who moved the token. When the GM moves it, it opens for the
+player whose character it is (or who owns it), and for the GM if there is none online, so an
+NPC can look and steal too. Run from the hotbar, the macro opens it for whoever ran it. A GM
+has to be online.
+
+### All of them
 
 The window scales itself to the screen; drawn to another size at its corner, the board fills
 that. The board is kept when it is closed; running the macro again carries on. **Reset** empties it. Closing the GM's window
@@ -612,7 +667,7 @@ Moves need a GM online.
 Another puzzle is another entry in `scripts/lib/puzzles.mjs`, opened by its id:
 `puzzleBoard.open("id")`.
 
-The animals on the cubes and the skulls are adapted from [game-icons.net](https://game-icons.net)
+The animals, treasures and skulls are adapted from [game-icons.net](https://game-icons.net)
 (Lorc, Delapouite and contributors), [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/).
 
 ## Character cleanup (GM)

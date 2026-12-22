@@ -43,13 +43,22 @@ an automation and the helpers in `scripts/lib/`.
   `showIcon: CONST.ACTIVE_EFFECT_SHOW_ICON.ALWAYS` (Foundry 13+).
 - Froghemoth: Shock Susceptibility works end to end in the owner's world (0.2.1).
 
-## Puzzle board (0.23.0, second kind 0.24.0, 50 keys 0.25.0)
+## Puzzle board (0.23.0; keys 0.24.0; treasure and masks 0.26.0)
 
 `automations/puzzle-board.mjs` is the state and the moves, `lib/puzzle-window.mjs` the
 shared window, `lib/puzzle-cubes.mjs` / `lib/puzzle-keys.mjs` what each kind looks like,
 `lib/puzzle-rules.mjs` the judging, `lib/puzzles.mjs` the puzzles (data). State is one world setting whose onChange syncs all
 clients; players' moves go to the active GM by `User#query`. Spoilers in this repo are fine
 with the owner (2026-12-22). Files Foundry must serve go in `assets/` (zipped by release.yml).
+
+`lib/puzzle-treasure.mjs` and `lib/puzzle-masks.mjs` are the shrines where players know
+different things (rules: `lib/puzzle-shrine-rules.mjs`). A world setting reaches every client,
+so who carries treasure lives in a client setting of the GM's browser; `changeBoth`/`tell`
+send each user only their own view by `User#query`. Nothing secret may go into the state or its
+events. What a mask shows is only drawn on the looker's screen. They are played through macros on scene regions (`region(place, event)`, PLACES), as the
+owner asked (2026-12-22): Execute Macro runs on ONE client, picked by the macro's permission and
+not by who moved the token, hence the hand-over by query. The sayings at the masks, on
+Wongo's statue and the voice are readable German; buttons stay English.
 
 The window's first `sync()` runs inside `_replaceHTML`, before Foundry has put the element on
 the page: `setPosition` throws there (live, 0.25.3/0.25.4: the window did not open while the
