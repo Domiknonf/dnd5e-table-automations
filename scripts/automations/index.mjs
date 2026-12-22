@@ -32,6 +32,7 @@ import invisibleAttacks from "./invisible-attacks.mjs";
 import coverByArea from "./cover-by-area.mjs";
 import tokenPartlyVisible from "./token-partly-visible.mjs";
 import quietDoubleDeletes from "./quiet-double-deletes.mjs";
+import puzzleBoard from "./puzzle-board.mjs";
 import characterCleanup from "./character-cleanup.mjs";
 
 export default [
@@ -62,5 +63,6 @@ export default [
   coverByArea,
   tokenPartlyVisible,
   quietDoubleDeletes,
+  puzzleBoard,
   characterCleanup
 ];
