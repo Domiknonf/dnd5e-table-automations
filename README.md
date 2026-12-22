@@ -608,15 +608,18 @@ whichever the group finds first. Keys go into the keyhole once the statue is the
 game.modules.get("dnd5e-table-automations").api.puzzleBoard.open("nangnangTreasure");
 ```
 
-1. Everyone has the same room full of treasure and a bag of their own. A click (or dragging)
-   puts something into the bag, another click puts it back. **What is in a bag only its owner
-   and the GM see.** It is kept in the GM's browser and never sent to the other players.
-2. The door all of them see. Its joints glow as long as exactly one creature carries treasure
-   (a house rule), and go dark with the second one. Nobody is named.
-3. **Step up to the door** is seen by everyone. It opens for the only one who carries any.
+This is the door, for everyone to see. The rest happens on the scene, through two regions
+(see *Regions* below):
 
-The GM's window lists who carries what and can put it back for them; the GM's own bag is for
-an NPC, and it counts like any other.
+- **`treasure`**: whoever steps in gets the treasure on their own screen, with a bag. A click
+  (or dragging) puts something in, another click puts it back. **What is in a bag only its
+  owner and the GM see**; it is kept in the GM's browser and never sent to the other players.
+- **`door`**: whoever steps in steps up to the door. It opens for the only creature that carries
+  any treasure. The GM gets a notification either way, even with the door's window closed.
+
+The door's joints glow as long as exactly one creature carries treasure (a house rule), and go
+dark with the second one. Nobody is named. The GM's window lists who carries what and can put
+it back for them.
 
 ### The masks (Wongo's shrine, area 12)
 
@@ -624,16 +627,35 @@ an NPC, and it counts like any other.
 game.modules.get("dnd5e-table-automations").api.puzzleBoard.open("wongoMasks");
 ```
 
-1. **Look through** a mask: on which hand or foot of the statue the light falls appears only on
-   the screen of whoever looks. Everyone sees who stands at which mask. The GM can look too,
-   unseen.
-2. **Pour water** (drag it, or click it and then a hand or foot). In a wrong place it turns
+This is the statue, for everyone to see. The masks are four regions on the scene: **`lion`**,
+**`boar`**, **`zebra`** and **`vulture`**. Whoever steps into one looks through that mask, on
+their own screen only: on which hand or foot the light falls, and below it what is carved
+there. The view closes when they step out.
+
+1. **Pour water** (drag it, or click it and then a hand or foot). In a wrong place it turns
    into 1d3 steam mephits, six at most until a **Reset**; the GM places the tokens.
-3. In the right one the cube appears, and only the one who poured reads what the voice says.
+2. In the right one the cube appears, and only the one who poured reads what the voice says.
    Taking the cube brings the curse, and the GM's window lists who last looked through which
    mask. **Nobody takes it: the su-monsters come** is the GM's button for the other way.
 
 The GM shows the inscription on the statue's base once somebody has searched for it.
+
+### Regions
+
+One script macro per region, with the region's name from above:
+
+```js
+game.modules.get("dnd5e-table-automations").api.puzzleBoard.region("lion", event);
+```
+
+On the region, add the behavior **Execute Macro**, choose the macro, subscribe to **Token
+Enters** and **Token Exits** (the door needs only the first), and leave **Everyone** off. The
+players need no permission for the macro.
+
+The window opens for the player who moved the token. When the GM moves it, it opens for the
+player whose character it is (or who owns it), and for the GM if there is none online, so an
+NPC can look and steal too. Run from the hotbar, the macro opens it for whoever ran it. A GM
+has to be online.
 
 ### All of them
 
@@ -645,7 +667,7 @@ Moves need a GM online.
 Another puzzle is another entry in `scripts/lib/puzzles.mjs`, opened by its id:
 `puzzleBoard.open("id")`.
 
-The animals, masks, treasures and skulls are adapted from [game-icons.net](https://game-icons.net)
+The animals, treasures and skulls are adapted from [game-icons.net](https://game-icons.net)
 (Lorc, Delapouite and contributors), [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/).
 
 ## Character cleanup (GM)

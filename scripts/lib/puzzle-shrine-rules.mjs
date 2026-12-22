@@ -11,37 +11,40 @@ const next = (state, event) => ({ n: (state.event?.n ?? 0) + 1, ...event });
 
 /**
  * The shared state holds only what everybody can see: `lit`, the light in the door. Who
- * carries what is the secret, `{ [user id]: [piece ids] }`. An event that comes of it names
- * nobody, and when the light does not change there is no event at all.
+ * carries what is the secret, `{ [creature id]: { name, user, pieces } }`, `user` being who
+ * plays it. An event that comes of it names nobody, and when the light does not change there
+ * is no event at all.
  */
 export const freshTreasure = () => ({ lit: false });
 export const treasureFits = (def, state) => typeof state.lit === "boolean";
 
-/** What a user may know: their own bag, or as a GM everyone's. */
-export const treasureView = (bags, { id, isGM }) => (isGM ? bags : { [id]: bags[id] ?? [] });
+/** What a user may know: what their own creatures have, or as a GM everyone's. */
+export const treasureView = (bags, { id, isGM }) =>
+  (isGM ? bags : Object.fromEntries(Object.entries(bags).filter(([, bag]) => bag.user === id)));
 
-export const carriers = (bags) => Object.keys(bags).filter(id => bags[id].length);
+export const carriers = (bags) => Object.keys(bags).filter(id => bags[id].pieces.length);
 
 /**
- * `{ piece, slot: "bag" }` pockets a treasure, `{ piece, slot: null }` puts it back,
- * `{ empty: user id }` puts back all someone has, and `{ door: true }` is a user stepping up
- * to the door. Returns `{ state, secret }`, each only if it changes, or null.
+ * `who` is the creature that acts, `{ id, name }`. `{ piece, slot: "bag" }` pockets a treasure,
+ * `{ piece, slot: null }` puts it back, `{ empty: creature id }` puts back all it has, and
+ * `{ door: true }` is it stepping up to the door. Returns `{ state, secret }`, each only if it
+ * changes, or null.
  */
-export function applyTreasureMove(state, def, { piece, slot = null, empty = null, door = false, user = "", by = "" }, bags) {
-  if (state.solved || !user) return null;
+export function applyTreasureMove(state, def, { piece, slot = null, empty = null, door = false, who, user = "" }, bags) {
+  if (state.solved || (!who?.id && !empty)) return null;
   if (door) {
     const [only, ...others] = carriers(bags);
-    const solved = only === user && !others.length;
-    return { state: { ...state, solved, event: next(state, { kind: solved ? "solved" : "shut", by }) } };
+    const solved = only === who.id && !others.length;
+    return { state: { ...state, solved, event: next(state, { kind: solved ? "solved" : "shut", by: who.name }) } };
   }
   const secret = { ...bags };
   if (empty) {
-    if (!bags[empty]?.length) return null;
-    secret[empty] = [];
+    if (!bags[empty]?.pieces.length) return null;
+    secret[empty] = { ...bags[empty], pieces: [] };
   } else {
-    const bag = bags[user] ?? [];
-    if (!def.pieces.some(p => p.id === piece) || bag.includes(piece) === (slot === "bag")) return null;
-    secret[user] = slot === "bag" ? [...bag, piece] : bag.filter(id => id !== piece);
+    const has = bags[who.id]?.pieces ?? [];
+    if (!def.pieces.some(p => p.id === piece) || has.includes(piece) === (slot === "bag")) return null;
+    secret[who.id] = { name: who.name, user, pieces: slot === "bag" ? [...has, piece] : has.filter(id => id !== piece) };
   }
   const lit = carriers(secret).length === 1;
   return lit === state.lit ? { secret } : { secret, state: { ...state, lit, event: next(state, { kind: lit ? "lit" : "dark" }) } };
@@ -52,28 +55,28 @@ export function applyTreasureMove(state, def, { piece, slot = null, empty = null
 /* -------------------------------------------- */
 
 /**
- * `looking` is who stands at which mask, `last` the last mask each has looked through (for
- * the curse). What one sees there is drawn on their own screen only and never put in here.
+ * `last` is the last mask each creature has looked through, `{ [creature id]: { name, mask } }`
+ * (for the curse). What one sees there is drawn on their own screen only and never put in here.
  * `phase`: "statue", then with the water in the right place "cube", then perhaps "children"
  * (the su-monsters have come), and `solved` once somebody has taken the cube.
  */
 export const LIMBS = { rightHand: "right hand", leftHand: "left hand", rightFoot: "right foot", leftFoot: "left foot" };
 
 export const freshMasks = (def, old) =>
-  ({ looking: {}, last: {}, phase: "statue", steam: 0, pourer: null, cursed: false, inscription: old?.inscription ?? false });
-export const masksFit = (def, state) => typeof state.phase === "string" && !!state.looking && !!state.last;
+  ({ last: {}, phase: "statue", steam: 0, pourer: null, cursed: false, inscription: old?.inscription ?? false });
+export const masksFit = (def, state) => typeof state.phase === "string" && !!state.last;
 
 /**
- * `{ look: mask id or null }` goes to a mask or back, `{ piece: "water", slot: limb }` pours,
- * `{ take: true }` takes the cube. `d3` rolls the mephits. Null for a move that does nothing.
+ * `{ look: mask id, who }` is a creature looking through a mask, `{ piece: "water", slot: limb }`
+ * pours, `{ take: true }` takes the cube. `d3` rolls the mephits. Null for a move that does
+ * nothing.
  */
-export function applyMaskMove(state, def, { look, piece, slot, take = false, user = "", by = "" }, d3 = () => Math.ceil(Math.random() * 3)) {
+export function applyMaskMove(state, def, { look, who, piece, slot, take = false, user = "", by = "" }, d3 = () => Math.ceil(Math.random() * 3)) {
   if (state.solved || !user) return null;
-  if (look !== undefined) {
-    if ((state.looking[user] ?? null) === look || (look !== null && !def.pieces.some(p => p.id === look))) return null;
-    return { ...state, looking: { ...state.looking, [user]: look }, last: look ? { ...state.last, [user]: look } : state.last };
+  if (look) {
+    if (!who?.id || state.last[who.id]?.mask === look || !def.pieces.some(p => p.id === look)) return null;
+    return { ...state, last: { ...state.last, [who.id]: { name: who.name, mask: look } } };
   }
-  if (state.looking[user]) return null;             // one stands in a corridor, not at the statue
   if (take) {
     if (state.phase === "statue") return null;
     const cursed = state.phase === "cube";
@@ -83,4 +86,21 @@ export function applyMaskMove(state, def, { look, piece, slot, take = false, use
   if (slot === def.rule.right) return { ...state, phase: "cube", pourer: user, event: next(state, { kind: "cube", slot, by }) };
   const count = Math.min(d3(), def.rule.steam - state.steam);
   return { ...state, steam: state.steam + count, event: next(state, { kind: "steam", slot, by, count }) };
+}
+
+/* -------------------------------------------- */
+/*  Scene regions                                */
+/* -------------------------------------------- */
+
+/**
+ * On whose screen something opens when a token steps into a region: the player who moved it.
+ * If the GM moved it, the player it belongs to, if they are there, or else the GM. `actor`
+ * is the token's; without a region (a macro from the hotbar) it is whoever ran it.
+ */
+export function audience({ mover, actor, users, self }) {
+  if (!mover) return self;
+  if (!mover.isGM) return mover;
+  const players = users.filter(u => u.active && !u.isGM);
+  return players.find(u => actor && u.character?.id === actor.id)
+    ?? players.find(u => actor?.testUserPermission?.(u, "OWNER")) ?? mover;
 }

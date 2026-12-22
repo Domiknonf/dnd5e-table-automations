@@ -5,15 +5,16 @@ import { playSound } from "./puzzle-sounds.mjs";
 import { stone } from "./puzzle-window.mjs";
 
 /**
- * The puzzle window's third kind: a chamber full of treasure and a door. What one pockets
- * only oneself and the GM can see (board.secret()); the door everybody sees. The heaps look
- * the same to everyone whatever has been taken: there is plenty.
+ * The puzzle window's third kind: a stone door that everybody sees, and apart from it the
+ * chamber full of treasure (defineTreasureView), which opens only for whoever steps up to the
+ * treasure on the scene. What one pockets there only oneself and the GM can see
+ * (board.secret()). The heaps look the same to everyone whatever has been taken: there is
+ * plenty.
  */
 
 export const TREASURE_CSS = `
-.ta-pt { display: flex; gap: 12px; }
-.ta-pt-left { display: flex; flex-direction: column; gap: 12px; width: 440px; }
-.ta-pt-room { flex: 1; display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; align-content: space-evenly; padding: 14px 10px; border-radius: 4px; background-color: #2b2113;
+.ta-pt-left { display: flex; flex-direction: column; gap: 12px; }
+.ta-pt-room { height: 300px; box-sizing: border-box; display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; align-content: space-evenly; padding: 14px 10px; border-radius: 4px; background-color: #2b2113;
   background-image: radial-gradient(circle at 10% 0, rgba(255,176,64,.5), transparent 45%), radial-gradient(circle at 90% 0, rgba(255,176,64,.5), transparent 45%), radial-gradient(ellipse at 50% 100%, rgba(255,205,90,.35), transparent 60%), ${stone(4, "0.04")}; box-shadow: 0 0 0 3px #0b0a07; }
 .ta-pt-item { display: grid; place-items: center; cursor: grab; border-radius: 8px; }
 .ta-pt-item:hover { background: rgba(255,214,110,.16); }
@@ -27,7 +28,7 @@ export const TREASURE_CSS = `
 .ta-pt-bag > div { display: grid; grid-template-columns: repeat(8, 1fr); height: 52px; }
 .ta-pt-bag .ta-pt-item[hidden] { display: none; }
 .ta-pz .ta-pt-bag .ta-pt-item img { width: 46px !important; height: 46px !important; }
-.ta-pt-wall { display: flex; flex-direction: column; align-items: center; gap: 10px; width: 330px; padding: 14px 14px 12px; box-sizing: border-box; border-radius: 4px; color: #1d1a12; background-color: #7d7763; background-image: ${stone(7, "0.05")}, linear-gradient(#968f79, #5f5946); box-shadow: 0 0 0 3px #0b0a07; }
+.ta-pt-wall { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 14px 40px 22px; box-sizing: border-box; border-radius: 4px; color: #1d1a12; background-color: #7d7763; background-image: ${stone(7, "0.05")}, linear-gradient(#968f79, #5f5946); box-shadow: 0 0 0 3px #0b0a07; }
 .ta-pt-wall > p { width: 100%; margin: 0; }
 .ta-pt-wall > p svg { display: block; width: 100%; height: auto; }
 .ta-pt-door { position: relative; width: 264px; height: 300px; overflow: hidden; background: radial-gradient(ellipse at 50% 70%, #55492c, #0a0805 75%); box-shadow: 0 0 0 7px #4b4636, 0 0 0 9px #1c1a12; perspective: 700px; }
@@ -47,8 +48,6 @@ export const TREASURE_CSS = `
 .ta-pz.solved .ta-pt-leaf.l { transform: rotateY(-102deg); }
 .ta-pz.solved .ta-pt-leaf.r { transform: rotateY(102deg); }
 .ta-pz.solved .ta-pt-frog { opacity: 0; }
-.ta-pz .ta-pt-wall button { padding: 6px 16px; font-size: 15px; font-weight: 700; color: #fff; background: #5b4a22; border-color: #e2b65c; }
-.ta-pz.solved .ta-pt-wall button { visibility: hidden; }
 .ta-pz.solved .ta-pt-item { pointer-events: none; }
 .ta-pt-who { display: grid; gap: 4px; }
 .ta-pt-who > div { display: flex; align-items: center; gap: 6px; min-height: 30px; }
@@ -64,25 +63,17 @@ const item = (p, doing, hint) =>
 export const defineTreasureWindow = (Base, board) => class TreasureWindow extends Base {
   static DEFAULT_OPTIONS = {
     window: { icon: "fa-solid fa-gem" },
-    position: { width: 808, height: "auto" }
+    position: { width: 446, height: "auto" }
   };
 
-  boardWidth() { return 806; }
+  boardWidth() { return 444; }
 
   boardHTML(def) {
     return `
-      <div class="ta-pt">
-        <div class="ta-pt-left">
-          <div class="ta-pt-room" data-tray>${def.pieces.map(p => item(p, "pocket", "Take")).join("")}</div>
-          <div class="ta-pt-bag" data-slot="bag"><small>${game.user.isGM ? "A bag for an NPC" : "Your bag. Only you can see it."}</small>
-            <div>${def.pieces.map(p => item(p, "putback", "Put back")).join("")}</div></div>
-        </div>
-        <div class="ta-pt-wall">
-          <p title="Writing you cannot read">${scriptSVG(def.text.inscription, 330)}</p>
-          <div class="ta-pt-door"><div class="ta-pt-foot"></div><div class="ta-pt-cube"><img src="${esc(def.statue)}" alt=""></div>
-            <div class="ta-pt-leaf l">${LEAF}</div><div class="ta-pt-leaf r">${LEAF}</div><img class="ta-pt-frog" src="${esc(def.statue)}" alt="" draggable="false"></div>
-          <button type="button" data-do="door">Step up to the door</button>
-        </div>
+      <div class="ta-pt-wall">
+        <p title="Writing you cannot read">${scriptSVG(def.text.inscription, 330)}</p>
+        <div class="ta-pt-door"><div class="ta-pt-foot"></div><div class="ta-pt-cube"><img src="${esc(def.statue)}" alt=""></div>
+          <div class="ta-pt-leaf l">${LEAF}</div><div class="ta-pt-leaf r">${LEAF}</div><img class="ta-pt-frog" src="${esc(def.statue)}" alt="" draggable="false"></div>
       </div>
       <div class="ta-pz-status" aria-live="polite"></div>`;
   }
@@ -91,46 +82,66 @@ export const defineTreasureWindow = (Base, board) => class TreasureWindow extend
     return `<div class="ta-pk-hint">${esc(def.text.gm)}</div><div class="ta-pt-who"></div>`;
   }
 
-  built(root) {
-    for (const element of root.querySelectorAll(".ta-pt-item")) this.pieces.set(`${element.dataset.do} ${element.dataset.piece}`, element);
-  }
-
-  #bag() { return board.secret()[game.user.id] ?? []; }
-
   draw(state, fresh) {
-    const bag = this.#bag();
-    for (const element of this.root.querySelectorAll(".ta-pt-bag .ta-pt-item")) element.hidden = !bag.includes(element.dataset.piece);
     this.root.classList.toggle("lit", state.lit || !!state.solved);
     this.root.classList.toggle("solved", !!state.solved);
-    if (this.carried !== undefined && bag.length > this.carried) playSound("coin");
-    this.carried = bag.length;
-    if (fresh?.kind === "lit") playSound("hum");
-    if (fresh?.kind === "shut") playSound("place");
-    if (fresh?.kind === "solved") playSound("unlock");
+    const sound = { lit: "hum", shut: "place", solved: "unlock" }[fresh?.kind];
+    if (sound) playSound(sound);
   }
 
   statusText(def, state) {
-    const { kind, by } = state.event ?? {};
-    return state.solved ? `${by} steps up to the door. ${def.text.solved}`
-      : kind === "shut" ? `${by} steps up to the door. It stays shut.` : "";
+    const { kind } = state.event ?? {};
+    return state.solved ? def.text.solved : kind === "shut" ? shut(state) : "";
   }
 
-  drawGM(state) {
+  drawGM() {
     const bags = board.secret();
-    const names = Object.fromEntries(game.users.map(u => [u.id, u.id === game.user.id ? "An NPC (your bag)" : u.name]));
-    const who = carriers(bags);
     const def = board.puzzle();
-    this.root.querySelector(".ta-pt-who").innerHTML = who.map(id => `<div><b>${esc(names[id] ?? "Someone")}</b>
-      ${bags[id].map(piece => def.pieces.find(p => p.id === piece)).filter(Boolean).map(p => `<img src="${esc(p.img)}" alt="${esc(p.name)}" title="${esc(p.name)}">`).join("")}
-      <button type="button" data-do="empty" data-user="${esc(id)}">Put it all back</button></div>`).join("")
+    this.root.querySelector(".ta-pt-who").innerHTML = carriers(bags).map(id => `<div><b>${esc(bags[id].name)}</b>
+      ${bags[id].pieces.map(piece => def.pieces.find(p => p.id === piece)).filter(Boolean).map(p => `<img src="${esc(p.img)}" alt="${esc(p.name)}" title="${esc(p.name)}">`).join("")}
+      <button type="button" data-do="empty" data-who="${esc(id)}">Put it all back</button></div>`).join("")
       || "<div>Nobody carries anything.</div>";
   }
 
   action(button) {
-    const { do: what, piece, user } = button.dataset;
-    if (what === "pocket") return board.move({ piece, slot: "bag" });
-    if (what === "putback") return board.move({ piece, slot: null });
-    if (what === "door") return board.move({ door: true });
-    if (what === "empty" && game.user.isGM) return board.move({ empty: user });
+    if (button.dataset.do === "empty" && game.user.isGM) return board.move({ empty: button.dataset.who });
+  }
+};
+
+const shut = ({ event }) => `${event.by} steps up to the door. It stays shut.`;
+/** What the GM is told, whether or not the door is on the screen. */
+export const doorNotice = (state) => (state.solved ? `${state.event.by} steps up to the door. It opens.` : shut(state));
+
+/** The treasure and one creature's bag. `board.who` is that creature. */
+export const defineTreasureView = (Base, board) => class TreasureView extends Base {
+  static DEFAULT_OPTIONS = {
+    window: { icon: "fa-solid fa-gem" },
+    position: { width: 466, height: "auto" }
+  };
+
+  get gmBar() { return false; }
+  get title() { return "Treasure"; }
+  boardWidth() { return 464; }
+
+  boardHTML(def) {
+    return `<div class="ta-pt-left">
+      <div class="ta-pt-room" data-tray>${def.pieces.map(p => item(p, "pocket", "Take")).join("")}</div>
+      <div class="ta-pt-bag" data-slot="bag"><small>${esc(board.who.name)}'s bag. Only you and the GM see it.</small>
+        <div>${def.pieces.map(p => item(p, "putback", "Put back")).join("")}</div></div></div>`;
+  }
+
+  built(root) {
+    for (const element of root.querySelectorAll(".ta-pt-item")) this.pieces.set(`${element.dataset.do} ${element.dataset.piece}`, element);
+  }
+
+  draw() {
+    const bag = board.secret()[board.who.id]?.pieces ?? [];
+    for (const element of this.root.querySelectorAll(".ta-pt-bag .ta-pt-item")) element.hidden = !bag.includes(element.dataset.piece);
+    if (this.carried !== undefined && bag.length > this.carried) playSound("coin");
+    this.carried = bag.length;
+  }
+
+  action(button) {
+    return board.move({ piece: button.dataset.piece, slot: button.dataset.do === "pocket" ? "bag" : null });
   }
 };

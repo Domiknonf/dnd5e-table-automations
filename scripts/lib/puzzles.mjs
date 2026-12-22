@@ -104,29 +104,30 @@ export const PUZZLES = {
       treasure("amphora", "Amphora"), treasure("armor", "Ornate armor"), treasure("pendant", "Ruby pendant"), treasure("scarab", "Golden scarab")
     ],
     text: {
-      gm: "The door opens for the only one in the shrine who carries treasure. Its joints glow as long as exactly one does. Outside, the treasure turns to tin and clay.",
+      gm: "The door opens for the only one in the shrine who carries treasure. Its joints glow as long as exactly one does.",
       inscription: "Whoever among you is the richest, bring me your gifts.",
       solved: "The doors swing open."
     }
   },
 
-  // Chapter 3, area 12B/12C. Left and right are the statue's own.
+  // Chapter 3, area 12B/12C. Left and right are the statue's own. What is carved here is in
+  // the table's own German and readable, as the owner asked: it is the puzzle itself.
   wongoMasks: {
     kind: "masks",
     title: "Shrine of Wongo",
     statue: art("wongo"),
     water: art("waterskin"),
     pieces: [
-      { id: "lion", name: "Lion", img: art("mask-lion"), limb: "rightHand", inscription: "I ate one of the boar's friends." },
-      { id: "boar", name: "Boar", img: art("mask-boar"), limb: "leftFoot", inscription: "The vulture is lucky to be alive." },
-      { id: "zebra", name: "Zebra", img: art("mask-zebra"), limb: "rightFoot", inscription: "My only friend starved to death." },
-      { id: "vulture", name: "Vulture", img: art("mask-vulture"), limb: "leftHand", inscription: "One of the others has no friends." }
+      { id: "lion", name: "Lion", limb: "rightHand", inscription: "Ich habe einen von den Freunden des Ebers gefressen." },
+      { id: "boar", name: "Boar", limb: "leftFoot", inscription: "Der Geier hat Glück, dass er noch lebt." },
+      { id: "zebra", name: "Zebra", limb: "rightFoot", inscription: "Mein einziger Freund ist verhungert." },
+      { id: "vulture", name: "Vulture", limb: "leftHand", inscription: "Einer von den anderen hat keine Freunde." }
     ],
     rule: { right: "leftHand", steam: 6 },
     text: {
       gm: "The vulture is Wongo's friend: water into the statue's left hand (on the right, seen from the front).",
-      inscription: "Wongo's friend knows where to pour the water.",
-      voice: "Take the prize and curse your friends, or fight my children to claim it. What is your choice?"
+      inscription: "Wongos Freund weiß, wohin das Wasser gehört.",
+      voice: "Nimm den Preis und verfluche deine Freunde, oder kämpfe gegen meine Kinder. Was wählst du?"
     }
   }
 };

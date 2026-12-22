@@ -40,6 +40,9 @@ export function definePuzzleWindow(board) {
 
     /* ---- for a kind ---- */
 
+    /** The GM's row of buttons under the board. */
+    get gmBar() { return game.user.isGM; }
+
     /** How wide the board is drawn, in px before it is scaled. */
     boardWidth(state) { return 468; }
 
@@ -69,7 +72,7 @@ export function definePuzzleWindow(board) {
       const root = document.createElement("div");
       root.className = "ta-pz";
       root.innerHTML = `${this.boardHTML(def)}
-        ${game.user.isGM ? `<div class="ta-pz-gm">${this.gmHTML(def)}
+        ${this.gmBar ? `<div class="ta-pz-gm">${this.gmHTML(def)}
           <div class="ta-pz-row"><button type="button" class="main" data-do="show"></button>
             <button type="button" data-do="hide">Hide from players</button>
             <button type="button" data-do="reset">Reset</button></div>
@@ -157,7 +160,8 @@ export function definePuzzleWindow(board) {
       const fresh = this.seen !== null && !!event && event.n !== this.seen ? event : null;
       this.seen = event?.n ?? 0;
       this.#drawGM(state);
-      this.root.querySelector(".ta-pz-status").textContent = this.statusText(board.puzzle(), state);
+      const status = this.root.querySelector(".ta-pz-status");
+      if (status) status.textContent = this.statusText(board.puzzle(), state);
       this.draw(state, fresh);
     }
 
@@ -181,7 +185,7 @@ export function definePuzzleWindow(board) {
     }
 
     #drawGM(state) {
-      if (!game.user.isGM) return;
+      if (!this.gmBar) return;
       const button = (name) => this.root.querySelector(`[data-do="${name}"]`);
       button("show").textContent = state.show ? "Players see this - show again" : "Show to all players";
       button("show").classList.toggle("on", !!state.show);

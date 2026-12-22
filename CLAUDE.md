@@ -55,7 +55,10 @@ with the owner (2026-12-22). Files Foundry must serve go in `assets/` (zipped by
 different things (rules: `lib/puzzle-shrine-rules.mjs`). A world setting reaches every client,
 so who carries treasure lives in a client setting of the GM's browser; `changeBoth`/`tell`
 send each user only their own view by `User#query`. Nothing secret may go into the state or its
-events. What a mask shows is only drawn on the looker's screen.
+events. What a mask shows is only drawn on the looker's screen. They are played through macros on scene regions (`region(place, event)`, PLACES), as the
+owner asked (2026-12-22): Execute Macro runs on ONE client, picked by the macro's permission and
+not by who moved the token, hence the hand-over by query. The sayings at the masks, on
+Wongo's statue and the voice are readable German; buttons stay English.
 
 The window's first `sync()` runs inside `_replaceHTML`, before Foundry has put the element on
 the page: `setPosition` throws there (live, 0.25.3/0.25.4: the window did not open while the

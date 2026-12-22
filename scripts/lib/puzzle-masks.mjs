@@ -1,13 +1,12 @@
 import { esc } from "./choice-dialog.mjs";
 import { LIMBS } from "./puzzle-shrine-rules.mjs";
-import { scriptSVG } from "./puzzle-script.mjs";
 import { playSound } from "./puzzle-sounds.mjs";
 import { stone } from "./puzzle-window.mjs";
 
 /**
- * The puzzle window's fourth kind: a statue with four cupped limbs, and masks to look at it
- * through. Everybody sees who stands at which mask; the light a mask shows is drawn only on
- * the screen of the one who looks. The GM looks without anybody being told.
+ * The puzzle window's fourth kind: a statue with four cupped limbs that everybody sees, and
+ * apart from it the view through one of the masks (defineMaskView), which opens only for
+ * whoever steps up to that mask on the scene.
  */
 
 const SIZE = { width: 560, height: 540 };
@@ -29,23 +28,13 @@ const statueSVG = (face) => `<svg class="ta-pm-statue" viewBox="0 0 ${SIZE.width
   ${Object.values(CUPS).map(cup).join("")}</svg>`;
 
 /** What a mask looks like from behind: stone with two eyes to look through. */
-const EYES = "M30 240C26 118 58 84 150 84C240 84 262 124 262 250C262 390 240 436 150 436C60 436 34 370 30 240ZM530 240C534 118 502 84 410 84C320 84 298 124 298 250C298 390 320 436 410 436C500 436 526 370 530 240Z";
+const EYES = "M30 230C26 80 58 30 150 30C240 30 262 84 262 240C262 386 240 436 150 436C60 436 34 370 30 230ZM530 230C534 80 502 30 410 30C320 30 298 84 298 240C298 386 320 436 410 436C500 436 526 370 530 230Z";
 const beam = ([x, y]) => `<g><path class="beam" d="M${x - 16} 0H${x + 16}L${x + 34} ${y}A34 9 0 0 1 ${x - 34} ${y}Z" fill="url(#ta-pm-light)"/><ellipse cx="${x}" cy="${y}" rx="36" ry="10" fill="#bfe6ff" class="beam"/></g>`;
 const peepSVG = (limb) => `<svg viewBox="0 0 ${SIZE.width} ${SIZE.height}" aria-hidden="true"><defs>
     <linearGradient id="ta-pm-light" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#5db4ff" stop-opacity=".35"/><stop offset="1" stop-color="#8fd2ff" stop-opacity=".95"/></linearGradient></defs>
   ${beam(CUPS[limb])}<path d="M0 0H560V540H0Z${EYES}" fill="#211e16" fill-rule="evenodd"/><path d="${EYES}" fill="none" stroke="#57513f" stroke-width="7"/></svg>`;
 
 export const MASK_CSS = `
-.ta-pm { display: grid; grid-template-columns: 128px ${SIZE.width}px 128px; gap: 12px; }
-.ta-pm-side { display: flex; flex-direction: column; justify-content: space-around; }
-.ta-pz button.ta-pm-mask { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 3px; width: 128px; min-height: 206px; padding: 10px 6px 6px; color: #f2ead2; background-color: #57523f; background-image: ${stone(6, "0.05")}, linear-gradient(#8b8570, #45402f); border: 2px solid #17140d; border-radius: 46px 46px 26px 26px; white-space: normal; }
-.ta-pz button.ta-pm-mask:hover, .ta-pz button.ta-pm-mask.on { border-color: #e2b65c; box-shadow: 0 0 10px #e2b65c; }
-.ta-pz .ta-pm-mask img { width: 92px !important; height: 92px !important; max-width: none; border: none !important; pointer-events: none; }
-.ta-pm-mask b { font-size: 16px; text-shadow: 0 1px 3px #000; }
-.ta-pm-mask span { padding: 1px 8px; font-size: 12px; background: #5b4a22; border: 1px solid #e2b65c; border-radius: 9px; }
-.ta-pm-mask small { min-height: 15px; font-size: 12px; line-height: 1.2; color: #ffd98a; text-shadow: 0 1px 2px #000; }
-.ta-pz.cursed button.ta-pm-mask { opacity: 1; }
-.ta-pz.cursed .ta-pm-mask img { filter: drop-shadow(0 0 7px #58ff8a) brightness(1.5) hue-rotate(50deg); }
 .ta-pm-scene { position: relative; height: ${SIZE.height}px; overflow: hidden; border-radius: 4px; background-color: #35322a; background-image: ${stone(10, "0.03")}, radial-gradient(ellipse at 50% 45%, #6d6856, #1c1a14 80%); box-shadow: 0 0 0 3px #0b0a07; }
 .ta-pm-scene svg { display: block; }
 .ta-pm-statue { position: absolute; inset: 0; width: 100%; height: 100%; }
@@ -55,8 +44,7 @@ export const MASK_CSS = `
 .ta-pm-limb:focus-visible { outline: 2px solid #e2b65c; }
 .ta-pm-limb i { position: absolute; inset: -70px 0 40px; opacity: 0; pointer-events: none; background: radial-gradient(ellipse at 50% 80%, rgba(255,255,255,.95), transparent 60%); filter: blur(5px); }
 .ta-pm-limb.steam i { animation: ta-pm-steam 2.6s ease-out; }
-.ta-pm-base { position: absolute; left: 160px; bottom: 6px; width: 240px; color: #17140d; }
-.ta-pm-base svg { width: 100%; height: auto; }
+.ta-pm-base { position: absolute; left: 150px; bottom: 9px; width: 260px; text-align: center; font: 700 17px/1.25 Georgia, "Times New Roman", serif; color: #17140d; text-shadow: 0 1px 0 rgba(255,250,220,.35); }
 .ta-pm-cube { position: absolute; left: 246px; top: 12px; width: 68px; height: 68px; box-sizing: border-box; border: 5px solid; border-color: #d6ceb2 #756e58 #5d5745 #bab295; background: #a39b82; border-radius: 4px; box-shadow: 0 0 22px 6px #ffe9a8; animation: ta-pm-cube 1s ease-out; }
 .ta-pz .ta-pm-cube img { width: 100% !important; height: 100% !important; border: none !important; }
 .ta-pz button.ta-pm-take { position: absolute; left: 326px; top: 30px; font-weight: 700; color: #fff; background: #5b4a22; border-color: #e2b65c; }
@@ -64,9 +52,7 @@ export const MASK_CSS = `
 .ta-pm-voice small { display: block; margin-top: 4px; font-size: 12px; font-style: normal; opacity: .8; }
 .ta-pm-peep { position: absolute; inset: 0; }
 .ta-pm-peep .beam { animation: ta-pm-beam 2.4s ease-in-out infinite alternate; }
-.ta-pm-peep p { position: absolute; left: 40px; right: 40px; top: 12px; margin: 0; color: #b9b08f; }
-.ta-pm-peep p svg { width: 100%; height: auto; max-height: 76px; }
-.ta-pz .ta-pm-peep button { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); padding: 6px 18px; font-size: 15px; font-weight: 700; color: #fff; background: #5b4a22; border-color: #e2b65c; }
+.ta-pm-peep p { position: absolute; left: 40px; right: 40px; top: 456px; margin: 0; text-align: center; font: 700 23px/1.25 Georgia, "Times New Roman", serif; color: #d8cfae; text-shadow: 0 -1px 0 #000; }
 .ta-pm-bar { display: flex; align-items: center; justify-content: center; gap: 14px; min-height: 66px; }
 .ta-pm-water { display: flex; align-items: center; gap: 8px; padding: 4px 16px 4px 8px; cursor: grab; font-size: 15px; font-weight: 700; color: #fff; background: #23455c; border: 1px solid #6fc3ff; border-radius: 30px; }
 .ta-pm-water:hover, .ta-pm-water.held { background: #2f617f; box-shadow: 0 0 10px #6fc3ff; }
@@ -83,25 +69,19 @@ export const MASK_CSS = `
 export const defineMaskWindow = (Base, board) => class MaskWindow extends Base {
   static DEFAULT_OPTIONS = {
     window: { icon: "fa-solid fa-masks-theater" },
-    position: { width: 866, height: "auto" }
+    position: { width: 586, height: "auto" }
   };
 
-  boardWidth() { return 864; }
+  boardWidth() { return 584; }
 
   boardHTML(def) {
-    const mask = (p) => `<button type="button" class="ta-pm-mask" data-do="look" data-mask="${esc(p.id)}"><img src="${esc(p.img)}" alt="" draggable="false"><b>${esc(p.name)}</b><span>Look through</span><small></small></button>`;
     return `
-      <div class="ta-pm">
-        <div class="ta-pm-side">${def.pieces.slice(0, 2).map(mask).join("")}</div>
         <div class="ta-pm-scene">${statueSVG(def.statue)}
-          <div class="ta-pm-base" title="Writing you cannot read" hidden>${scriptSVG(def.text.inscription, 330)}</div>
+          <div class="ta-pm-base" hidden>${esc(def.text.inscription)}</div>
           ${Object.entries(CUPS).map(([id, [x, y]]) => `<div class="ta-pm-limb" data-slot="${id}" tabindex="0" title="The statue's ${LIMBS[id]}" style="left:${x}px;top:${y}px"><i></i></div>`).join("")}
           <div class="ta-pm-cube" hidden><img src="${esc(def.statue)}" alt="The cube"></div><button type="button" class="ta-pm-take" data-do="take" hidden>Take the cube</button>
           <div class="ta-pm-voice" hidden>${esc(def.text.voice)}<small></small></div>
-          <div class="ta-pm-peep" hidden></div>
         </div>
-        <div class="ta-pm-side">${def.pieces.slice(2).map(mask).join("")}</div>
-      </div>
       <div class="ta-pm-bar"><div class="ta-pz-status" aria-live="polite"></div></div>`;
   }
 
@@ -122,39 +102,13 @@ export const defineMaskWindow = (Base, board) => class MaskWindow extends Base {
     root.querySelector(".ta-pm-bar").prepend(water);
   }
 
-  peeping;                     // the GM's own look; a player's is in the state
-
-  #mask(state) { return (game.user.isGM ? this.peeping : state.looking[game.user.id]) ?? null; }
-
-  accepts() {
-    const state = board.read();
-    return state.phase === "statue" && !this.#mask(state);
-  }
+  accepts() { return board.read().phase === "statue"; }
 
   draw(state, fresh) {
     const { root } = this;
-    const def = board.puzzle();
-    if (fresh?.kind === "reset") this.peeping = null;
-    const mask = state.solved ? null : this.#mask(state);
-    const there = game.users.filter(u => u.active && !u.isGM);
-    for (const button of root.querySelectorAll(".ta-pm-mask")) {
-      button.classList.toggle("on", button.dataset.mask === mask);
-      button.disabled = !!state.solved;
-      button.querySelector("small").textContent = state.solved ? "" : there.filter(u => state.looking[u.id] === button.dataset.mask).map(u => u.name).join(", ");
-    }
-
-    const peep = root.querySelector(".ta-pm-peep");
-    if ((peep.dataset.mask ?? "") !== (mask ?? "")) {
-      const { limb, inscription } = def.pieces.find(p => p.id === mask) ?? {};
-      peep.dataset.mask = mask ?? "";
-      peep.innerHTML = mask ? `${peepSVG(limb)}<p title="Writing you cannot read">${scriptSVG(inscription, 480)}</p><button type="button" data-do="back">Step back</button>` : "";
-      peep.hidden = !mask;
-      if (mask) this.hold(null);
-    }
-
     const pouring = state.phase === "statue" && !state.solved;
     const water = this.pieces.get("water");
-    water.hidden = !pouring || !!mask;
+    water.hidden = !pouring;
     if (water.hidden && this.held) this.hold(null);
     const cube = state.phase !== "statue" && !state.solved;
     root.querySelector(".ta-pm-cube").hidden = root.querySelector(".ta-pm-take").hidden = !cube;
@@ -163,7 +117,6 @@ export const defineMaskWindow = (Base, board) => class MaskWindow extends Base {
     const voice = root.querySelector(".ta-pm-voice");
     voice.hidden = state.phase !== "cube" || !!state.solved || !(game.user.isGM || state.pourer === game.user.id);
     voice.querySelector("small").textContent = game.user.isGM ? `Only ${game.users.get(state.pourer)?.name ?? "the one who poured"} hears this.` : "Only you hear this.";
-    root.classList.toggle("cursed", !!state.cursed);
     root.classList.toggle("solved", !!state.solved);
 
     if (fresh?.kind === "steam") {
@@ -188,7 +141,7 @@ export const defineMaskWindow = (Base, board) => class MaskWindow extends Base {
   drawGM(state) {
     const { root } = this;
     const def = board.puzzle();
-    const looked = Object.entries(state.last).map(([id, mask]) => `${game.users.get(id)?.name ?? "Someone"} (${def.pieces.find(p => p.id === mask)?.name.toLowerCase()})`).join(", ");
+    const looked = Object.values(state.last).map(({ name, mask }) => `${name} (${def.pieces.find(p => p.id === mask)?.name.toLowerCase()})`).join(", ");
     root.querySelector("[data-looked]").textContent = `${looked ? `Last looked through: ${looked}.` : ""}${
       state.cursed && looked ? " Whoever did in the last hour: DC 15 Constitution, or 24 hours as that animal." : ""} Steam mephits so far: ${state.steam} of ${def.rule.steam} until dawn.`;
     const base = root.querySelector('[data-do="base"]');
@@ -197,16 +150,8 @@ export const defineMaskWindow = (Base, board) => class MaskWindow extends Base {
     root.querySelector('[data-do="children"]').hidden = state.phase !== "cube" || !!state.solved;
   }
 
-  #look(mask) {
-    if (!game.user.isGM) return board.move({ look: mask });
-    this.peeping = mask;
-    this.sync();
-  }
-
   action(button) {
-    const { do: what, mask } = button.dataset;
-    if (what === "look") return this.#look(mask);
-    if (what === "back") return this.#look(null);
+    const what = button.dataset.do;
     if (what === "take") return board.move({ take: true });
     if (!game.user.isGM) return;
     if (what === "base") return board.change(state => ({ ...state, inscription: !state.inscription }));
@@ -214,5 +159,23 @@ export const defineMaskWindow = (Base, board) => class MaskWindow extends Base {
       return board.change(state => (state.phase !== "cube" || state.solved ? null
         : { ...state, phase: "children", event: { n: (state.event?.n ?? 0) + 1, kind: "children" } }));
     }
+  }
+};
+
+/** The view through one mask, `board.mask`. */
+export const defineMaskView = (Base, board) => class MaskView extends Base {
+  static DEFAULT_OPTIONS = {
+    window: { icon: "fa-solid fa-masks-theater" },
+    position: { width: 586, height: "auto" }
+  };
+
+  get gmBar() { return false; }
+  get title() { return `Through the ${board.mask.name.toLowerCase()} mask`; }
+  boardWidth() { return 584; }
+
+  boardHTML(def) {
+    const { limb, inscription } = board.mask;
+    return `<div class="ta-pm-scene">${statueSVG(def.statue)}
+      <div class="ta-pm-peep">${peepSVG(limb)}<p>${esc(inscription)}</p></div></div>`;
   }
 };

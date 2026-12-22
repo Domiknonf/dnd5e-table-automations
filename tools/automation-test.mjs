@@ -2124,13 +2124,13 @@ await test("Puzzle treasure: the door is for the only one who carries any, and t
   const { applyTreasureMove, freshTreasure, treasureView } = await import("../scripts/lib/puzzle-shrine-rules.mjs");
   const def = PUZZLES.nangnangTreasure;
   let state = { ...freshTreasure(), solved: false, event: null }, bags = {};
-  const go = (user, what) => {
-    const result = applyTreasureMove(state, def, { user, by: `name of ${user}`, ...what }, bags);
+  const go = (id, what) => {
+    const result = applyTreasureMove(state, def, { user: `user of ${id}`, who: { id, name: id }, ...what }, bags);
     if (result?.secret) bags = result.secret;
     if (result?.state) state = result.state;
     return result;
   };
-  const take = (user, piece = "crown") => go(user, { piece, slot: "bag" });
+  const take = (id, piece = "crown") => go(id, { piece, slot: "bag" });
   const isPublic = () => assert.ok(!/ann|bob|crown|coins/.test(JSON.stringify(state)), JSON.stringify(state));
 
   go("ann", { door: true });
@@ -2143,7 +2143,7 @@ await test("Puzzle treasure: the door is for the only one who carries any, and t
   take("bob"); isPublic();
   assert.deepEqual([state.lit, state.event.kind], [false, "dark"]);
   assert.equal(take("cat").state, undefined, "a third one: still dark, no event");
-  assert.deepEqual(treasureView(bags, { id: "ann" }), { ann: ["crown", "coins"] });
+  assert.deepEqual(treasureView(bags, { id: "user of ann" }), { ann: { name: "ann", user: "user of ann", pieces: ["crown", "coins"] } });
   assert.deepEqual(Object.keys(treasureView(bags, { id: "gm", isGM: true })), ["ann", "bob", "cat"]);
   go("ann", { door: true });
   assert.equal(state.solved, false);
@@ -2155,7 +2155,7 @@ await test("Puzzle treasure: the door is for the only one who carries any, and t
   go("ann", { door: true });
   assert.equal(state.solved, true);
   assert.equal(take("bob"), null, "nothing moves once solved");
-  assert.equal(applyTreasureMove({ ...state, solved: false }, def, { piece: "sword", slot: "bag", user: "bob" }, {}), null);
+  assert.equal(applyTreasureMove({ ...state, solved: false }, def, { piece: "sword", slot: "bag", who: { id: "bob" } }, {}), null);
 });
 
 await test("Puzzle masks: water, steam, the voice and the curse", async () => {
@@ -2167,13 +2167,14 @@ await test("Puzzle masks: water, steam, the voice and the curse", async () => {
   const start = { ...freshMasks(def), solved: false, event: null };
   const go = (state, what, roll = 3) => applyMaskMove(state, def, { user: "ann", by: "Ann", ...what }, () => roll);
   const pour = (slot) => ({ piece: "water", slot });
+  const who = { id: "Actor.lays", name: "Lays" };
 
-  let s = go(start, { look: "lion" });
-  assert.deepEqual([s.looking.ann, s.last.ann, s.event], ["lion", "lion", null]);
-  assert.equal(go(s, pour("leftHand")), null, "not from the corridor");
-  assert.equal(go(s, { look: "ape" }), null);
-  s = go(go(s, { look: "zebra" }), { look: null });
-  assert.deepEqual([s.looking.ann, s.last.ann], [null, "zebra"], "the last mask counts");
+  let s = go(start, { look: "lion", who });
+  assert.deepEqual([s.last[who.id], s.event], [{ name: "Lays", mask: "lion" }, null], "no event: nobody else is told");
+  assert.equal(go(s, { look: "lion", who }), null);
+  assert.equal(go(s, { look: "ape", who }), null);
+  s = go(s, { look: "zebra", who });
+  assert.equal(s.last[who.id].mask, "zebra", "the last mask counts");
   assert.equal(go(s, { take: true }), null, "no cube yet");
   s = go(s, pour("rightHand"), 2);
   assert.deepEqual([s.event.kind, s.event.count, s.phase], ["steam", 2, "statue"]);
@@ -2186,6 +2187,23 @@ await test("Puzzle masks: water, steam, the voice and the curse", async () => {
   assert.deepEqual([go(s, { take: true }).solved, go(s, { take: true }).cursed], [true, true]);
   const fought = go({ ...s, phase: "children" }, { take: true });
   assert.deepEqual([fought.solved, fought.cursed], [true, false], "no curse once the su-monsters came");
+});
+
+await test("Puzzle regions: a window for the one who moved the token, or whose token the GM moved", async () => {
+  const { audience } = await import("../scripts/lib/puzzle-shrine-rules.mjs");
+  const lays = { id: "Lays", active: true, character: { id: "a1" } };
+  const pyroth = { id: "Pyroth", active: true, character: { id: "a2" } };
+  const gm = { id: "GM", active: true, isGM: true };
+  const users = [gm, pyroth, lays];
+  const actor = (id, owner) => ({ id, testUserPermission: (user) => user === owner });
+  const to = (mover, a, all = users) => audience({ mover, actor: a, users: all, self: gm }).id;
+  assert.equal(to(pyroth, actor("a1", lays)), "Pyroth", "whoever moved it, whoever it is");
+  assert.equal(to(gm, actor("a1", pyroth)), "Lays", "the character of a player comes first");
+  assert.equal(to(gm, actor("a3", pyroth)), "Pyroth", "then an owner");
+  assert.equal(to(gm, actor("npc")), "GM");
+  assert.equal(to(gm, undefined), "GM", "a token without an actor");
+  assert.equal(to(gm, actor("a1", lays), [gm, pyroth, { ...lays, active: false }]), "GM", "the player is not there");
+  assert.equal(to(null), "GM", "from the hotbar");
 });
 
 await test("Puzzle window: its first drawing may not touch the window's position", async () => {
