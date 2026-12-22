@@ -319,8 +319,7 @@ export const defineKeyWindow = (Base, board) => class KeyWindow extends Base {
       : kind === "unmark" ? `${by} puts key ${name} back in question.`
       : kind === "flip" ? `${by} turns a key over.`
       : kind === "lay" ? `${by} moves a key.`
-      : state.chamber ? def.text.intro
-      : def.text.workshop;
+      : "";
   }
 
   drawGM(state) {

@@ -79,8 +79,6 @@ export const PUZZLES = {
     text: {
       gm: "The key already in the keyhole does not belong. No. 34 is the outline with that one left in.",
       inscription: "Unkh urges us to lay everything side by side before we act.",   // shown in a script nobody can read
-      intro: "Six niches, and a snail on a pedestal. A key is already in the keyhole.",
-      workshop: "Fifty keys in the workshop are still whole. They hang on five boards.",
       glow: "The snail's shell glows white and hums. Your skin grows warm. Then the light fades.",
       shock: "Dazzling rays burst from the snail's shell in every direction.",
       solved: "The pedestal grinds around. A stone cube corkscrews up out of it."
