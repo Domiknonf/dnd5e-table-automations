@@ -584,8 +584,10 @@ whichever the group finds first. Keys go into the keyhole once the statue is the
 1. Six niches hold a key each, and one more is in the keyhole already. The GM reveals the
    niches one by one, or **All**. Every key has its own row; keys laid into the same row lie
    exactly over each other and show the outline they make together. Some hang with their
-   teeth up: point at a key and **Turn over** appears on it (a double-click or right-click
-   does the same), and only a stack that lies all one way shows the outline.
+   teeth up: point at a row and **Turn over** appears beside the key (a double-click or
+   right-click does the same), and only a stack that lies all one way shows the outline.
+   A stack has a number for each key: pointing at one shows which key it is, a click puts
+   that key on top, and turning, dragging and the buttons then work on it.
 2. Only six of the seven belong together, and the one in the keyhole is among them; the
    stray one hangs in niche 4. With its teeth down, the snail shell on its bow winds the
    other way. The pedestal hints at it with six carved keys, teeth down, all wound the same
