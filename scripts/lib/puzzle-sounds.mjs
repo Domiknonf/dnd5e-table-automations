@@ -1,5 +1,5 @@
 /**
- * The puzzle board's three sounds, made from filtered noise on the spot so the module
+ * The puzzle board's sounds, made from filtered noise on the spot so the module
  * ships no audio files. They run through Foundry's interface channel when it can be
  * reached (so the player's own volume slider counts); no sound is ever worth an error.
  */
@@ -28,6 +28,30 @@ export const SOUNDS = {
   place(ctx, out) {
     noise(ctx, out, { length: 0.16, freq: 260, gain: 0.9 });
     noise(ctx, out, { length: 0.05, freq: 1800, gain: 0.15 });
+  },
+  /** Iron on iron. */
+  key(ctx, out) {
+    noise(ctx, out, { length: 0.05, freq: 3200, gain: 0.25, type: "bandpass" });
+    noise(ctx, out, { length: 0.12, freq: 2100, gain: 0.2, delay: 0.04, type: "bandpass" });
+  },
+  /** A lock that does not give, then a hum that swells and fades. */
+  glow(ctx, out) {
+    noise(ctx, out, { length: 0.1, freq: 700, gain: 0.5 });
+    noise(ctx, out, { length: 2.4, freq: 180, gain: 0.7, delay: 0.5, attack: 1.4 });
+    noise(ctx, out, { length: 2.2, freq: 900, gain: 0.06, delay: 0.7, attack: 1.4, type: "bandpass" });
+  },
+  /** Rays: the hum breaks loose. */
+  rays(ctx, out) {
+    noise(ctx, out, { length: 0.1, freq: 700, gain: 0.5 });
+    noise(ctx, out, { length: 0.5, freq: 300, gain: 0.6, delay: 0.3, attack: 0.4 });
+    noise(ctx, out, { length: 1.3, freq: 1500, gain: 0.35, delay: 0.7, attack: 0.02, type: "highpass" });
+    noise(ctx, out, { length: 1.4, freq: 150, gain: 0.9, delay: 0.7, attack: 0.02 });
+  },
+  /** The lock gives, the pedestal turns. */
+  unlock(ctx, out) {
+    noise(ctx, out, { length: 0.08, freq: 2600, gain: 0.4, type: "bandpass" });
+    noise(ctx, out, { length: 0.15, freq: 400, gain: 0.8, delay: 0.3 });
+    noise(ctx, out, { length: 2.6, freq: 190, gain: 0.8, delay: 0.7, attack: 0.4 });
   },
   /** Lightning, then the pieces dropping. */
   shock(ctx, out) {

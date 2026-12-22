@@ -1,0 +1,234 @@
+/**
+ * What every puzzle window has in common, whatever the puzzle looks like: the shared
+ * state drawn once and then only kept in step, pieces dragged or clicked into place,
+ * the GM's row of buttons. lib/puzzle-cubes.mjs and lib/puzzle-keys.mjs are the two
+ * kinds there are; each fills in the methods marked "for a kind".
+ *
+ * The window is built once and then only its pieces are moved about (sync): replacing
+ * the HTML would cancel the drag of whoever is holding a piece at that moment.
+ *
+ * In the HTML of a kind: `data-piece` is a piece, `data-slot` a place for one,
+ * `data-tray` where pieces go back to, `data-do` a button.
+ *
+ * `board` is the automation's side: { read, puzzle, change, move, damage, closed }.
+ * A function, not a class: Foundry's classes are not there when this file is loaded.
+ */
+export function definePuzzleWindow(board) {
+  return class PuzzleWindow extends foundry.applications.api.ApplicationV2 {
+    static DEFAULT_OPTIONS = {
+      id: "ta-puzzle-{id}",
+      classes: ["ta-puzzle"],
+      window: { icon: "fa-solid fa-cube", resizable: false },
+      position: { width: 470, height: "auto" }
+    };
+
+    root = null;
+    pieces = new Map();   // id -> element
+    held = null;
+    seen = null;          // number of the last event played; null: the window just opened
+    timer = null;         // an animation is running
+
+    get title() { return board.puzzle()?.title ?? "Puzzle"; }
+
+    /* ---- for a kind ---- */
+
+    /** The HTML between the frame and the GM's buttons. */
+    boardHTML() { return ""; }
+    /** The kind's own GM buttons, above the shared ones. */
+    gmHTML() { return ""; }
+    /** Fill `this.pieces` and whatever else needs elements. */
+    built() {}
+    /** Draw `state`; `fresh` is the event that just happened, if one did. */
+    draw(state, fresh) {}
+    /** The line under the board. */
+    statusText(def, state) { return ""; }
+    /** The kind's own GM buttons, kept in step. */
+    drawGM(state) {}
+    /** A click on a button of the kind. */
+    action(button) {}
+    /** May a piece be dropped here? */
+    accepts(slot) { return true; }
+    /** What `move` gets for this element. */
+    slotId(slot) { return slot.dataset.slot; }
+
+    /* ---- shared ---- */
+
+    async _renderHTML() {
+      const def = board.puzzle();
+      const root = document.createElement("div");
+      root.className = "ta-pz";
+      root.innerHTML = `${this.boardHTML(def)}
+        ${game.user.isGM ? `<div class="ta-pz-gm">${this.gmHTML(def)}
+          <div class="ta-pz-row"><button type="button" class="main" data-do="show"></button>
+            <button type="button" data-do="hide">Hide from players</button>
+            <button type="button" data-do="reset">Reset</button></div>
+          <div class="ta-pz-row"><button type="button" class="main" data-do="damage" hidden></button></div>
+        </div>` : ""}`;
+      this.pieces = new Map();
+      this.built(root, def);
+      this.#listen(root);
+      return root;
+    }
+
+    _replaceHTML(root, content) {
+      content.replaceChildren(root);
+      this.root = root;
+      clearTimeout(this.timer);
+      this.timer = this.seen = this.held = null;
+      this.sync();
+    }
+
+    _onClose(options) {
+      super._onClose(options);
+      clearTimeout(this.timer);
+      this.timer = null;
+      board.closed(this);
+    }
+
+    /** Draws the current state; plays what happened since the last time. */
+    sync() {
+      if (!this.root || this.timer) return;          // an animation ends with a sync
+      const state = board.read();
+      const event = state.event;
+      const fresh = this.seen !== null && !!event && event.n !== this.seen ? event : null;
+      this.seen = event?.n ?? 0;
+      this.#drawGM(state);
+      this.root.querySelector(".ta-pz-status").textContent = this.statusText(board.puzzle(), state);
+      this.draw(state, fresh);
+    }
+
+    /** Runs `after` once the animation is over, then catches up with the state. */
+    animate(ms, after) {
+      this.timer = setTimeout(() => {
+        this.timer = null;
+        after();
+      }, ms);
+    }
+
+    hold(piece) {
+      this.held = piece;
+      for (const [id, element] of this.pieces) element.classList.toggle("held", id === piece);
+      this.root.classList.toggle("holding", !!piece);
+    }
+
+    #put(piece, slot) {
+      this.hold(null);
+      if (piece && !this.timer) board.move({ piece, slot });
+    }
+
+    #drawGM(state) {
+      if (!game.user.isGM) return;
+      const button = (name) => this.root.querySelector(`[data-do="${name}"]`);
+      button("show").textContent = state.show ? "Players see this - show again" : "Show to all players";
+      button("show").classList.toggle("on", !!state.show);
+      button("hide").hidden = !state.show;
+      const shock = board.puzzle()?.shock;
+      button("damage").hidden = !(shock && state.event?.kind === "shock");
+      if (shock) {
+        button("damage").textContent = `Roll ${shock.formula} ${shock.type}${shock.area ? ` (${shock.area})` : ""}`;
+        button("damage").title = "The tokens you have selected take the damage. With none selected it is only rolled.";
+      }
+      this.drawGM(state);
+    }
+
+    #listen(root) {
+      let dragged = null;
+      const pieceOf = (event) => event.target.closest?.("[data-piece][draggable]");
+      const slotOf = (event) => event.target.closest?.("[data-slot]");
+      const trayOf = (event) => event.target.closest?.("[data-tray]");
+      const unmark = () => root.querySelectorAll(".over").forEach(e => e.classList.remove("over"));
+
+      root.addEventListener("dragstart", (event) => {
+        const piece = pieceOf(event);
+        if (!piece || this.timer) return event.preventDefault();
+        event.stopPropagation();
+        dragged = piece.dataset.piece;
+        event.dataTransfer.effectAllowed = "move";
+        event.dataTransfer.setData("text/plain", "");  // nothing the canvas could take for a document
+        piece.classList.add("dragging");
+      });
+      root.addEventListener("dragover", (event) => {
+        const slot = slotOf(event);
+        unmark();
+        if (!dragged || !((slot && this.accepts(slot)) || trayOf(event))) return;
+        event.preventDefault();
+        slot?.classList.add("over");
+      });
+      root.addEventListener("drop", (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        const slot = slotOf(event);
+        if (dragged && slot) this.#put(dragged, this.slotId(slot));
+        else if (dragged && trayOf(event)) this.#put(dragged, null);
+      });
+      root.addEventListener("dragend", () => {
+        dragged = null;
+        unmark();
+        for (const piece of this.pieces.values()) piece.classList.remove("dragging");
+      });
+
+      // Without dragging: click a piece, then a slot (or the tray). Enter does the same.
+      const pick = (event) => {
+        const piece = pieceOf(event);
+        const slot = slotOf(event);
+        // With a piece in hand, a click on another one that lies in a place open to both
+        // means that place (keys are stacked); anywhere else it picks that one up.
+        const onto = this.held && piece && piece.dataset.piece !== this.held && slot && this.accepts(slot);
+        if (piece && !onto) return this.timer ? null : this.hold(this.held === piece.dataset.piece ? null : piece.dataset.piece);
+        if (!this.held) return;
+        if (slot) this.#put(this.held, this.slotId(slot));
+        else if (trayOf(event)) this.#put(this.held, null);
+      };
+      root.addEventListener("click", (event) => {
+        const button = event.target.closest("[data-do]");
+        if (button) this.#click(button);
+        else pick(event);
+      });
+      root.addEventListener("keydown", (event) => {
+        if (event.key !== "Enter" || event.target.closest("button")) return;
+        event.preventDefault();
+        pick(event);
+      });
+    }
+
+    async #click(button) {
+      const shared = {
+        show: () => board.change(state => ({ ...state, show: true, shown: (state.shown ?? 0) + 1 })),
+        hide: () => board.change(state => ({ ...state, show: false })),
+        reset: () => board.reset(),
+        damage: async () => {
+          button.disabled = true;
+          try { await board.damage(); } finally { button.disabled = false; }
+        }
+      }[button.dataset.do];
+      if (!shared) return this.action(button);
+      if (game.user.isGM) return shared();
+    }
+  };
+}
+
+/** The stylesheet of the frame and one per kind, into the page once. */
+export function ensurePuzzleStyles(css) {
+  if (document.getElementById("ta-puzzle-styles")) return;
+  const style = document.createElement("style");
+  style.id = "ta-puzzle-styles";
+  style.textContent = css;
+  document.head.append(style);
+}
+
+/** Weathered stone as a CSS background image. */
+export const stone = (seed, freq) => `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='240' height='240'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='${freq}' numOctaves='4' seed='${seed}' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .1  0 0 0 0 .1  0 0 0 0 .08  .9 .5 0 0 -.45'/></filter><rect width='240' height='240' filter='url(#n)'/></svg>`)}")`;
+
+export const FRAME_CSS = `
+.ta-puzzle .window-content { padding: 0; overflow: hidden auto; background: #17150f; color: #ddd6c4; }
+.ta-pz { display: flex; flex-direction: column; gap: 10px; padding: 12px; user-select: none; }
+.ta-pz-status { min-height: 1.4em; text-align: center; font-style: italic; }
+.ta-pz-gm { display: flex; flex-direction: column; gap: 8px; padding-top: 10px; border-top: 1px solid #4a4433; }
+.ta-pz-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.ta-pz button { width: auto; height: auto; min-height: 28px; margin: 0; padding: 3px 9px; line-height: 1.3; color: #ddd6c4; background: #2c271b; border: 1px solid #5d5641; }
+.ta-pz button:hover { border-color: #e2b65c; }
+.ta-pz button:disabled { opacity: .45; }
+.ta-pz button.on { background: #5b4a22; border-color: #e2b65c; color: #fff; }
+.ta-pz button.main { flex: 1; font-weight: 700; }
+.ta-pz [hidden] { display: none; }
+`;
