@@ -7,8 +7,9 @@ an automation and the helpers in `scripts/lib/`.
 
 ## The table this runs at
 
-- Foundry 14.371, dnd5e 6.1.2, **Midi QoL** (applies damage automatically), DAE,
-  Times Up, Automated Animations. The owner is the GM, plays on Windows 11.
+- Main world: Foundry 13, dnd5e 5.3 (a separate v14 test world exists), **Midi QoL**
+  (applies damage automatically), DAE, Times Up, Automated Animations. The owner is the
+  GM, plays on Windows 11.
 - The owner writes German; code, comments, README and in-game text are English.
 - The GM wants reminders **on the HUD's bar, not in chat** (no whispers).
 
@@ -57,9 +58,9 @@ module may READ that (Flurry of Blows does, for Hand of Healing), never write it
 The owner wants: the HUD stays a HUD (display, action counting); rules and automations
 live here. The HUD's own automations (Fungal Infestation, Dark One's Blessing, Symbiotic
 Entity, Wild Companion, Wild Shape uses, Action Surge) moved here with 0.3.0 / HUD 1.23.0.
-Action Surge talks to the HUD through `flags[HUD].pools = { action: 1 }`. Planned: make
-this module selectable as a source in CPR's Medkit (CPR 1.5.x reads any compendium listed
-in its "Additional Compendiums" setting).
+Action Surge talks to the HUD through `flags[HUD].pools = { action: 1 }`. The
+compendium `ta-class-features` is selectable as a source in CPR's Medkit (CPR 1.5.x reads
+any compendium listed in its "Additional Compendiums" setting).
 
 ## Checks
 
