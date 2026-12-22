@@ -64,7 +64,6 @@ export const KEY_CSS = `
 .ta-pk-frieze { padding: 7px 10px 6px; text-align: center; color: #1d1a12; background-color: #7d7763; background-image: ${stone(7, "0.05")}, linear-gradient(#968f79, #6d6752); border-top: 2px solid #35311f; }
 .ta-pk-frieze div { display: flex; justify-content: space-evenly; }
 .ta-pk-frieze svg { display: block; filter: drop-shadow(0 1px 0 rgba(255,255,255,.35)); }
-.ta-pk-frieze p { margin: 4px 0 0; font: 700 15px/1.3 Georgia, serif; text-wrap: balance; text-shadow: 0 1px 0 rgba(255,255,255,.35); }
 .ta-pk { display: flex; gap: 12px; }
 .ta-pk-left { display: flex; flex-direction: column; gap: 12px; width: ${COLUMN}px; }
 .ta-pk-rows, .ta-pk-shelf { border-radius: 4px; padding: 8px; }
@@ -151,7 +150,7 @@ export const defineKeyWindow = (Base, board) => class KeyWindow extends Base {
               <div class="ta-pk-in" hidden><button type="button" class="on" data-do="turn">Turn the key</button><button type="button" data-do="flip">Turn over</button><button type="button" data-do="takeout">Take out</button></div></div>
             <div class="ta-pk-shell"><img class="ta-pk-statue" src="${esc(def.statue)}" alt="" draggable="false"><img class="ta-pk-cube" src="${esc(def.statue)}" alt="" draggable="false"><div class="ta-pk-hole"></div></div>
           </div>
-          <div class="ta-pk-frieze"><div title="${carved} keys, carved into the stone">${carvedKey.repeat(carved)}</div>${def.text.inscription ? `<p>${esc(def.text.inscription)}</p>` : ""}</div></div>
+          <div class="ta-pk-frieze"><div title="${carved} keys, carved into the stone">${carvedKey.repeat(carved)}</div></div></div>
         </div>
         <div class="ta-pk-shelf" data-tray hidden>
           <div class="ta-pk-tabs">${Array.from({ length: boardCount(def) }, (_, n) => `<button type="button" data-do="board" data-board="${n}"></button>`).join("")}</div>

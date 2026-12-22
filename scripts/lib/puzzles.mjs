@@ -78,7 +78,6 @@ export const PUZZLES = {
     shock: { formula: "6d10", type: "radiant", area: "everyone in the shrine who fails DC 18 Dexterity" },
     text: {
       gm: "The key already in the keyhole does not belong. No. 34 is the outline with that one left in.",
-      inscription: "Unkh urges us to lay everything side by side before we act.",
       intro: "Six niches, and a snail on a pedestal. A key is already in the keyhole.",
       workshop: "Fifty keys in the workshop are still whole. They hang on five boards.",
       glow: "The snail's shell glows white and hums. Your skin grows warm. Then the light fades.",

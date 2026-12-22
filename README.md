@@ -589,7 +589,7 @@ whichever the group finds first. Keys go into the keyhole once the statue is the
 2. A seventh key is already in the keyhole, and it is the wrong one: take it out to try
    another. With its teeth down, the snail shell on its bow winds the other way than those
    of the six. The pedestal hints at it with six carved keys, teeth down, all wound the
-   same way, over the shrine's inscription.
+   same way.
 3. The workshop has fifty keys, on five boards of ten, partly upside down. Everyone leafs
    through the boards on their own, and each tab shows who is looking at it, so the group
    can split up. A click on a key's number rules it out, or back in, for everyone. Exactly
