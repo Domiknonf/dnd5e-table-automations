@@ -14,7 +14,8 @@ const ROOM = 0.95;           // of the screen, at most
  * In the HTML of a kind: `data-piece` is a piece, `data-slot` a place for one,
  * `data-tray` where pieces go back to, `data-do` a button.
  *
- * `board` is the automation's side: { read, puzzle, change, move, damage, closed }.
+ * `board` is the automation's side: { read, puzzle, change, move, damage, closed, secret,
+ * changeBoth }.
  * A function, not a class: Foundry's classes are not there when this file is loaded.
  */
 export function definePuzzleWindow(board) {
@@ -250,7 +251,9 @@ export function definePuzzleWindow(board) {
       root.addEventListener("keydown", (event) => {
         if (event.key !== "Enter" || event.target.closest("button")) return;
         event.preventDefault();
-        pick(event);
+        const button = event.target.closest("[data-do]");
+        if (button) this.#click(button);
+        else pick(event);
       });
     }
 

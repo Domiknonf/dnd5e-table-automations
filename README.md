@@ -551,7 +551,7 @@ instant still show it (rare).
 ## Puzzle board
 
 A window every player sees at the same time, with a puzzle whose pieces everyone can move.
-There are two so far, both from *Tomb of Annihilation* (**spoilers here and in
+There are four so far, all from *Tomb of Annihilation* (**spoilers here and in
 `scripts/lib/puzzles.mjs`**). Each opens from a script macro with one line. Only the GM
 sees the window until **Show to all players**; from then on everyone can move the pieces
 (drag them, or click a piece and then a place) and sees every move.
@@ -602,7 +602,40 @@ whichever the group finds first. Keys go into the keyhole once the statue is the
    the selected tokens: select those who failed the DC 18 Dexterity save first.
 5. The right key brings up the cube.
 
-### Both
+### The chamber of greed (Nangnang's shrine, area 18)
+
+```js
+game.modules.get("dnd5e-table-automations").api.puzzleBoard.open("nangnangTreasure");
+```
+
+1. Everyone has the same room full of treasure and a bag of their own. A click (or dragging)
+   puts something into the bag, another click puts it back. **What is in a bag only its owner
+   and the GM see.** It is kept in the GM's browser and never sent to the other players.
+2. The door all of them see. Its joints glow as long as exactly one creature carries treasure
+   (a house rule), and go dark with the second one. Nobody is named.
+3. **Step up to the door** is seen by everyone. It opens for the only one who carries any.
+
+The GM's window lists who carries what and can put it back for them; the GM's own bag is for
+an NPC, and it counts like any other.
+
+### The masks (Wongo's shrine, area 12)
+
+```js
+game.modules.get("dnd5e-table-automations").api.puzzleBoard.open("wongoMasks");
+```
+
+1. **Look through** a mask: on which hand or foot of the statue the light falls appears only on
+   the screen of whoever looks. Everyone sees who stands at which mask. The GM can look too,
+   unseen.
+2. **Pour water** (drag it, or click it and then a hand or foot). In a wrong place it turns
+   into 1d3 steam mephits, six at most until a **Reset**; the GM places the tokens.
+3. In the right one the cube appears, and only the one who poured reads what the voice says.
+   Taking the cube brings the curse, and the GM's window lists who last looked through which
+   mask. **Nobody takes it: the su-monsters come** is the GM's button for the other way.
+
+The GM shows the inscription on the statue's base once somebody has searched for it.
+
+### All of them
 
 The window scales itself to the screen; drawn to another size at its corner, the board fills
 that. The board is kept when it is closed; running the macro again carries on. **Reset** empties it. Closing the GM's window
@@ -612,7 +645,7 @@ Moves need a GM online.
 Another puzzle is another entry in `scripts/lib/puzzles.mjs`, opened by its id:
 `puzzleBoard.open("id")`.
 
-The animals on the cubes and the skulls are adapted from [game-icons.net](https://game-icons.net)
+The animals, masks, treasures and skulls are adapted from [game-icons.net](https://game-icons.net)
 (Lorc, Delapouite and contributors), [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/).
 
 ## Character cleanup (GM)

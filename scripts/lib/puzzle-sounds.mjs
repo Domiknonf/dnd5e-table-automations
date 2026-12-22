@@ -40,6 +40,27 @@ export const SOUNDS = {
     noise(ctx, out, { length: 2.4, freq: 180, gain: 0.7, delay: 0.5, attack: 1.4 });
     noise(ctx, out, { length: 2.2, freq: 900, gain: 0.06, delay: 0.7, attack: 1.4, type: "bandpass" });
   },
+  /** Something small and golden into a bag. */
+  coin(ctx, out) {
+    for (const delay of [0, 0.05, 0.12]) noise(ctx, out, { length: 0.06, freq: 5200, gain: 0.12, delay, type: "bandpass" });
+  },
+  /** A light that comes. */
+  hum(ctx, out) {
+    noise(ctx, out, { length: 1.6, freq: 200, gain: 0.5, attack: 0.7 });
+    noise(ctx, out, { length: 1.4, freq: 1100, gain: 0.05, delay: 0.1, attack: 0.7, type: "bandpass" });
+  },
+  /** Water on hot stone. */
+  steam(ctx, out) {
+    noise(ctx, out, { length: 0.3, freq: 900, gain: 0.3 });
+    noise(ctx, out, { length: 2, freq: 3000, gain: 0.3, delay: 0.15, attack: 0.05, type: "highpass" });
+  },
+  /** Portcullises. */
+  slam(ctx, out) {
+    for (const delay of [0, 0.07, 0.16, 0.21]) {
+      noise(ctx, out, { length: 0.5, freq: 220, gain: 0.9, delay });
+      noise(ctx, out, { length: 0.15, freq: 2400, gain: 0.25, delay, type: "bandpass" });
+    }
+  },
   /** Rays: the hum breaks loose. */
   rays(ctx, out) {
     noise(ctx, out, { length: 0.1, freq: 700, gain: 0.5 });

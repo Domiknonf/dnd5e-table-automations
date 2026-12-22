@@ -2,9 +2,12 @@ import { MODULE_ID } from "../const.mjs";
 import { esc } from "../lib/choice-dialog.mjs";
 import { PUZZLES } from "../lib/puzzles.mjs";
 import { applyKeyMove, applyMove, freshKeys, freshSlots, keysFit } from "../lib/puzzle-rules.mjs";
+import { applyMaskMove, applyTreasureMove, freshMasks, freshTreasure, masksFit, treasureFits, treasureView } from "../lib/puzzle-shrine-rules.mjs";
 import { definePuzzleWindow, ensurePuzzleStyles, FRAME_CSS } from "../lib/puzzle-window.mjs";
 import { CUBE_CSS, defineCubeWindow } from "../lib/puzzle-cubes.mjs";
 import { KEY_CSS, defineKeyWindow } from "../lib/puzzle-keys.mjs";
+import { TREASURE_CSS, defineTreasureWindow } from "../lib/puzzle-treasure.mjs";
+import { MASK_CSS, defineMaskWindow } from "../lib/puzzle-masks.mjs";
 
 /**
  * Puzzle board: a window every player sees at once, with pieces to move about in it.
@@ -17,36 +20,52 @@ import { KEY_CSS, defineKeyWindow } from "../lib/puzzle-keys.mjs";
  *
  * A player's move is a query to the active GM's client, which judges it and writes the
  * new state. Moves are taken one after the other, so two players cannot fill one slot.
+ *
+ * What only some may know (a kind with a `view`) never goes into STATE, which every client
+ * receives: it stays in the GM's browser (SECRETS), and each user is sent their own view.
  */
 
 const ID = "puzzleBoard";
 const STATE = "puzzleBoardState";
 const QUERY = `${MODULE_ID}.puzzleBoardMove`;
+const SECRETS = "puzzleBoardSecrets";
+const VIEW_QUERY = `${MODULE_ID}.puzzleBoardView`;
 const QUERY_TIMEOUT = 10_000;
 
 /** How a puzzle starts, whether a stored state still fits it, what a move makes of it, and its window. */
 const KINDS = {
   cubes: { fresh: freshSlots, fits: () => true, move: (state, def, what) => applyMove(state, def.rule, what), define: defineCubeWindow },
-  keys: { fresh: freshKeys, fits: keysFit, move: applyKeyMove, define: defineKeyWindow }
+  keys: { fresh: freshKeys, fits: keysFit, move: applyKeyMove, define: defineKeyWindow },
+  masks: { fresh: freshMasks, fits: masksFit, move: applyMaskMove, define: defineMaskWindow },
+  // `move` gets the secret as well and returns what changed of the two: { state, secret }.
+  treasure: { fresh: freshTreasure, fits: treasureFits, move: applyTreasureMove, view: treasureView, define: defineTreasureWindow }
 };
 
 let app = null;
 const classes = {};
 let queue = Promise.resolve();
 let shownCount = null;
+let mine = {};                                      // this user's view of the secret, by puzzle
 
 const read = () => game.settings.get(MODULE_ID, STATE) ?? {};
 const write = (state) => game.settings.set(MODULE_ID, STATE, state);
 const puzzle = () => PUZZLES[read().id];
+const secretOf = (id) => game.settings.get(MODULE_ID, SECRETS)?.[id] ?? {};
 const kindOf = (def) => KINDS[def.kind ?? "cubes"];
 
 /** What the windows work with. */
 const board = {
   read, puzzle, change, move: requestMove, damage: rollShock,
-  reset: () => change(state => ({
-    ...state, ...kindOf(puzzle()).fresh(puzzle(), state), solved: false,
-    event: { n: (state.event?.n ?? 0) + 1, kind: "reset" }
+  reset: () => changeBoth((state) => ({
+    state: {
+      ...state, ...kindOf(puzzle()).fresh(puzzle(), state), solved: false,
+      event: { n: (state.event?.n ?? 0) + 1, kind: "reset" }
+    },
+    secret: {}
   })),
+  changeBoth,
+  /** What this user may know of the puzzle's secret; the active GM knows all of it. */
+  secret: () => (game.user.isActiveGM ? secretOf(read().id) : mine[read().id] ?? {}),
   closed(which) {
     if (app !== which) return;                      // already replaced by another puzzle's
     app = null;
@@ -63,7 +82,9 @@ export default {
   register(ctx) {
     const changed = ctx.guard(onChange);
     game.settings.register(MODULE_ID, STATE, { scope: "world", config: false, type: Object, default: {}, onChange: () => changed() });
+    game.settings.register(MODULE_ID, SECRETS, { scope: "client", config: false, type: Object, default: {} });
     CONFIG.queries[QUERY] = ctx.guard(move);
+    CONFIG.queries[VIEW_QUERY] = ctx.guard(learn);
     // A player who joins or reloads while the board is up gets it too.
     ctx.on("ready", onChange);
   },
@@ -89,6 +110,7 @@ async function openBoard(id = Object.keys(PUZZLES)[0]) {
   if (old.id !== id || !kindOf(def).fits(def, old)) {
     if (old.id && old.id !== id) kept[old.id] = old;
     if (kept[id] && !kindOf(def).fits(def, kept[id])) delete kept[id];
+    if (!kept[id]) await saveSecret(id, {});
     await write({
       solved: false, event: null, ...kindOf(def).fresh(def), ...kept[id],
       id, show: false, shown: old.shown ?? 0, kept
@@ -109,8 +131,55 @@ function change(fn) {
   return next;
 }
 
+/** The same for state and secret: `fn(state, secret)` returns the parts that change, or null. */
+function changeBoth(fn) {
+  const next = queue.then(async () => {
+    const { id } = read();
+    const before = secretOf(id);
+    const { state, secret } = fn(foundry.utils.deepClone(read()), foundry.utils.deepClone(before)) ?? {};
+    // The secret first: whoever acted has their own view before all see what comes of it.
+    if (secret && kindOf(PUZZLES[id]).view) {
+      await saveSecret(id, secret);
+      tell(id, before, secret);
+    }
+    if (state) await write(state);
+    return !!(state || secret);
+  });
+  queue = next.catch(() => {});
+  return next;
+}
+
+const saveSecret = (id, secret) =>
+  game.settings.set(MODULE_ID, SECRETS, { ...game.settings.get(MODULE_ID, SECRETS), [id]: secret });
+
+const viewOf = (id, user, secret = secretOf(id)) => kindOf(PUZZLES[id]).view(secret, user);
+
+/** Sends their new view to those, and only those, for whom something changed. */
+function tell(id, before, secret) {
+  for (const user of game.users.filter(u => u.active)) {
+    const view = viewOf(id, user, secret);
+    if (user.id === game.user.id) app?.sync();
+    else if (JSON.stringify(view) !== JSON.stringify(viewOf(id, user, before))) {
+      user.query(VIEW_QUERY, { id, view }, { timeout: QUERY_TIMEOUT })
+        .catch(err => console.warn(`${MODULE_ID} | puzzle board: ${user.name} was not told`, err));
+    }
+  }
+}
+
+/** CONFIG.queries handler on everyone else's client. */
+function learn({ id, view }) {
+  mine = { ...mine, [id]: view };
+  app?.sync();
+  return true;
+}
+
 /** CONFIG.queries handler on the active GM's client, and the GM's own moves. */
 function move({ id, ...request }) {
+  if (!PUZZLES[id]) return null;
+  if (request.ask) return viewOf(id, game.users.get(request.user));
+  if (kindOf(PUZZLES[id]).view) {
+    return changeBoth((state, secret) => (state.id === id ? kindOf(PUZZLES[id]).move(state, PUZZLES[id], request, secret) : null));
+  }
   return change(state => (state.id === id ? kindOf(PUZZLES[id]).move(state, PUZZLES[id], request) : null));
 }
 
@@ -166,12 +235,14 @@ async function openWindow() {
     await old.close({ animate: false });
   }
   if (!app) {
-    ensurePuzzleStyles(FRAME_CSS + CUBE_CSS + KEY_CSS);
+    ensurePuzzleStyles(FRAME_CSS + CUBE_CSS + KEY_CSS + MASK_CSS + TREASURE_CSS);
     classes.base ??= definePuzzleWindow(board);
     const kind = kindOf(PUZZLES[id]);
     const Window = classes[PUZZLES[id].kind ?? "cubes"] ??= kind.define(classes.base, board);
     app = new Window();
     app.puzzleId = id;
+    // Someone who closed the window or reloaded still has what they had.
+    if (kind.view && !game.user.isActiveGM) requestMove({ ask: true }).then(view => view && learn({ id, view }));
   }
   const window = app;
   await window.render({ force: true });
