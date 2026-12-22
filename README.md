@@ -580,8 +580,8 @@ game.modules.get("dnd5e-table-automations").api.puzzleBoard.open("unkhKeys");
 
 1. The players see seven keys from the niches, each in its own row. Keys laid into the
    same row lie exactly over each other and show the outline they make together. Some hang
-   with their teeth up: **Turn key over** (or a double-click or right-click on the key)
-   turns one, and only a stack that lies all one way shows the outline.
+   with their teeth up: point at a key and **Turn over** appears on it (a double-click or
+   right-click does the same), and only a stack that lies all one way shows the outline.
 2. Only six of the seven belong together. With all teeth down, the snail shell on the
    seventh key's bow winds the other way. Say it when you describe the statue: six keys are
    carved on its shell, all wound the same way.
@@ -591,7 +591,8 @@ game.modules.get("dnd5e-table-automations").api.puzzleBoard.open("unkhKeys");
    on a key's number rules it out, or back in, for everyone. Exactly one key has the
    outline of the six, and another has the outline with the seventh left in (the GM's
    window says which).
-4. A key goes into the keyhole, and **Turn the key** tries it. The first wrong key only
+4. **Into the keyhole** on the key, or dragging it there, puts it in, and **Turn the key**
+   tries it. The first wrong key only
    makes the shell glow (a house rule; `warnings` in the puzzle's data). Every one after
    that fires the rays, and the GM gets a button that rolls 6d10 radiant and applies it to
    the selected tokens: select those who failed the DC 18 Dexterity save first.
