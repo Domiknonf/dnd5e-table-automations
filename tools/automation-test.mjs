@@ -2038,13 +2038,13 @@ await test("Puzzle keys: stacking, ruling out, the keyhole, one warning and then
   const { applyKeyMove, freshKeys, keysFit, nicheKeys, reveal, showParts } = await import(pathToFileURL(path.resolve("scripts/lib/puzzle-rules.mjs")).href);
   const def = PUZZLES.unkhKeys;
   const go = (state, move) => applyKeyMove(state, def, move);
-  const all = nicheKeys(def).filter(p => !p.stray).map(p => p.id);
+  const all = nicheKeys(def).filter(p => !p.inLock).map(p => p.id);
   const fresh = { ...freshKeys(def), solved: false, event: null };
-  assert.equal(fresh.at.stray, "lock", "the wrong key is in the keyhole already");
-  assert.equal(go(fresh, { piece: "stray", slot: null }).at.stray, "row6", "taken out: the spare row");
+  assert.equal(fresh.at.first, "lock", "one of the six is in the keyhole already");
+  assert.equal(go(fresh, { piece: "first", slot: null }).at.first, "row6", "taken out: the spare row");
   const first = go(fresh, { turn: true });
-  assert.deepEqual([first.event.kind, first.at.stray, first.wrong], ["glow", "row6", 1]);
-  const start = { ...fresh, found: all, at: { ...fresh.at, stray: "row6" } };
+  assert.deepEqual([first.event.kind, first.at.first, first.wrong], ["glow", "row6", 1]);
+  const start = { ...fresh, found: all, at: { ...fresh.at, first: "row6" } };
 
   let s = go(start, { piece: "niche3", slot: "row0" });
   assert.equal(s.at.niche3, "row0");

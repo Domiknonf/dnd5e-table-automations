@@ -66,8 +66,8 @@ export function applyMove(state, rule, { piece, slot = null, by = "" }) {
  * user has in front of them (by user id): both only help the players divide the search.
  *
  * `chamber` (the niches and the statue) and `workshop` are the parts on show, `found` the
- * niches' keys that the players can see: the GM reveals them one by one. The stray key
- * hangs in no niche: it sticks in the keyhole from the start, and has a spare row.
+ * niches' keys that the players can see: the GM reveals them one by one. The `inLock`
+ * key hangs in no niche: it sticks in the keyhole from the start, and has a spare row.
  */
 export const isShopKey = (id) => id.startsWith("shop");
 export const nicheKeys = (def) => def.pieces.filter(p => !isShopKey(p.id));
@@ -80,7 +80,7 @@ export const boardCount = (def) => Math.ceil(shopKeys(def).length / BOARD);
 const keyHome = (def, id) => (isShopKey(id) ? "shelf" : `row${nicheKeys(def).findIndex(p => p.id === id)}`);
 
 export const freshKeys = (def, old) => ({
-  at: Object.fromEntries(def.pieces.map(p => [p.id, p.stray ? "lock" : keyHome(def, p.id)])),
+  at: Object.fromEntries(def.pieces.map(p => [p.id, p.inLock ? "lock" : keyHome(def, p.id)])),
   order: def.pieces.map(p => p.id),                   // last: on top of its row
   flipped: Object.fromEntries(def.pieces.map(p => [p.id, !!p.flipped])),
   chamber: old?.chamber ?? true,
@@ -96,12 +96,12 @@ export const keysFit = (def, state) =>
   Array.isArray(state.out) && Array.isArray(state.found) && state.order?.length === def.pieces.length && def.pieces.every(p => p.id in state.at);
 
 /** Can the players see this key? */
-export const isShown = (state, { id, stray }) => (isShopKey(id) ? !!state.workshop : state.chamber && (!!stray || state.found.includes(id)));
+export const isShown = (state, { id, inLock }) => (isShopKey(id) ? !!state.workshop : state.chamber && (!!inLock || state.found.includes(id)));
 
 /** The state with these keys revealed, or hidden again in their own rows. */
 export function reveal(state, def, ids, on) {
   if (state.solved) return null;
-  const found = nicheKeys(def).filter(p => !p.stray).map(p => p.id).filter(id => (ids.includes(id) ? on : state.found.includes(id)));
+  const found = nicheKeys(def).filter(p => !p.inLock).map(p => p.id).filter(id => (ids.includes(id) ? on : state.found.includes(id)));
   if (found.length === state.found.length) return null;
   const at = { ...state.at };
   if (!on) for (const id of ids) at[id] = keyHome(def, id);
