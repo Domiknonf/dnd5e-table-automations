@@ -1,7 +1,7 @@
 import { MODULE_ID } from "../const.mjs";
 import { esc } from "../lib/choice-dialog.mjs";
 import { PUZZLES } from "../lib/puzzles.mjs";
-import { applyKeyMove, applyMove, freshKeys, freshSlots } from "../lib/puzzle-rules.mjs";
+import { applyKeyMove, applyMove, freshKeys, freshSlots, keysFit } from "../lib/puzzle-rules.mjs";
 import { definePuzzleWindow, ensurePuzzleStyles, FRAME_CSS } from "../lib/puzzle-window.mjs";
 import { CUBE_CSS, defineCubeWindow } from "../lib/puzzle-cubes.mjs";
 import { KEY_CSS, defineKeyWindow } from "../lib/puzzle-keys.mjs";
@@ -24,10 +24,10 @@ const STATE = "puzzleBoardState";
 const QUERY = `${MODULE_ID}.puzzleBoardMove`;
 const QUERY_TIMEOUT = 10_000;
 
-/** How a puzzle starts, what a move makes of it, and its window. */
+/** How a puzzle starts, whether a stored state still fits it, what a move makes of it, and its window. */
 const KINDS = {
-  cubes: { fresh: freshSlots, move: applyMove, define: defineCubeWindow },
-  keys: { fresh: freshKeys, move: applyKeyMove, define: defineKeyWindow }
+  cubes: { fresh: freshSlots, fits: () => true, move: (state, def, what) => applyMove(state, def.rule, what), define: defineCubeWindow },
+  keys: { fresh: freshKeys, fits: keysFit, move: applyKeyMove, define: defineKeyWindow }
 };
 
 let app = null;
@@ -85,8 +85,10 @@ async function openBoard(id = Object.keys(PUZZLES)[0]) {
   const { kept = {}, ...old } = read();
   // The same puzzle again: carry on where the group stopped. Another one: put this one
   // aside as it is, and take that one up where it was left.
-  if (old.id !== id) {
-    if (old.id) kept[old.id] = old;
+  // An update may have changed the puzzle: then it starts anew.
+  if (old.id !== id || !kindOf(def).fits(def, old)) {
+    if (old.id && old.id !== id) kept[old.id] = old;
+    if (kept[id] && !kindOf(def).fits(def, kept[id])) delete kept[id];
     await write({
       solved: false, event: null, ...kindOf(def).fresh(def), ...kept[id],
       id, show: false, shown: old.shown ?? 0, kept
@@ -109,12 +111,12 @@ function change(fn) {
 
 /** CONFIG.queries handler on the active GM's client, and the GM's own moves. */
 function move({ id, ...request }) {
-  return change(state => (state.id === id ? kindOf(PUZZLES[id]).move(state, PUZZLES[id].rule, request) : null));
+  return change(state => (state.id === id ? kindOf(PUZZLES[id]).move(state, PUZZLES[id], request) : null));
 }
 
 /** Any client: ask for a move, `{ piece, slot }` or what else the kind knows. */
 async function requestMove(what) {
-  const request = { ...what, id: read().id, by: game.user.name };
+  const request = { ...what, id: read().id, by: game.user.name, user: game.user.id };
   if (game.user.isActiveGM) return move(request);
   const gm = game.users.activeGM;
   if (!gm) return ui.notifications.warn("No GM is online to move the piece.");
@@ -145,7 +147,8 @@ async function rollShock() {
 /** The world's board changed (or the world just loaded): open, close or update. */
 function onChange() {
   const state = read();
-  if (!PUZZLES[state.id]) return;
+  const def = PUZZLES[state.id];
+  if (!def || !kindOf(def).fits(def, state)) return;
   if (!game.user.isGM) {
     if (!state.show) { shownCount = null; return app?.close(); }
     // `shown` counts the GM's "Show" clicks: a window a player closed comes back only then.

@@ -59,26 +59,50 @@ export function applyMove(state, rule, { piece, slot = null, by = "" }) {
 /**
  * The second kind: keys lying in rows, any number to a row, and one keyhole. `at` maps
  * a key to "row0".."rowN", "lock", or - for a key of the workshop - "shelf". A rule is
- * `{ keys, workshop, rows, right, warnings }`: `right` opens the lock, the first
- * `warnings` wrong turns only make it glow.
+ * `{ rows, right, warnings }`: `right` opens the lock, the first `warnings` wrong turns
+ * only make it glow. The puzzle's pieces are the keys, those of the workshop "shop...".
+ *
+ * `out` are the workshop keys someone has ruled out, `looking` which board of hooks each
+ * user has in front of them (by user id): both only help the players divide the search.
  */
+export const isShopKey = (id) => id.startsWith("shop");
+export const nicheKeys = (def) => def.pieces.filter(p => !isShopKey(p.id));
+export const shopKeys = (def) => def.pieces.filter(p => isShopKey(p.id));
+
+/** Hooks on one board of the workshop. */
+export const BOARD = 10;
+export const boardCount = (def) => Math.ceil(shopKeys(def).length / BOARD);
+
+const keyHome = (def, id) => (isShopKey(id) ? "shelf" : `row${nicheKeys(def).findIndex(p => p.id === id)}`);
+
 export const freshKeys = (def, old) => ({
-  at: { ...Object.fromEntries(def.rule.keys.map((id, i) => [id, `row${i}`])), ...Object.fromEntries(def.rule.workshop.map(id => [id, "shelf"])) },
-  order: [...def.rule.keys, ...def.rule.workshop],    // last: on top of its row
+  at: Object.fromEntries(def.pieces.map(p => [p.id, keyHome(def, p.id)])),
+  order: def.pieces.map(p => p.id),                   // last: on top of its row
   flipped: Object.fromEntries(def.pieces.map(p => [p.id, !!p.flipped])),
   workshop: old?.workshop ?? false,
+  out: [],
+  looking: old?.looking ?? {},
   wrong: 0
 });
 
-const keyHome = (rule, id) => (rule.workshop.includes(id) ? "shelf" : `row${rule.keys.indexOf(id)}`);
+/** Is a stored state still about these keys? An update may have changed the puzzle. */
+export const keysFit = (def, state) =>
+  Array.isArray(state.out) && state.order?.length === def.pieces.length && def.pieces.every(p => p.id in state.at);
 
 /**
  * The keys after a move: `{ piece, slot }` lays a key somewhere (null: where it came
- * from), `{ piece, flip: true }` turns it over where it lies (teeth up or down), and
- * `{ turn: true }` turns the one in the keyhole. Null for a move that does nothing.
+ * from), `{ piece, flip: true }` turns it over where it lies (teeth up or down),
+ * `{ piece, mark: true }` rules a workshop key out or in again, `{ look: n }` is a player
+ * stepping up to a board, and `{ turn: true }` turns the key in the keyhole. Null for a
+ * move that does nothing.
  */
-export function applyKeyMove(state, rule, { piece, slot = null, turn = false, flip = false, by = "" }) {
+export function applyKeyMove(state, def, { piece, slot = null, turn = false, flip = false, mark = false, look = null, by = "", user = "" }) {
+  if (look !== null) {
+    if (!user || !Number.isInteger(look) || look < 0 || look >= boardCount(def) || state.looking[user] === look) return null;
+    return { ...state, looking: { ...state.looking, [user]: look } };
+  }
   if (state.solved) return null;
+  const { rule } = def;
   const event = { n: (state.event?.n ?? 0) + 1, by };
   const inLock = Object.keys(state.at).find(id => state.at[id] === "lock");
 
@@ -88,18 +112,28 @@ export function applyKeyMove(state, rule, { piece, slot = null, turn = false, fl
     const wrong = state.wrong + 1;
     // The key comes back out; the windows show it turning first.
     return {
-      ...state, wrong, at: { ...state.at, [inLock]: keyHome(rule, inLock) },
+      ...state, wrong, at: { ...state.at, [inLock]: keyHome(def, inLock) },
+      out: isShopKey(inLock) && !state.out.includes(inLock) ? [...state.out, inLock] : state.out,
       event: { ...event, kind: wrong > (rule.warnings ?? 0) ? "shock" : "glow", piece: inLock }
     };
   }
 
-  if (!(piece in state.at) || (rule.workshop.includes(piece) && !state.workshop)) return null;
+  if (!(piece in state.at) || (isShopKey(piece) && !state.workshop)) return null;
+  if (mark) {
+    if (!isShopKey(piece)) return null;
+    const was = state.out.includes(piece);
+    return {
+      ...state, out: was ? state.out.filter(id => id !== piece) : [...state.out, piece],
+      event: { ...event, kind: was ? "unmark" : "mark", piece }
+    };
+  }
   if (flip) {
     return { ...state, flipped: { ...state.flipped, [piece]: !state.flipped[piece] }, event: { ...event, kind: "flip", piece } };
   }
-  const to = slot ?? keyHome(rule, piece);
+  const home = keyHome(def, piece);
+  const to = slot ?? home;
   const row = /^row(\d+)$/.exec(to);
-  if (row ? Number(row[1]) >= rule.rows : !["lock", keyHome(rule, piece)].includes(to)) return null;
+  if (row ? Number(row[1]) >= rule.rows : !["lock", home].includes(to)) return null;
   if (state.at[piece] === to || (to === "lock" && inLock)) return null;
   return {
     ...state, at: { ...state.at, [piece]: to },

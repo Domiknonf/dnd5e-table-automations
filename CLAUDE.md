@@ -43,7 +43,7 @@ an automation and the helpers in `scripts/lib/`.
   `showIcon: CONST.ACTIVE_EFFECT_SHOW_ICON.ALWAYS` (Foundry 13+).
 - Froghemoth: Shock Susceptibility works end to end in the owner's world (0.2.1).
 
-## Puzzle board (0.23.0, second kind 0.24.0)
+## Puzzle board (0.23.0, second kind 0.24.0, 50 keys 0.25.0)
 
 `automations/puzzle-board.mjs` is the state and the moves, `lib/puzzle-window.mjs` the
 shared window, `lib/puzzle-cubes.mjs` / `lib/puzzle-keys.mjs` what each kind looks like,
