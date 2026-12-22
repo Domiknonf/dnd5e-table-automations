@@ -64,6 +64,10 @@ export function applyMove(state, rule, { piece, slot = null, by = "" }) {
  *
  * `out` are the workshop keys someone has ruled out, `looking` which board of hooks each
  * user has in front of them (by user id): both only help the players divide the search.
+ *
+ * `chamber` (the niches and the statue) and `workshop` are the parts on show, `found` the
+ * niches' keys that the players can see: the GM reveals them one by one. The stray key
+ * hangs in no niche: it sticks in the keyhole from the start, and has a spare row.
  */
 export const isShopKey = (id) => id.startsWith("shop");
 export const nicheKeys = (def) => def.pieces.filter(p => !isShopKey(p.id));
@@ -76,9 +80,11 @@ export const boardCount = (def) => Math.ceil(shopKeys(def).length / BOARD);
 const keyHome = (def, id) => (isShopKey(id) ? "shelf" : `row${nicheKeys(def).findIndex(p => p.id === id)}`);
 
 export const freshKeys = (def, old) => ({
-  at: Object.fromEntries(def.pieces.map(p => [p.id, keyHome(def, p.id)])),
+  at: Object.fromEntries(def.pieces.map(p => [p.id, p.stray ? "lock" : keyHome(def, p.id)])),
   order: def.pieces.map(p => p.id),                   // last: on top of its row
   flipped: Object.fromEntries(def.pieces.map(p => [p.id, !!p.flipped])),
+  chamber: old?.chamber ?? true,
+  found: old?.found ?? [],
   workshop: old?.workshop ?? false,
   out: [],
   looking: old?.looking ?? {},
@@ -87,7 +93,28 @@ export const freshKeys = (def, old) => ({
 
 /** Is a stored state still about these keys? An update may have changed the puzzle. */
 export const keysFit = (def, state) =>
-  Array.isArray(state.out) && state.order?.length === def.pieces.length && def.pieces.every(p => p.id in state.at);
+  Array.isArray(state.out) && Array.isArray(state.found) && state.order?.length === def.pieces.length && def.pieces.every(p => p.id in state.at);
+
+/** Can the players see this key? */
+export const isShown = (state, { id, stray }) => (isShopKey(id) ? !!state.workshop : state.chamber && (!!stray || state.found.includes(id)));
+
+/** The state with these keys revealed, or hidden again in their own rows. */
+export function reveal(state, def, ids, on) {
+  if (state.solved) return null;
+  const found = nicheKeys(def).filter(p => !p.stray).map(p => p.id).filter(id => (ids.includes(id) ? on : state.found.includes(id)));
+  if (found.length === state.found.length) return null;
+  const at = { ...state.at };
+  if (!on) for (const id of ids) at[id] = keyHome(def, id);
+  return { ...state, found, at, event: { n: (state.event?.n ?? 0) + 1, kind: "found" } };
+}
+
+/** The state with other parts on show. A workshop key goes back to its hook when either part is hidden. */
+export function showParts(state, def, { chamber, workshop }) {
+  if (state.solved || (!chamber && !workshop) || (chamber === state.chamber && workshop === !!state.workshop)) return null;
+  const at = { ...state.at };
+  if (!chamber || !workshop) for (const { id } of shopKeys(def)) at[id] = "shelf";
+  return { ...state, chamber, workshop, at, event: { n: (state.event?.n ?? 0) + 1, kind: "parts" } };
+}
 
 /**
  * The keys after a move: `{ piece, slot }` lays a key somewhere (null: where it came
@@ -107,7 +134,7 @@ export function applyKeyMove(state, def, { piece, slot = null, turn = false, fli
   const inLock = Object.keys(state.at).find(id => state.at[id] === "lock");
 
   if (turn) {
-    if (!inLock) return null;
+    if (!inLock || !state.chamber) return null;
     if (inLock === rule.right) return { ...state, solved: true, event: { ...event, kind: "solved", piece: inLock } };
     const wrong = state.wrong + 1;
     // The key comes back out; the windows show it turning first.
@@ -118,7 +145,8 @@ export function applyKeyMove(state, def, { piece, slot = null, turn = false, fli
     };
   }
 
-  if (!(piece in state.at) || (isShopKey(piece) && !state.workshop)) return null;
+  const key = def.pieces.find(p => p.id === piece);
+  if (!key || !isShown(state, key)) return null;
   if (mark) {
     if (!isShopKey(piece)) return null;
     const was = state.out.includes(piece);
@@ -130,6 +158,7 @@ export function applyKeyMove(state, def, { piece, slot = null, turn = false, fli
   if (flip) {
     return { ...state, flipped: { ...state.flipped, [piece]: !state.flipped[piece] }, event: { ...event, kind: "flip", piece } };
   }
+  if (!state.chamber) return null;                 // nowhere to lay it
   const home = keyHome(def, piece);
   const to = slot ?? home;
   const row = /^row(\d+)$/.exec(to);

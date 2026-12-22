@@ -47,20 +47,20 @@ export const PUZZLES = {
   },
 
   // Tomb of Annihilation, chapter 3, area 8 (the shrine of Unkh). The book has six keys
-  // and one match among hundreds; the stray seventh key, keys lying upside down and the
+  // and one match among hundreds; the stray seventh key in the keyhole, keys lying upside down and the
   // harmless first mistake are the owner's. No. 34 is what the six make with the stray.
   unkhKeys: {
     kind: "keys",
-    title: "The Snail's Keyhole",
+    title: "Shrine of Unkh",
     statue: art("unkh"),
     pieces: [
       { id: "niche1", teeth: "200001000300" },
       { id: "niche2", teeth: "003002000000", flipped: true },
       { id: "niche3", teeth: "100000020001" },
       { id: "niche4", teeth: "000100000103", flipped: true },
-      { id: "niche5", teeth: "300000002100", stray: true },
-      { id: "niche6", teeth: "001000030000", flipped: true },
-      { id: "niche7", teeth: "000200000010" },
+      { id: "niche5", teeth: "001000030000", flipped: true },
+      { id: "niche6", teeth: "000200000010" },
+      { id: "stray", teeth: "300000002100", stray: true },
       ...hooks(
           "^233202033313", "203202130313", "^201202030313", "203201030312", "^203202030310",
           "^203200032313", "^203222030313", "^203202030213", "203201030313", "^203202020303",
@@ -77,8 +77,8 @@ export const PUZZLES = {
     rule: { rows: 7, right: "shop27", warnings: 1 },
     shock: { formula: "6d10", type: "radiant", area: "everyone in the shrine who fails DC 18 Dexterity" },
     text: {
-      gm: "Row 5 is the key that does not belong. No. 34 is the outline with that one left in.",
-      intro: "Seven iron keys, and a keyhole at the foot of the pedestal.",
+      gm: "The key already in the keyhole does not belong. No. 34 is the outline with that one left in.",
+      inscription: "Unkh urges us to lay everything side by side before we act.",   // shown in a script nobody can read
       glow: "The snail's shell glows white and hums. Your skin grows warm. Then the light fades.",
       shock: "Dazzling rays burst from the snail's shell in every direction.",
       solved: "The pedestal grinds around. A stone cube corkscrews up out of it."
