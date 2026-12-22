@@ -56,7 +56,13 @@ export const KEY_CSS = `
 .ta-pk-key svg { display: block; pointer-events: none; max-width: none; transition: transform .25s; }
 .ta-pk-key.flipped svg { transform: scaleY(-1); }
 .ta-pk-key:hover { filter: brightness(1.15); }
-.ta-pk-key.held { filter: drop-shadow(0 0 4px #ffd277) brightness(1.2); }
+.ta-pk-do { position: absolute; left: 44px; top: 0; display: none; gap: 4px; }
+.ta-pk-key.flipped .ta-pk-do { top: 31px; }
+.ta-pk-key:hover .ta-pk-do, .ta-pk-key.held .ta-pk-do, .ta-pk-key:focus-within .ta-pk-do { display: flex; }
+.ta-pz.holding .ta-pk-key:not(.held) .ta-pk-do, .ta-pk-key.dragging .ta-pk-do, .ta-pk-lock .ta-pk-do, .ta-pz.solved .ta-pk-do, .ta-pz.full .ta-pk-do [data-do="insert"] { display: none; }
+.ta-pk-do button { min-height: 0; padding: 1px 8px; font-size: 12px; line-height: 17px; white-space: nowrap; color: #fff; background: #5b4a22; border-color: #e2b65c; border-radius: 9px; }
+.ta-pk-do button:hover { background: #8a6d2c; }
+.ta-pk-key.held { z-index: 1; filter: drop-shadow(0 0 4px #ffd277) brightness(1.2); }
 .ta-pk-key.dragging { opacity: .35; }
 .ta-pk-key:focus-visible { outline: 2px solid #e2b65c; }
 .ta-pk-key.drop { animation: ta-pz-drop .18s ease-in; }
@@ -66,8 +72,9 @@ export const KEY_CSS = `
 .ta-pk-home.out > button { color: #fff !important; background: #8c2f22 !important; text-decoration: line-through; }
 .ta-pk-home.out > .ta-pk-key { opacity: .28; }
 .ta-pk-tabs { display: flex; gap: 4px; margin-bottom: 6px; }
-.ta-pk-tabs button { flex: 1; min-width: 0; padding: 3px 2px !important; line-height: 1.2; align-self: stretch; }
-.ta-pk-tabs small { display: block; font-size: 11px; opacity: .85; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-height: 1.2em; }
+.ta-pk-tabs button { display: flex; flex: 1; flex-direction: column; align-items: center; justify-content: center; gap: 0; min-width: 0; padding: 3px 2px !important; line-height: 1.2; white-space: nowrap; align-self: stretch; }
+.ta-pk-tabs small { max-width: 100%; font-size: 11px; opacity: .85; overflow: hidden; text-overflow: ellipsis; }
+.ta-pk-tabs small:empty { display: none; }
 .ta-pk-tabs small + small { color: #ffd98a; }
 .ta-pk-home > .ta-pk-key { left: 32px; top: -1px; }
 .ta-pk-pedestal { position: relative; display: flex; align-items: stretch; height: 112px; border-radius: 4px; overflow: hidden; background-color: #5f5b4c; background-image: ${stone(9, "0.05")}, linear-gradient(#807a66, #4d4838); box-shadow: 0 0 0 3px #0b0a07; }
@@ -75,7 +82,10 @@ export const KEY_CSS = `
 .ta-pk-lock .ta-pk-key { left: -18px; top: 4px; animation: ta-pk-in .35s ease-out; }
 .ta-pk-lock .ta-pk-key.turn { animation: ta-pk-turn .8s ease-in-out both; transform-origin: 50% 50%; }
 .ta-pk-lock .ta-pk-key.jam { animation: ta-pk-jam .5s linear; transform-origin: 50% 50%; }
-.ta-pk-lock button { position: absolute; left: 10px; bottom: 9px; }
+.ta-pk-in { position: absolute; left: 8px; bottom: 9px; display: flex; gap: 5px; }
+.ta-pk-in button { padding: 3px 8px; font-size: 13px; white-space: nowrap; }
+.ta-pk-empty { position: absolute; inset: 14px 22px 14px 14px; display: grid; place-items: center; text-align: center; border: 2px dashed rgba(20,18,13,.55); border-radius: 6px; color: #14120d; font-weight: 700; pointer-events: none; }
+.ta-pz.holding .ta-pk-empty, .ta-pk-lock.over .ta-pk-empty { border-color: #ffd98a; color: #ffd98a; }
 .ta-pk-shell { position: relative; flex: none; width: 104px; display: grid; place-items: center; background: radial-gradient(circle at 50% 45%, #6e6856, #38342a); border-left: 3px solid #1a1812; }
 .ta-pz img.ta-pk-statue { width: 84px !important; height: 84px !important; max-width: none; border: none !important; opacity: .55; pointer-events: none; }
 .ta-pk-hole { position: absolute; left: -9px; top: 14px; width: 16px; height: 32px; border-radius: 8px; background: #000; box-shadow: 0 0 0 3px #8f8a76, 0 0 6px 4px #000; }
@@ -113,7 +123,8 @@ export const defineKeyWindow = (Base, board) => class KeyWindow extends Base {
         <div class="ta-pk-left">
           <div class="ta-pk-rows">${Array.from({ length: rows }, (_, i) => `<div class="ta-pk-row" data-slot="row${i}" tabindex="0"><small></small></div>`).join("")}</div>
           <div class="ta-pk-pedestal">
-            <div class="ta-pk-lock" data-slot="lock" tabindex="0"><button type="button" data-do="turn" hidden>Turn the key</button></div>
+            <div class="ta-pk-lock" data-slot="lock" tabindex="0"><div class="ta-pk-empty">Drag a key here to try it</div>
+              <div class="ta-pk-in" hidden><button type="button" class="on" data-do="turn">Turn the key</button><button type="button" data-do="flip">Turn over</button><button type="button" data-do="takeout">Take out</button></div></div>
             <div class="ta-pk-shell"><img class="ta-pk-statue" src="${esc(def.statue)}" alt="" draggable="false"><img class="ta-pk-cube" src="${esc(def.statue)}" alt="" draggable="false"><div class="ta-pk-hole"></div></div>
           </div>
         </div>
@@ -123,8 +134,7 @@ export const defineKeyWindow = (Base, board) => class KeyWindow extends Base {
             <button type="button" data-do="mark" data-key="${esc(p.id)}" title="Rule this key out for everyone, or in again">${esc(p.name)}</button></div>`).join("")}
         </div>
       </div>
-      <div class="ta-pk-bar"><div class="ta-pz-status" aria-live="polite"></div>
-        <button type="button" data-do="flip" title="Pick up a key first. Double-click or right-click on a key does the same.">Turn key over</button></div>
+      <div class="ta-pk-bar"><div class="ta-pz-status" aria-live="polite"></div></div>
       <div class="ta-pk-flash"></div>`;
   }
 
@@ -144,12 +154,15 @@ export const defineKeyWindow = (Base, board) => class KeyWindow extends Base {
       key.tabIndex = 0;
       key.dataset.piece = p.id;
       key.setAttribute("aria-label", niche < 0 ? `Workshop key ${p.name}` : `Key from niche ${niche + 1}`);
-      key.innerHTML = keySVG(p, niche < 0 ? BRONZE : IRON[niche % IRON.length]);
+      // The buttons sit on the side of the shaft that has no teeth.
+      key.innerHTML = `${keySVG(p, niche < 0 ? BRONZE : IRON[niche % IRON.length])}
+        <div class="ta-pk-do"><button type="button" data-do="flip">Turn over</button><button type="button" data-do="insert">Into the keyhole</button></div>`;
       this.pieces.set(p.id, key);
     }
     const flip = (event) => {
       const id = event.target.closest?.(".ta-pk-key")?.dataset.piece;
       if (!id) return;
+      if (event.type === "dblclick" && event.target.closest("button")) return;   // each click counted already
       event.preventDefault();
       event.stopPropagation();
       this.#flip(id);
@@ -189,11 +202,6 @@ export const defineKeyWindow = (Base, board) => class KeyWindow extends Base {
   }
 
   accepts(slot) { return slot.dataset.slot !== "lock" || !slot.querySelector(".ta-pk-key"); }
-
-  hold(piece) {
-    super.hold(piece);
-    this.root.querySelector('[data-do="flip"]').disabled = !piece;
-  }
 
   #flip(piece) {
     if (!this.timer) board.move({ piece, flip: true });
@@ -235,9 +243,10 @@ export const defineKeyWindow = (Base, board) => class KeyWindow extends Base {
       const n = row.querySelectorAll(".ta-pk-key").length;
       row.querySelector("small").textContent = n > 1 ? `${n} keys` : "";
     }
-    const turn = this.root.querySelector('[data-do="turn"]');
-    turn.hidden = state.solved || !Object.values(state.at).includes("lock");
-    this.root.querySelector('[data-do="flip"]').disabled = !this.held;
+    const full = Object.values(state.at).includes("lock");
+    this.root.classList.toggle("full", full);
+    this.root.querySelector(".ta-pk-in").hidden = !full || !!state.solved;
+    this.root.querySelector(".ta-pk-empty").hidden = full;
     if (this.held && state.at[this.held] === "shelf" && !state.workshop) this.hold(null);
   }
 
@@ -246,7 +255,7 @@ export const defineKeyWindow = (Base, board) => class KeyWindow extends Base {
     const shock = event.kind === "shock";
     this.hold(null);
     this.#place({ ...state, at: { ...state.at, [event.piece]: "lock" } });
-    root.querySelector('[data-do="turn"]').hidden = true;
+    root.querySelector(".ta-pk-in").hidden = true;
     this.pieces.get(event.piece).classList.add("jam");
     const flash = root.querySelector(".ta-pk-flash");
     const a = flash.getBoundingClientRect(), b = root.querySelector(".ta-pk-shell").getBoundingClientRect();
@@ -290,7 +299,12 @@ export const defineKeyWindow = (Base, board) => class KeyWindow extends Base {
     if (this.timer) return;
     if (button.dataset.do === "mark") return board.move({ piece: button.dataset.key, mark: true });
     if (button.dataset.do === "turn") return board.move({ turn: true });
-    if (button.dataset.do === "flip") return this.held && this.#flip(this.held);
+    const piece = (button.closest(".ta-pk-key") ?? button.closest(".ta-pk-lock")?.querySelector(".ta-pk-key"))?.dataset.piece;
+    if (button.dataset.do === "flip") return piece && this.#flip(piece);
+    if (["insert", "takeout"].includes(button.dataset.do)) {
+      this.hold(null);
+      return piece && board.move({ piece, slot: button.dataset.do === "insert" ? "lock" : null });
+    }
     if (!game.user.isGM) return;
     // Hidden again, the workshop's keys go back to their hooks.
     return board.change(state => (state.solved ? null : {
