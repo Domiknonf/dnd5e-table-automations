@@ -5,7 +5,7 @@ import { playSound } from "./puzzle-sounds.mjs";
 import { stone } from "./puzzle-window.mjs";
 
 /**
- * The puzzle window's third kind: a stone door that everybody sees, and apart from it the
+ * The puzzle window's third kind: a stone door that everybody sees, with the relief beside it, and apart from it the
  * chamber full of treasure (defineTreasureView), which opens only for whoever steps up to the
  * treasure on the scene. What one pockets there only oneself and the GM can see
  * (board.secret()). The heaps look the same to everyone whatever has been taken: there is
@@ -28,9 +28,11 @@ export const TREASURE_CSS = `
 .ta-pt-bag > div { display: grid; grid-template-columns: repeat(8, 1fr); height: 52px; }
 .ta-pt-bag .ta-pt-item[hidden] { display: none; }
 .ta-pz .ta-pt-bag .ta-pt-item img { width: 46px !important; height: 46px !important; }
-.ta-pt-wall { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 14px 40px 22px; box-sizing: border-box; border-radius: 4px; color: #1d1a12; background-color: #7d7763; background-image: ${stone(7, "0.05")}, linear-gradient(#968f79, #5f5946); box-shadow: 0 0 0 3px #0b0a07; }
-.ta-pt-wall > p { width: 100%; margin: 0; }
-.ta-pt-wall > p svg { display: block; width: 100%; height: auto; }
+.ta-pt-wall { display: grid; grid-template-columns: 330px 1fr; align-items: center; gap: 34px; padding: 16px 28px 24px 34px; box-sizing: border-box; border-radius: 4px; color: #1d1a12; background-color: #7d7763; background-image: ${stone(7, "0.05")}, linear-gradient(#968f79, #5f5946); box-shadow: 0 0 0 3px #0b0a07; }
+.ta-pt-entry { display: flex; flex-direction: column; align-items: center; gap: 14px; }
+.ta-pt-entry > p { width: 100%; margin: 0; }
+.ta-pt-entry > p svg { display: block; width: 100%; height: auto; }
+.ta-pz img.ta-pt-relief { display: block; width: 100% !important; height: auto !important; aspect-ratio: 16 / 9; max-width: none; margin: 0; box-sizing: border-box; border: none !important; border-radius: 3px; box-shadow: 0 0 0 5px #4b4636, 0 0 0 7px #1c1a12; }
 .ta-pt-door { position: relative; width: 264px; height: 300px; overflow: hidden; background: radial-gradient(ellipse at 50% 70%, #55492c, #0a0805 75%); box-shadow: 0 0 0 7px #4b4636, 0 0 0 9px #1c1a12; perspective: 700px; }
 .ta-pt-leaf { position: absolute; top: 0; width: 50%; height: 100%; background-color: #6b6654; background-image: ${stone(11, "0.045")}, linear-gradient(#807a66, #4d4838); }
 .ta-pt-leaf svg { width: 100%; height: 100%; }
@@ -63,17 +65,18 @@ const item = (p, doing, hint) =>
 export const defineTreasureWindow = (Base, board) => class TreasureWindow extends Base {
   static DEFAULT_OPTIONS = {
     window: { icon: "fa-solid fa-gem" },
-    position: { width: 446, height: "auto" }
+    position: { width: 1162, height: "auto" }
   };
 
-  boardWidth() { return 444; }
+  boardWidth() { return 1160; }
 
   boardHTML(def) {
     return `
-      <div class="ta-pt-wall">
+      <div class="ta-pt-wall"><div class="ta-pt-entry">
         <p title="Writing you cannot read">${scriptSVG(def.text.inscription, 330)}</p>
         <div class="ta-pt-door"><div class="ta-pt-foot"></div><div class="ta-pt-cube"><img src="${esc(def.statue)}" alt=""></div>
-          <div class="ta-pt-leaf l">${LEAF}</div><div class="ta-pt-leaf r">${LEAF}</div><img class="ta-pt-frog" src="${esc(def.statue)}" alt="" draggable="false"></div>
+          <div class="ta-pt-leaf l">${LEAF}</div><div class="ta-pt-leaf r">${LEAF}</div><img class="ta-pt-frog" src="${esc(def.statue)}" alt="" draggable="false"></div></div>
+        <img class="ta-pt-relief" src="${esc(def.relief)}" alt="Relief beside the door" draggable="false">
       </div>
       <div class="ta-pz-status" aria-live="polite"></div>`;
   }

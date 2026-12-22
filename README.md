@@ -608,7 +608,7 @@ whichever the group finds first. Keys go into the keyhole once the statue is the
 game.modules.get("dnd5e-table-automations").api.puzzleBoard.open("nangnangTreasure");
 ```
 
-This is the door, for everyone to see. The rest happens on the scene, through two regions
+This is the door with the relief beside it, for everyone to see. The rest happens on the scene, through two regions
 (see *Regions* below):
 
 - **`treasure`**: whoever steps in gets the treasure on their own screen, with a bag. A click

@@ -99,6 +99,7 @@ export const PUZZLES = {
     kind: "treasure",
     title: "Shrine of Nangnang",
     statue: art("nangnang"),
+    relief: "modules/dnd5e-table-automations/assets/puzzles/nangnang-relief.webp",
     pieces: [
       treasure("coins", "Gold coins"), treasure("crown", "Crown"), treasure("pearls", "String of pearls"), treasure("chalice", "Jeweled chalice"),
       treasure("amphora", "Amphora"), treasure("armor", "Ornate armor"), treasure("pendant", "Ruby pendant"), treasure("scarab", "Golden scarab")
