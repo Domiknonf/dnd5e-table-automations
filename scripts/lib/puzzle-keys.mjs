@@ -140,7 +140,7 @@ export const defineKeyWindow = (Base, board) => class KeyWindow extends Base {
               <div class="ta-pk-in" hidden><button type="button" class="on" data-do="turn">Turn the key</button><button type="button" data-do="flip">Turn over</button><button type="button" data-do="takeout">Take out</button></div></div>
             <div class="ta-pk-shell"><img class="ta-pk-statue" src="${esc(def.statue)}" alt="" draggable="false"><img class="ta-pk-cube" src="${esc(def.statue)}" alt="" draggable="false"><div class="ta-pk-hole"></div></div>
           </div>
-          ${def.text.inscription ? `<div class="ta-pk-frieze"><div title="${carved} keys, carved into the stone">${carvedKey.repeat(carved)}</div><p>${esc(def.text.inscription)}</p></div>` : ""}</div>
+          <div class="ta-pk-frieze"><div title="${carved} keys, carved into the stone">${carvedKey.repeat(carved)}</div>${def.text.inscription ? `<p>${esc(def.text.inscription)}</p>` : ""}</div></div>
         </div>
         <div class="ta-pk-shelf" data-tray hidden>
           <div class="ta-pk-tabs">${Array.from({ length: boardCount(def) }, (_, n) => `<button type="button" data-do="board" data-board="${n}"></button>`).join("")}</div>

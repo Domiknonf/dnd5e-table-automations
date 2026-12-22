@@ -78,7 +78,6 @@ export const PUZZLES = {
     shock: { formula: "6d10", type: "radiant", area: "everyone in the shrine who fails DC 18 Dexterity" },
     text: {
       gm: "Row 5 is the key that does not belong. No. 34 is the outline with that one left in.",
-      inscription: "Seven keys lay before Unkh for many years. Then Unkh put one away.",
       intro: "Iron keys from the niches, and a keyhole at the foot of the snail's pedestal.",
       glow: "The snail's shell glows white and hums. Your skin grows warm. Then the light fades.",
       shock: "Dazzling rays burst from the snail's shell in every direction.",

@@ -582,7 +582,7 @@ game.modules.get("dnd5e-table-automations").api.puzzleBoard.open("unkhKeys");
    same row lie exactly over each other and show the outline they make together. Some hang
    with their teeth up: point at a key and **Turn over** appears on it (a double-click or
    right-click does the same), and only a stack that lies all one way shows the outline.
-2. Only six of the seven belong together. The pedestal hints at it: an inscription under six
+2. Only six of the seven belong together. The pedestal hints at it with six
    carved keys, teeth down, all wound the same way. With its teeth down, the snail shell on
    the seventh key's bow winds the other way.
 3. Once the group has searched the workshop, **Show the workshop's keys** adds its fifty
