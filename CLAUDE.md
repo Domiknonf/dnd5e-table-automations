@@ -43,10 +43,11 @@ an automation and the helpers in `scripts/lib/`.
   `showIcon: CONST.ACTIVE_EFFECT_SHOW_ICON.ALWAYS` (Foundry 13+).
 - Froghemoth: Shock Susceptibility works end to end in the owner's world (0.2.1).
 
-## Puzzle board (0.23.0)
+## Puzzle board (0.23.0, second kind 0.24.0)
 
-`automations/puzzle-board.mjs` is the shared window, `lib/puzzle-rules.mjs` the judging,
-`lib/puzzles.mjs` the puzzles (data). State is one world setting whose onChange syncs all
+`automations/puzzle-board.mjs` is the state and the moves, `lib/puzzle-window.mjs` the
+shared window, `lib/puzzle-cubes.mjs` / `lib/puzzle-keys.mjs` what each kind looks like,
+`lib/puzzle-rules.mjs` the judging, `lib/puzzles.mjs` the puzzles (data). State is one world setting whose onChange syncs all
 clients; players' moves go to the active GM by `User#query`. Spoilers in this repo are fine
 with the owner (2026-12-22). Files Foundry must serve go in `assets/` (zipped by release.yml).
 
