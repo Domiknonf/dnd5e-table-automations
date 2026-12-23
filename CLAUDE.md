@@ -41,6 +41,10 @@ an automation and the helpers in `scripts/lib/`.
   ... does not exist!" (live, 0.5.3). Turn-bound effects use lib/next-turn.mjs, whose
   deletes skip what is already gone. No core duration means no token icon: set
   `showIcon: CONST.ACTIVE_EFFECT_SHOW_ICON.ALWAYS` (Foundry 13+).
+- General actions (0.27.0): one item "Actions" (`general-actions`), never seven slots - the
+  HUD dropped generic action buttons on purpose. Gambit's Opportunity Attack skips a mover
+  with an effect named exactly "Disengage": do not rename it. dnd5e 6 keeps speeds under
+  `movement.speeds`. A friend's world runs Foundry 14 / dnd5e 6.0.6 with Midi QoL.
 - Froghemoth: Shock Susceptibility works end to end in the owner's world (0.2.1).
 
 ## Puzzle board (0.23.0; keys 0.24.0; treasure and masks 0.26.0)

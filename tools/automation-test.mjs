@@ -88,6 +88,7 @@ function makeActor({ name = "Froghemoth", feature = true, ac = "natural", hp = 1
       return list.map(data => {
         const effect = structuredClone(data);
         effect.id = `fx${nextId++}`;
+        Object.defineProperty(effect, "parent", { value: actor, configurable: true, writable: true });
         effect.update = async (changes) => { for (const [k, v] of Object.entries(changes)) setPath(effect, k, v); };
         effects.set(effect.id, effect);
         return effect;
@@ -2217,6 +2218,173 @@ await test("Puzzle window: its first drawing may not touch the window's position
     window.root = { isConnected: true };
     assert.throws(() => window.refit(), /not on the page/, "once it is there, it does");
   } finally { globalThis.foundry.applications = kept; }
+});
+
+await test("General actions: which items count, Dash stacks within a turn, dnd5e 6 speeds", async () => {
+  const { kindOf } = await import(pathToFileURL(path.resolve("scripts/automations/general-actions.mjs")).href);
+  const act = (item, name, effects = []) => ({ item: { type: "feat", ...item }, name, effects });
+  const actions = { identifier: "general-actions", name: "Actions" };
+  assert.deepEqual(["Dash", "Disengage", "Dodge", "Hide", "Help", "Search", "Ready", "Other"].map(n => kindOf(act(actions, n))),
+    ["dash", "disengage", "dodge", "hide", "help", "search", "ready", null]);
+  assert.equal(kindOf(act({ name: "Dash" }, "Utility")), "dash", "an item named after the action");
+  assert.equal(kindOf(act({ name: "Dash", flags: { "chris-premades": { info: {} } } }, "Dash")), null, "CPR's does it itself");
+  assert.equal(kindOf(act({ name: "Dash" }, "Dash", [{ uuid: "Compendium.x" }])), null, "brings its own effect");
+  assert.equal(kindOf(act({ name: "Help", type: "spell" }, "Help")), null);
+  assert.equal(kindOf(act({ name: "Cunning Action" }, "Dash")), null, "left to its own automation");
+  assert.deepEqual([kindOf(act({ name: "Nimble Escape" }, "Hide")), kindOf(act({ name: "Nimble Escape" }, "Use"))], ["hide", "ask"]);
+
+  const rogue = makeActor({ name: "Rogue", feature: false });
+  rogue.system.attributes.movement = { speeds: { walk: 30, fly: 0 } };
+  const use = async (item, name) => { Hooks.callAll("dnd5e.postUseActivity", { ...act(item, name), actor: rogue }); await settle(); };
+  const dashes = () => [...rogue.effects].filter(e => e.name === "Dash").map(e => e.changes.map(c => [c.key, c.value]));
+  const once = [["system.attributes.movement.speeds.walk", "30"]];
+  await use(actions, "Dash");
+  await use(actions, "Dash");
+  assert.deepEqual(dashes(), [once], "outside an encounter: replaced");
+  const combat = makeCombat(rogue, makeActor({ name: "Ogre", feature: false }));
+  game.combat = { ...combat, started: true };
+  rogue.system.attributes.movement.speeds.walk = 60;   // what the first Dash made of it
+  await use({ name: "Cunning Action" }, "Dash");
+  assert.deepEqual(dashes(), [once, once], "action and Bonus Action: the Speed twice, not the dashed Speed");
+  await turn(combat, [1, 0], [1, 1]);
+  assert.equal(rogue.effects.size, 0, "both gone with the turn");
+  game.combat = null;
+});
+
+await test("General actions: Help gives one ally's attack Advantage; Dodge and Invisible without Midi QoL", async () => {
+  const names = ["Therax", "Lays", "Ogre", "Wolf"];
+  const [therax, lays, ogre, wolf] = names.map(name => makeActor({ name, feature: false }));
+  for (const a of [therax, lays, ogre, wolf]) a.statuses = new Set();
+  const scene = { id: "s1", grid: { type: 1, size: 100, distance: 5 } };
+  const tok = (actor, disposition, x) => {
+    const token = { id: `t${actor.name}`, name: actor.name, actor,
+      document: { uuid: `Token.${actor.name}`, name: actor.name, actor, disposition, x, y: 0, width: 1, height: 1, parent: scene } };
+    actor.getActiveTokens = () => [token];
+    return token;
+  };
+  const [T, L, O, W] = [tok(therax, 1, 0), tok(lays, 1, 500), tok(ogre, -1, 100), tok(wolf, -1, 900)];
+  const canvasBefore = globalThis.canvas;
+  globalThis.canvas = { scene, tokens: { placeables: [T, L, O, W] } };
+  globalThis.ui.notifications.info = () => {};
+  const item = { type: "feat", identifier: "general-actions", name: "Actions" };
+  const act = async (actor, name) => { Hooks.callAll("dnd5e.postUseActivity", { item, name, actor, effects: [] }); await settle(); };
+  const helps = () => [...therax.effects].filter(e => e.flags[MODULE_ID].kind === "help");
+  const midi = async (attacker, target) => {
+    const by = [];
+    const workflow = { actor: attacker.actor, token: attacker, item: { type: "weapon" }, targets: new Set([target]), hitTargets: new Set(),
+      attackRollModifierTracker: { advantage: { add: (s, l) => by.push(l) }, disadvantage: { add() {} } } };
+    await Promise.all((hooks.get("midi-qol.preAttackRollConfig") ?? []).map(fn => fn(workflow)));
+    await Promise.all((hooks.get("midi-qol.AttackRollComplete") ?? []).map(fn => fn(workflow)));
+    await settle();
+    return by;
+  };
+
+  game.user.targets = new Set();
+  await act(therax, "Help");
+  assert.equal(helps()[0]?.name, "Help (against Ogre)", "the only enemy within 5 feet, no question");
+  assert.deepEqual(helps()[0].flags[MODULE_ID].expiry, { until: "startOfNextTurn" });
+  assert.deepEqual(await midi(T, O), [], "not the helper's own attack");
+  assert.deepEqual(await midi(L, W), [], "not another target");
+  assert.deepEqual(await midi(O, L), [], "not the enemy's attack");
+  assert.equal(helps().length, 1);
+  assert.deepEqual(await midi(L, O), ["Help"]);
+  assert.equal(helps().length, 0, "used up");
+  assert.deepEqual(await midi(L, O), []);
+
+  // A player who does not own the helper: the GM's client takes the marker away.
+  game.user.targets = new Set([W]);
+  await act(therax, "Help");
+  assert.equal(helps()[0].name, "Help (against Wolf)", "the target the user picked");
+  const effect = helps()[0];
+  Object.assign(effect, { isOwner: false, uuid: "fx.help", parent: therax });
+  byUuid.set("fx.help", effect);
+  const asked = [];
+  const userBefore = { isGM: game.user.isGM };
+  game.user.isGM = false;
+  game.users.activeGM = { async query(name, request) {
+    asked.push(request.what); game.user.isGM = true;
+    try { return await CONFIG.queries[name](request); } finally { game.user.isGM = false; }
+  } };
+  assert.deepEqual(await midi(L, W), ["Help"]);
+  assert.deepEqual([asked, helps().length], [["spendHelp"], 0]);
+  delete game.users.activeGM;
+  game.user.isGM = userBefore.isGM;
+
+  // Without Midi QoL: dnd5e's own roll configuration.
+  const plain = (attacker, target) => {
+    game.user.targets = new Set([target]);
+    const config = { subject: { actor: attacker.actor }, rolls: [] };
+    Hooks.callAll("dnd5e.preRollAttackV2", config, {}, {});
+    return [!!config.advantage, !!config.disadvantage];
+  };
+  assert.deepEqual(plain(L, O), [false, false]);
+  ogre.statuses = new Set(["dodging"]);
+  assert.deepEqual(plain(L, O), [false, true]);
+  ogre.statuses = new Set(["dodging", "stunned"]);
+  assert.deepEqual(plain(L, O), [false, false], "no Dodge while Incapacitated");
+  lays.statuses = new Set(["invisible"]);
+  assert.deepEqual(plain(L, O), [true, false]);
+  game.modules.set("midi-qol", { active: true });
+  assert.deepEqual(plain(L, O), [false, false], "Midi's hooks do it there");
+  game.modules.delete("midi-qol");
+  game.user.targets = new Set();
+  globalThis.canvas = canvasBefore;
+});
+
+await test("General actions: Search asks the GM about the hidden enemies it reaches; the item is offered once", async () => {
+  const scene = { id: "s1" };
+  const seeker = makeActor({ name: "Brombert", feature: false });
+  const spy = makeActor({ name: "Orvex", feature: false });
+  const friend = makeActor({ name: "Lays", feature: false });
+  const tok = (actor, disposition) => {
+    const token = { id: `t${actor.name}`, actor, document: { uuid: `Token.${actor.name}`, name: actor.name, actor, disposition, parent: scene } };
+    actor.getActiveTokens = () => [token];
+    byUuid.set(token.document.uuid, token.document);
+    return token;
+  };
+  const canvasBefore = globalThis.canvas;
+  globalThis.canvas = { scene, tokens: { placeables: [tok(seeker, 1), tok(spy, -1), tok(friend, 1)] } };
+  const hideFx = (stealth) => ({ name: "Hidden", flags: { [MODULE_ID]: { automation: "rogueCunningAction", kind: "hidden", stealth } } });
+  await spy.createEmbeddedDocuments("ActiveEffect", [hideFx(17)]);
+  await friend.createEmbeddedDocuments("ActiveEffect", [hideFx(15)]);
+  let total = 16;
+  seeker.rollSkill = async (config) => { assert.equal(config.skill, "prc"); return [{ total }]; };
+  const isGM = game.user.isGM;
+  game.user.isGM = true;
+  const search = async () => {
+    dialogs.length = 0;
+    Hooks.callAll("dnd5e.postUseActivity", { item: { type: "feat", identifier: "general-actions" }, name: "Search", actor: seeker, effects: [] });
+    await new Promise(r => setTimeout(r, 120));
+  };
+  dialogAnswer = ["tOrvex"];
+  await search();
+  assert.deepEqual([dialogs.length, spy.effects.size], [0, 1], "16 does not find 17, and says nothing");
+  total = 17;
+  dialogAnswer = [];
+  await search();
+  assert.deepEqual([dialogs.length, spy.effects.size], [1, 1], "the GM says no");
+  dialogAnswer = ["tOrvex"];
+  await search();
+  assert.deepEqual([spy.effects.size, friend.effects.size], [0, 1], "found; an ally's hiding is no business of it");
+
+  const made = [];
+  const pc = (id, items = []) => ({ id, name: id, type: "character", hasPlayerOwner: true, items,
+    async createEmbeddedDocuments(type, list) { made.push([id, list[0].name, list[0]._id]); } });
+  game.actors = [pc("a"), pc("b", [{ identifier: "general-actions" }]), pc("c")];
+  game.packs = { get: () => ({
+    getIndex: async () => [{ _id: "x", system: { identifier: "general-actions" } }],
+    getDocument: async () => ({ uuid: "Compendium.x", toObject: () => ({ _id: "x", name: "Actions" }) })
+  }) };
+  const { default: automation } = await import(pathToFileURL(path.resolve("scripts/automations/general-actions.mjs")).href);
+  globalThis.canvas.tokens.controlled = [];
+  dialogAnswer = ["a"];
+  await automation.api.give();
+  assert.deepEqual(made, [["a", "Actions", undefined]], "only who was ticked and has none");
+  assert.equal(game.settings.get(MODULE_ID, "generalActionsOffered"), true);
+  dialogAnswer = null;
+  delete game.actors; delete game.packs;
+  game.user.isGM = isGM;
+  globalThis.canvas = canvasBefore;
 });
 
 console.log(`\n${passed} passed`);

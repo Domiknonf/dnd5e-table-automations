@@ -15,6 +15,7 @@ import monkUncannyMetabolism from "./monk-uncanny-metabolism.mjs";
 import fighterActionSurge from "./fighter-action-surge.mjs";
 import sneakAttack from "./sneak-attack.mjs";
 import rogueCunningAction from "./rogue-cunning-action.mjs";
+import generalActions from "./general-actions.mjs";
 import wildShapeUses from "./wild-shape-uses.mjs";
 import symbioticEntity from "./symbiotic-entity.mjs";
 import wildCompanion from "./wild-companion.mjs";
@@ -45,6 +46,7 @@ export default [
   fighterActionSurge,
   sneakAttack,
   rogueCunningAction,
+  generalActions,
   // Before the features that spend a Wild Shape use: their targets are mended first.
   wildShapeUses,
   symbioticEntity,

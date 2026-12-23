@@ -9,7 +9,7 @@ Made to be played together with
 which it requires: what an automation takes away from a creature (a reaction,
 Multiattack) shows up on the HUD's bar.
 
-**Foundry v13–v14** · **dnd5e 5.x–6.x** · requires the HUD **1.24.0+** · MIT · `0.23.0`
+**Foundry v13–v14** · **dnd5e 5.x–6.x** · requires the HUD **1.24.0+** · MIT · `0.27.0`
 
 ## Compatibility
 
@@ -489,6 +489,37 @@ or asks which, when the item has only one.
 - Found by the identifier `cunning-action` or an item named *Cunning Action*. By hand:
   `api.rogueCunningAction.hide(actor)`.
 
+### Actions for everyone: Dash, Disengage, Dodge, Hide, Help, Search, Ready
+
+dnd5e has no item for the actions every creature can take, so nothing on the sheet or the
+HUD's bar could take them. The compendium has one: **Actions**, a single slot with a
+choice of seven. The GM is asked once, at login, which player characters get it. Later,
+or for monsters: select tokens and run
+`game.modules.get("dnd5e-table-automations").api.generalActions.give()` (nothing
+selected: the question for the player characters again).
+
+- **Dash**: extra movement equal to the Speed, until the end of the turn. A second Dash in
+  the same turn (Cunning Action, Step of the Wind) adds the Speed once more.
+- **Disengage**: the effect *Disengage* until the end of the turn. Gambit's Premades' Opportunity
+  Attack looks for an effect of that name and does not ask.
+- **Dodge**: attacks against the creature have Disadvantage, its Dexterity saves
+  Advantage, until the start of its next turn.
+- **Hide**: as under Cunning Action - Stealth against DC 15, *Hidden (Stealth N)* on a success.
+- **Help** (attack): needs an enemy within 5 feet, the targeted one or the one next to the
+  helper. The next attack roll of an ally against it has Advantage and uses the Help up;
+  otherwise it ends at the start of the helper's next turn. The marker is on the helper.
+  Help with an ability check is not automated: roll that check with Advantage.
+- **Search**: rolls Perception. If it reaches the Stealth of a hidden enemy, the GM is
+  asked whether that one is found. The player is told nothing.
+- **Ready**: a marker, and a note on the HUD, until the start of the next turn.
+
+An item named after one of these actions, or *Nimble Escape*, works too - unless it is
+CPR's or Gambit's or brings its own effect, which then does the job. By hand:
+`api.generalActions.take(actor, "dash")`.
+
+Works with Midi QoL and without: without it, Advantage and Disadvantage go into dnd5e's
+own attack roll, against the targeted creature.
+
 ### Invisible on attacks
 
 > Attack rolls against you have Disadvantage, and your attack rolls have Advantage. If a
@@ -505,7 +536,8 @@ condition only: token vision, light and walls play no part.
   off: *Midi QoL → Workflow Settings → Rules → "Unseen/Invisible attackers have
   advantage/disadvantage on attacks" → "Do not apply"*.
 - Runs at `midi-qol.preAttackRollConfig` (Midi 13: after Midi worked out advantage,
-  before the roll). Like Midi, it looks at the first target.
+  before the roll). Like Midi, it looks at the first target. Without Midi QoL, at
+  dnd5e's own `preRollAttackV2`, against the targeted creature.
 
 ### Cover by area (PHB 2024)
 
@@ -716,7 +748,7 @@ automations are built on: *Monk's Focus*, *Uncanny Metabolism*, *Stunning Strike
 *Empowered Strikes* and *Action Surge*, plus *Hand of Harm* and *Physician's Touch*
 (Warrior of Mercy, in this module's own words), for warlocks *Eldritch Blast* (one
 beam per cast) with *Agonizing Blast* and *Repelling Blast*, *Scorching Ray* (one ray
-per cast) and *Mirror Image* (its duplicates rolled on each hit), for rogues *Cunning
+per cast) and *Mirror Image* (its duplicates rolled on each hit), for everyone *Actions*, for rogues *Cunning
 Action* (one activity each for Hide, Dash and Disengage), and for Circle of Spores druids *Halo of Spores* (a save, not an attack; in this
 module's own words) (plain invocations; dnd5e
 6's own use enchantments that dnd5e 5 cannot read).
