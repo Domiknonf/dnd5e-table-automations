@@ -53,6 +53,9 @@ an automation and the helpers in `scripts/lib/`.
 - `pack.getIndex({ fields })`: ask for `system.source`, never `system.source.rules`. dnd5e 6 indexes
   the parent already, and the server throws "Cannot use 'in' operator to search for 'rules' in 1"
   (live, 0.29.1 on dnd5e 6). The pack then fails for everyone until the world is reloaded.
+- Compendium items must work on dnd5e 5.3, 6.0 and 6.1: never copy a formula from the newest SRD
+  unseen. 6.1's Action Surge has its own scale value of type "usage", which 5.x does not know: a
+  warning on the sheet and 0 uses (live, 0.29.2). Class levels (`@classes.fighter.levels`) work everywhere.
 - Froghemoth: Shock Susceptibility works end to end in the owner's world (0.2.1).
 
 ## Puzzle board (0.23.0; keys 0.24.0; treasure and masks 0.26.0)
