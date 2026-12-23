@@ -706,7 +706,8 @@ shrine: **`nangnang-hall`**, **`nangnang-northwest`**, **`nangnang-west`**,
 (beside the cube room) and **`nangnang-northeast`**.
 
 1. Whoever steps into one gets an **eye** on their screen. A click on it shows the place as
-   they see it from there; the mouse turns the head. Stepping out takes both away.
+   they see it from there; the mouse turns the head. **Escape** closes whatever is in front, and
+   at last the view. Stepping out takes view and eye away.
 2. In the hall they can click the relief and the mosaic, to see them large, and the door, to
    step up to it. In the seven corners they can click the treasure and take what they like.
    Every piece is there once: **first come, first served**, until it is put back.

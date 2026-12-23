@@ -20,6 +20,8 @@ const WIDTH = 1200;                  // of the view, 16:9
 const HEIGHT = 675;
 const SEEN = 80;                     // degrees across that are in view at once
 const SPARE = 1.5;                   // degrees kept back, or a corner of the picture would show
+const QUICK = 90;                    // ms the eye lags behind the mouse
+const SLOW = 450;                    // and for the first glance
 const rad = (degrees) => (degrees * Math.PI) / 180;
 /** From the eye to the picture, in px. */
 const DISTANCE = WIDTH / 2 / Math.tan(rad(SEEN / 2));
@@ -39,16 +41,15 @@ export function roomGeometry(angle) {
 
 export const ROOM_CSS = `
 .ta-pr-view { position: relative; width: ${WIDTH}px; height: ${HEIGHT}px; overflow: clip; border-radius: 4px; background: #0b0a07; perspective: ${DISTANCE.toFixed(2)}px; box-shadow: 0 0 0 3px #0b0a07; }
-.ta-pr-wall { position: absolute; left: 50%; top: 50%; transition: transform .35s ease-out; will-change: transform; }
-.ta-pr-wall.enter { transition: transform 1.8s cubic-bezier(.3,0,.2,1); }
-.ta-pz .ta-pr-wall img { position: absolute; inset: 0; width: 100% !important; height: 100% !important; max-width: none; margin: 0; border: none !important; opacity: 0; transition: opacity 1.4s; pointer-events: none; }
-.ta-pz .ta-pr-wall img.on { opacity: 1; }
+.ta-pr-wall { position: absolute; left: 50%; top: 50%; will-change: transform; }
+.ta-pz .ta-pr-wall img { position: absolute; inset: 0; width: 100% !important; height: 100% !important; max-width: none; margin: 0; border: none !important; opacity: 0; visibility: hidden; transition: opacity 1.4s, visibility 1.4s; pointer-events: none; }
+.ta-pz .ta-pr-wall img.on { opacity: 1; visibility: visible; }
 .ta-pr-wall svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .ta-pr-spot { cursor: pointer; outline: none; }
 .ta-pr-spot polygon { fill: transparent; stroke: transparent; stroke-width: 3; stroke-linejoin: round; vector-effect: non-scaling-stroke; transition: fill .2s, stroke .2s; }
 .ta-pr-spot:hover polygon, .ta-pr-spot:focus-visible polygon { fill: rgba(255,214,110,.13); stroke: rgba(255,222,140,.85); }
-.ta-pr-spot circle { fill: rgba(255,232,170,.9); stroke: #2a2010; stroke-width: 1.5; vector-effect: non-scaling-stroke; }
-.ta-pr-spot circle.ring { fill: none; stroke: #ffe9ad; stroke-width: 2.5; transform-box: fill-box; transform-origin: center; animation: ta-pr-ring 2.4s ease-out infinite; }
+.ta-pr-mark { position: absolute; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%; background: rgba(255,232,170,.9); box-shadow: 0 0 0 1.5px #2a2010; pointer-events: none; }
+.ta-pr-mark::after { content: ""; position: absolute; inset: -9px; border-radius: 50%; border: 2.5px solid #ffe9ad; animation: ta-pr-ring 2.4s ease-out infinite; will-change: transform, opacity; }
 @keyframes ta-pr-ring { from { transform: scale(.4); opacity: 1; } to { transform: scale(1.7); opacity: 0; } }
 .ta-pr-said { position: absolute; left: 0; right: 0; bottom: 26px; text-align: center; font-size: 22px; font-style: italic; color: #fff3d6; text-shadow: 0 0 4px #000, 0 0 10px #000, 0 2px 2px #000; opacity: 0; transition: opacity .5s; pointer-events: none; }
 .ta-pr-said.on { opacity: 1; }
@@ -61,7 +62,7 @@ export const ROOM_CSS = `
 .ta-pr-close.on { opacity: 1; visibility: visible; }
 .ta-pz .ta-pr-close img { max-width: 1120px; max-height: 630px; width: auto; height: auto; border: none !important; border-radius: 4px; box-shadow: 0 0 0 5px #4b4636, 0 0 40px #000; }
 .ta-pz .ta-pr-close button { position: absolute; right: 16px; top: 14px; width: 44px; height: 44px; justify-content: center; font-size: 22px; border-radius: 50%; }
-@media (prefers-reduced-motion: reduce) { .ta-pr-spot circle.ring { animation: none; } .ta-pr-wall, .ta-pr-wall.enter { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .ta-pr-mark::after { animation: none; } }
 
 .ta-pb { display: grid; gap: 14px; }
 .ta-pb .ta-pt-item { cursor: pointer; }
@@ -74,14 +75,18 @@ export const ROOM_CSS = `
 `;
 
 const points = (area) => area.map(([x, y]) => `${x},${y}`).join(" ");
-/** Percent of the picture as the units of the drawing over it: round markers stay round. */
+/** Percent of the picture as the units of the drawing over it. */
 const RATIO = HEIGHT / WIDTH;
 const flat = ([x, y]) => [x, +(y * RATIO).toFixed(2)];
 
-const spotHTML = ({ id, name, areas, at: [x, y] }) => `
+const spotHTML = ({ id, name, areas }) => `
   <g class="ta-pr-spot" role="button" tabindex="0" data-do="spot" data-spot="${esc(id)}" aria-label="${esc(name)}"><title>${esc(name)}</title>
-    ${areas.map(area => `<polygon points="${points(area.map(flat))}"/>`).join("")}
-    <circle class="ring" cx="${x}" cy="${flat([x, y])[1]}" r="1.1"/><circle cx="${x}" cy="${flat([x, y])[1]}" r=".42"/></g>`;
+    ${areas.map(area => `<polygon points="${points(area.map(flat))}"/>`).join("")}</g>`;
+/**
+ * The markers are elements of their own, not part of the drawing: a pulse inside the SVG has the
+ * browser paint the whole picture anew for every frame.
+ */
+const markHTML = ({ at: [x, y] }) => `<i class="ta-pr-mark" style="left:${x}%;top:${y}%"></i>`;
 
 /**
  * The view for one creature. `board` has `who`, `open(place)` and `openBag()` besides what every
@@ -104,6 +109,7 @@ export const defineRoomView = (Base, board) => class RoomView extends Base {
       <div class="ta-pr-wall" style="width:${width.toFixed(1)}px;height:${height.toFixed(1)}px;margin:${(-height / 2).toFixed(1)}px 0 0 ${(-width / 2).toFixed(1)}px">
         ${Object.entries(room.images).map(([id, src]) => `<img src="${esc(src)}" alt="" data-look="${id}" draggable="false">`).join("")}
         <svg viewBox="0 0 100 ${100 * RATIO}">${room.spots.map(spotHTML).join("")}</svg>
+        ${room.spots.map(markHTML).join("")}
       </div>
       <div class="ta-pr-said" aria-live="polite"></div>
       <button type="button" class="ta-pr-bag" data-do="bag" title="Your bag" aria-label="Your bag"><img src="${esc(bag)}" alt=""><span class="ta-pr-count" hidden></span></button>
@@ -114,22 +120,41 @@ export const defineRoomView = (Base, board) => class RoomView extends Base {
   built(root) {
     const view = root.querySelector(".ta-pr-view");
     this.wall = root.querySelector(".ta-pr-wall");
+    // The mouse only says where to look. Turning there is one step per frame (turnHead), not a CSS
+    // transition: every move of the mouse started that anew, and the picture hardly moved (live, 0.34.0).
     view.addEventListener("pointermove", (event) => {
       const box = view.getBoundingClientRect();
-      this.wall.classList.remove("enter");
-      this.look((event.clientX - box.left) / box.width, (event.clientY - box.top) / box.height);
+      this.look((event.clientX - box.left) / box.width, (event.clientY - box.top) / box.height, QUICK);
     });
     // A glance from the left to the middle shows that there is more to see at the sides.
-    this.look(0, 0.5);
-    setTimeout(() => {
-      this.wall.classList.add("enter");
-      this.look(0.5, 0.5);
-    }, 250);
+    this.eye = { x: 0, y: 0.5 };
+    this.aim(this.eye);
+    setTimeout(() => this.goal ?? this.look(0.5, 0.5, SLOW), 250);
   }
 
-  /** Turns the eye: `x` and `y` from 0 to 1 across the view. */
-  look(x, y) {
-    const turned = (part, most) => ((Math.min(1, Math.max(0, part)) - 0.5) * 2 * most).toFixed(2);
+  /** Where to look, `x` and `y` from 0 to 1 across the view. `pace` is how many ms most of the way takes. */
+  look(x, y, pace) {
+    const part = (n) => Math.min(1, Math.max(0, n));
+    this.goal = { x: part(x), y: part(y), pace };
+    this.turning ??= requestAnimationFrame((now) => this.turnHead(now, now - 16));
+  }
+
+  turnHead(now, before) {
+    this.turning = null;
+    if (!this.wall?.isConnected) return;
+    const { goal, eye } = this;
+    // The same speed at any frame rate; after a hitch it goes on from where it was.
+    const step = 1 - Math.exp(-Math.min(50, now - before) / goal.pace);
+    eye.x += (goal.x - eye.x) * step;
+    eye.y += (goal.y - eye.y) * step;
+    const there = Math.hypot(goal.x - eye.x, goal.y - eye.y) < 0.0005;
+    if (there) Object.assign(eye, { x: goal.x, y: goal.y });
+    this.aim(eye);
+    if (!there) this.turning = requestAnimationFrame((next) => this.turnHead(next, now));
+  }
+
+  aim({ x, y }) {
+    const turned = (part, most) => ((part - 0.5) * 2 * most).toFixed(3);
     const near = DISTANCE.toFixed(2);
     this.wall.style.transform = `translateZ(${near}px) rotateX(${-turned(y, this.turn.pitch)}deg) rotateY(${turned(x, this.turn.yaw)}deg) translateZ(-${near}px)`;
   }
@@ -155,10 +180,17 @@ export const defineRoomView = (Base, board) => class RoomView extends Base {
     this.saying = setTimeout(() => line.classList.remove("on"), 5000);
   }
 
+  /** Puts away what is shown large. False if nothing is. */
+  back() {
+    const closer = this.root?.querySelector(".ta-pr-close.on");
+    closer?.classList.remove("on");
+    return !!closer;
+  }
+
   action(button) {
     const closer = this.root.querySelector(".ta-pr-close");
     const what = button.dataset.do;
-    if (what === "back") return closer.classList.remove("on");
+    if (what === "back") return this.back();
     if (what === "bag") return board.openBag();
     const spot = board.room.spots.find(s => s.id === button.dataset.spot);
     if (spot?.opens) return board.open(spot.opens);

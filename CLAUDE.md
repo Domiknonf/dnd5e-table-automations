@@ -104,10 +104,13 @@ owner asked (2026-12-22): Execute Macro runs on ONE client, picked by the macro'
 not by who moved the token, hence the hand-over by query. The sayings at the masks, on
 Wongo's statue and the voice are readable German; buttons stay English.
 
-Nangnang (0.34.0, not live yet): regions `nangnang-*` show an EYE, never a window by themselves; the owner wants
+Nangnang (0.34.0, the view works live and the owner loves it): regions `nangnang-*` show an EYE, never a window by themselves; the owner wants
 players to walk about and click it. `lib/puzzle-room.mjs` turns one wide picture (100 degrees, rendered with Blender after
 the owner's map) in CSS perspective; spots are percent of that picture, so new pictures need new outlines. Treasure is the
 owner's REAL items (`lib/puzzle-loot.mjs`, world setting with copies), low values filled in by name, each there once.
+The view turns by one step per frame (`turnHead`): a CSS transition on it was started anew by every mouse move, so the
+picture stood still until the mouse did (live, 0.34.0; measured: 175 of 180 frames). Nothing in it may be animated inside the
+SVG either, that paints the whole picture every frame. Escape closes what is in front, one thing at a time (owner, 0.34.1).
 What is `gone` is public, who took it is not. Bags live in the shrine, never on the character sheet.
 
 The window measures itself against the screen on every change of size (`fit()`, 0.33.1) and never

@@ -65,6 +65,7 @@ let view = null;                                    // the window of a place: { 
 let inner = null;                                   // the treasure that was clicked in there
 let eye = null;                                     // where the eye on the screen looks: { place, who }
 let filling = null;                                 // the GM's window for the treasure
+let sheet = null;                                   // an item looked at from there
 let bag = null;                                     // the window with what this user carries
 const classes = {};
 let queue = Promise.resolve();
@@ -369,7 +370,8 @@ async function lookAt({ name, img, value, data }) {
       const ownership = { default: CONST.DOCUMENT_OWNERSHIP_LEVELS.OBSERVER };
       const price = { value, denomination: "gp" };
       const item = new Item.implementation(foundry.utils.mergeObject(data, { ownership, "system.price": price }, { inplace: false }));
-      return await item.sheet.render({ force: true, editable: false });
+      sheet = item.sheet;
+      return await sheet.render({ force: true, editable: false });
     } catch (err) {
       console.warn(`${MODULE_ID} | puzzle board: no sheet for ${name}`, err);
     }
@@ -403,7 +405,22 @@ async function openLoot() {
   await show(filling);
 }
 
+/**
+ * Escape closes what is in front, one thing at a time: an item, the bag, the treasure, a picture
+ * shown large, and at last the view. Only then is the key Foundry's again.
+ */
+function escape(event) {
+  if (event.key !== "Escape" || event.target?.closest?.("dialog, input, textarea, [contenteditable]")) return;
+  const height = (app) => Number(app.position?.zIndex) || 0;
+  const [front] = [sheet?.rendered && sheet, bag, inner, view?.app].filter(Boolean).sort((a, b) => height(b) - height(a));
+  if (!front) return;
+  event.preventDefault();
+  event.stopImmediatePropagation();
+  if (!front.back?.()) return front.close();
+}
+
 async function show(window) {
+  globalThis.window.addEventListener("keydown", escape, { capture: true });   // the same one is added only once
   await window.render({ force: true });
   window.bringToFront?.();
 }
