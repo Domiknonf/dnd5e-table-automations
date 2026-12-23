@@ -56,7 +56,8 @@ an automation and the helpers in `scripts/lib/`.
 - Compendium items must work on dnd5e 5.3, 6.0 and 6.1: never copy a formula from the newest SRD
   unseen. 6.1's Action Surge has its own scale value of type "usage", which 5.x does not know: a
   warning on the sheet and 0 uses (live, 0.29.2). Class levels (`@classes.fighter.levels`) work everywhere.
-- Hex (0.30.0, `warlock-hex.mjs`; checked against Midi 13.0.73 / 14.6.8 and dnd5e 5.3.3 / 6.0.6 source, not live):
+- Hex (0.30.0, `warlock-hex.mjs`; checked against Midi 13.0.73 / 14.6.8 and dnd5e 5.3.3 / 6.0.6 source, the question comes up live
+  with this module's item in 0.31.0, damage and Disadvantage not confirmed yet):
   Midi applies EVERY effect of an activity, so an item with one effect per choice (Hexed Strength, ...)
   needs its `effectTargets` kept empty. Foundry 14 keeps an effect's changes under `system.changes`:
   use `withChanges()` and `lasting()` from lib/effects.mjs for new effects.

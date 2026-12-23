@@ -166,6 +166,7 @@ async function askAbility(actor, item, token) {
   const powerful = isPowerful(actor, item);
   const abilities = ["str", "dex", "con", "int", "wis", "cha"].filter(key => CONFIG.DND5E.abilities?.[key]);
   const answer = await foundry.applications.api.DialogV2.wait({
+    classes: ["ta-three"], // two rows of three equal buttons (lib/choice-dialog.mjs)
     window: { title: item.name, icon: "fa-solid fa-hand-sparkles" },
     position: { width: 460 },
     content: body(header({
