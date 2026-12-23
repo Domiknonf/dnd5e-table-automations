@@ -2407,7 +2407,7 @@ await test("General actions: the item is offered once, takes the place of CPR's,
   ].map(i => ({ system: {}, identifier: i.name.toLowerCase().replace(" ", "-"), ...i }));
   const order = [];
   const balasar = { ...pc("d", list), effects: [], system: {},
-    async createEmbeddedDocuments(type, data) { order.push("give"); list.push({ id: "new", type: "feat", system: {}, identifier: "general-actions", name: "Actions", flags: {} }); return data; },
+    async createEmbeddedDocuments(type, data) { order.push("give"); list.push({ id: "new", type: "feat", system: {}, identifier: "general-actions", name: "Actions", flags: { [MODULE_ID]: { medkit: true, version: "2" } } }); return data; },
     async deleteEmbeddedDocuments(type, ids) { order.push(...ids); for (const id of ids) list.splice(list.findIndex(i => i.id === id), 1); } };
   const { findLeftovers } = await import(pathToFileURL(path.resolve("scripts/automations/character-cleanup.mjs")).href);
   const rows = findLeftovers(balasar).filter(f => f.kind === "Premade action");
@@ -2453,6 +2453,26 @@ await test("General actions: the item is offered once, takes the place of CPR's,
   assert.deepEqual(tokens.map(t => t.actor.log), [["give", "t1"], ["give", "t1"]], "not the actor's own Dash a second time");
   delete game.scenes;
 
+  // A Dash that is not recognisably CPR's any more.
+  const odd = creature("Lost Dash", [["d1", "Dash", true], ["d2", "Hide", true], ["d3", "Dodge", true], ["d4", "Help", true], ["d5", "Dash 2", true]]);
+  odd.items[1].flags = { [MODULE_ID]: { medkit: true } };
+  odd.items[2].system = { type: { value: "class" } };
+  odd.items[3]._stats = { compendiumSource: "Compendium.chris-premades.CPRMisc2024.Item.x" };
+  odd.items[4].name = "Dash";
+  game.actors = [odd];
+  assert.deepEqual([...cprHolders()[0].names], ["Dash", "Hide", "Help"], "the class's Dodge stays");
+  dialogAnswer = [cprHolders()[0].id];
+  await automation.api.replaceAll();
+  assert.deepEqual(odd.log, ["give", "d1", "d2", "d4", "d5"]);
+  // Beside an Actions item it is shown once at login, by itself.
+  odd.log.length = 0;
+  odd.items.push({ id: "act", type: "feat", name: "Actions", identifier: "general-actions", system: {}, flags: { [MODULE_ID]: { medkit: true, version: "2" } } });
+  for (const fn of hooks.get("ready")) await fn();
+  assert.deepEqual(odd.log, ["d1", "d2", "d4", "d5"]);
+  dialogs.length = 0;
+  for (const fn of hooks.get("ready")) await fn();
+  assert.equal(dialogs.length, 0);
+
   // At login: an older copy is swapped, a current one and a stranger's are not.
   const holder = (id, version) => {
     const log = [];
@@ -2464,6 +2484,23 @@ await test("General actions: the item is offered once, takes the place of CPR's,
   for (const fn of hooks.get("ready")) await fn();
   assert.deepEqual([game.actors[0].log, game.actors[1].log], [["create", "delete"], []]);
   assert.equal(dialogs.length, 0, "asked before: not again");
+
+  // A copy that lost the module's flags, and one with the right flag but the old actions.
+  const bare = holder("h", "1");
+  delete bare.items[0].flags[MODULE_ID];
+  const stale = holder("i", "2");
+  stale.items[0].system = { activities: { taActHelp: { _id: "taActHelp" } } };
+  const broken = holder("j", "1");
+  broken.createEmbeddedDocuments = async () => { throw new Error("no permission"); };
+  game.actors = [bare, stale, broken, holder("k", "2")];
+  const errors = [];
+  globalThis.ui.notifications.error = (m) => errors.push(m);
+  const logged = console.error;
+  console.error = () => {};
+  const { version, ...counts } = await automation.api.refresh();
+  console.error = logged;
+  assert.deepEqual([bare.log, stale.log, counts, version], [["create", "delete"], ["create", "delete"], { found: 4, updated: 2, failed: 1 }, "2"]);
+  assert.match(errors[0], /1 could not be updated. j: no permission/);
   assert.equal(game.settings.get(MODULE_ID, "generalActionsOffered"), true);
   dialogAnswer = null;
   delete game.actors; delete game.packs;

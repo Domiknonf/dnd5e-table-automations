@@ -3,7 +3,7 @@ import { takeActions } from "./monk-focus-actions.mjs";
 import { hide, endHidden, hasVerbal } from "./rogue-cunning-action.mjs";
 import { haloDistance } from "./druid-halo-of-spores.mjs";
 import { targetOfRoll, usesMidi, attackerToken } from "./invisible-attacks.mjs";
-import { premade, identifierOf, premadeActionsOf, allPremadeActionsOf, giveActions, replacementFor, replaceItem, ACTION_KINDS as KINDS, ACTIONS_ITEM } from "../lib/conflicts.mjs";
+import { premade, identifierOf, premadeActionsOf, singleActionsOf, giveActions, replacementFor, replaceItem, ACTION_KINDS as KINDS, ACTIONS_ITEM } from "../lib/conflicts.mjs";
 import { esc, header, option, body } from "../lib/choice-dialog.mjs";
 import { linkToCanvas } from "../lib/canvas-pick.mjs";
 import { displayName } from "../lib/actors.mjs";
@@ -36,6 +36,8 @@ const ID = "generalActions";
 const QUERY = `${MODULE_ID}.${ID}`;
 const QUERY_TIMEOUT = 15_000;
 const OFFERED = "generalActionsOffered";
+const SWEPT = "generalActionsSwept";
+const SECOND_GM_WAIT = 10_000;
 const MEDICINE_DC = 10;
 const KIT = "healers-kit";
 const STABLE_IMG = "systems/dnd5e/icons/svg/statuses/stable.svg";
@@ -47,6 +49,7 @@ export default {
 
   register(ctx) {
     game.settings.register(MODULE_ID, OFFERED, { scope: "world", config: false, type: Boolean, default: false });
+    game.settings.register(MODULE_ID, SWEPT, { scope: "world", config: false, type: Boolean, default: false });
     CONFIG.queries ??= {};
     CONFIG.queries[QUERY] = ctx.guard(answer);
 
@@ -64,8 +67,7 @@ export default {
     ctx.on("updateActor", (actor, changes) => endStable(actor, changes));
 
     Hooks.once("ready", ctx.guard(() => {
-      if (!game.user.isGM || !game.user.isActiveGM) return;
-      return refresh().then(() => game.settings.get(MODULE_ID, OFFERED) ? undefined : offer());
+      if (game.user.isGM) return atLogin();
     }));
   },
 
@@ -78,6 +80,7 @@ export default {
      */
     give: async () => {
       if (!game.user.isGM) return ui.notifications.warn("Only the GM can hand out the Actions item.");
+      await refresh();
       const picked = (canvas?.tokens?.controlled ?? []).map(t => t.actor).filter(Boolean);
       return picked.length ? give(picked) : offer(true);
     },
@@ -85,7 +88,9 @@ export default {
      * Every actor of the world and every unlinked token: CPR's general actions off, the
      * Actions item on. Shows first whom it finds and what would go.
      */
-    replaceAll: () => replaceAll()
+    replaceAll: () => replaceAll(),
+    /** Swaps outdated Actions items now, and says how many there were. */
+    refresh: () => game.user.isGM ? refresh({ report: true }) : ui.notifications.warn("Only the GM can update the Actions items.")
   }
 };
 
@@ -317,31 +322,76 @@ const CPR_HINT = "CPR adds its own actions to every token placed. Switch that of
 const ownItemTokens = () => [...(game.scenes ?? [])].flatMap(scene => [...(scene.tokens ?? [])])
   .filter(t => !t.actorLink && t.delta?._source?.items?.length && t.actor);
 
+const activityIds = (item) => {
+  const all = item?.system?.activities;
+  const list = all?.contents ?? (all?.[Symbol.iterator] ? [...all] : Object.values(all ?? {}));
+  return list.map(a => a?.id ?? a?._id).filter(Boolean).sort().join();
+};
+const versionOf = (item) => item?.flags?.[MODULE_ID]?.version ?? null;
+
 /**
  * An Actions item from an earlier version of the compendium is swapped for the current
- * one (0.28.0 changed which actions it has). Unlinked tokens with an item of their own too.
+ * one (0.28.0 changed which actions it has), on actors and on unlinked tokens with items
+ * of their own. Told apart by the activities it has as well as by the version flag, and
+ * found by its identifier alone: a copy may have lost this module's flags (live, 0.28.0:
+ * old copies stayed, without a word). `report` says what was found even if nothing was
+ * done. Returns `{found, updated, failed, version}`.
  */
-async function refresh() {
-  const tokens = ownItemTokens().map(t => t.actor);
-  const versionOf = (item) => item?.flags?.[MODULE_ID]?.version;
-  const holders = () => [...(game.actors ?? []), ...tokens]
-    .map(actor => ({ actor, item: [...(actor?.items ?? [])].find(i => i.flags?.[MODULE_ID]?.medkit && identifierOf(i) === ACTIONS_ITEM) }))
-    .filter(h => h.item);
-  if (!holders().length) return;
+async function refresh({ report = false } = {}) {
+  const itemOf = (actor) => [...(actor?.items ?? [])].find(i => i.type === "feat" && identifierOf(i) === ACTIONS_ITEM);
+  const holders = [...(game.actors ?? []), ...ownItemTokens().map(t => t.actor)].filter(itemOf);
+  const result = { found: holders.length, updated: 0, failed: 0, version: null };
+  if (!holders.length) {
+    if (report) ui.notifications.info("No creature has an Actions item.");
+    return result;
+  }
   const source = await replacementFor({ type: "feat" }, "ta", ACTIONS_ITEM);
-  if (!source) return;
-  let done = 0;
-  for (const { actor, item } of holders()) {
-    // A token that shares its actor's item has the new one by now.
-    if (versionOf(item) === versionOf(source) || (actor.items.has && !actor.items.has(item.id))) continue;
+  if (!source) {
+    ui.notifications.error("The Actions item is missing from the Table Automations compendium.");
+    return result;
+  }
+  result.version = versionOf(source);
+  let why = "";
+  for (const actor of holders) {
+    // Looked up now: a token that shares its actor's item has the new one by this time.
+    const item = itemOf(actor);
+    if (!item || (versionOf(item) === result.version && activityIds(item) === activityIds(source))) continue;
     try {
       await replaceItem(actor, item, "ta", ACTIONS_ITEM);
-      done++;
+      result.updated++;
     } catch (err) {
+      result.failed++;
+      why ||= `${actor.name}: ${err.message}`;
       console.error(`${MODULE_ID} | updating the Actions item of ${actor.name} failed`, err);
     }
   }
-  if (done) ui.notifications.info(`Actions item updated on ${done} ${done === 1 ? "creature" : "creatures"}.`);
+  if (result.updated || report) ui.notifications.info(`Actions item (${result.version}): ${result.updated} of ${result.found} updated.`);
+  if (result.failed) ui.notifications.error(`Actions item: ${result.failed} could not be updated. ${why}`, { permanent: true });
+  return result;
+}
+
+/**
+ * Where the Actions item is in use, single actions left beside it are shown to the GM once,
+ * without having to know the macro.
+ */
+async function sweepOnce() {
+  if (game.settings.get(MODULE_ID, SWEPT)) return;
+  const inUse = [...(game.actors ?? []), ...ownItemTokens().map(t => t.actor)].some(hasItem);
+  if (!inUse || !cprHolders().some(row => row.names.size)) return;
+  await replaceAll();
+  await game.settings.set(MODULE_ID, SWEPT, true);
+}
+
+/** At a GM's login. A second GM waits first, so that two clients never swap the same item. */
+async function atLogin() {
+  if (!game.user.isActiveGM) {
+    await new Promise(resolve => setTimeout(resolve, SECOND_GM_WAIT));
+    await refresh();
+    return sweepOnce();
+  }
+  await refresh();
+  if (!game.settings.get(MODULE_ID, OFFERED)) await offer();
+  return sweepOnce();
 }
 
 /** Once per world (or by hand): which player characters get the item. */
@@ -390,7 +440,7 @@ export function cprHolders() {
     rows.set(key, row);
   };
   for (const actor of game.actors ?? []) {
-    const items = allPremadeActionsOf(actor);
+    const items = singleActionsOf(actor);
     const player = actor.type === "character" && actor.hasPlayerOwner;
     if (!items.length && (!player || hasItem(actor))) continue;
     add(actor.id, { name: actor.name, img: actor.img, where: "", player }, actor, items);
@@ -398,7 +448,7 @@ export function cprHolders() {
   for (const token of ownItemTokens()) {
     // Only what the token has itself: the rest goes with its actor's.
     const own = new Set(token.delta._source.items.map(i => i._id));
-    const items = allPremadeActionsOf(token.actor).filter(i => own.has(i.id));
+    const items = singleActionsOf(token.actor).filter(i => own.has(i.id));
     if (!items.length) continue;
     const scene = token.parent;
     add(`${scene?.id}.${token.actorId ?? token.id}`, { name: token.name, img: token.texture?.src, where: scene?.name ?? "", player: false }, token.actor, items);
@@ -408,19 +458,20 @@ export function cprHolders() {
 
 async function replaceAll() {
   if (!game.user.isGM) return ui.notifications.warn("Only the GM can replace the actions.");
+  await refresh();
   const hint = cprAddsActions() ? CPR_HINT : "";
   const rows = cprHolders();
   if (!rows.length) {
-    ui.notifications.info("No CPR actions found on any actor or token.");
+    ui.notifications.info("No single actions left on any actor or token.");
     if (hint) ui.notifications.warn(hint, { permanent: true });
     return;
   }
   const effect = (row) => row.names.size ? `Removes ${esc([...row.names].sort().join(", "))}.` : "Has none, gets the Actions item.";
   const picked = await foundry.applications.api.DialogV2.wait({
-    window: { title: "Replace CPR's actions", icon: "fa-solid fa-broom" },
+    window: { title: "Replace single actions", icon: "fa-solid fa-broom" },
     position: { width: 520 },
     content: body(
-      header({ img: "icons/skills/movement/figure-running-gray.webp", title: "Replace CPR's actions with the Actions item?",
+      header({ img: "icons/skills/movement/figure-running-gray.webp", title: "Replace these single actions with the Actions item?",
         sub: "Ticked: the actions listed are deleted, Actions is added. Nothing else changes." }),
       [`<div class="ta-scroll">${rows.map(row => option({ name: row.id, checked: true, img: row.img,
         title: `${esc(row.name)}${row.actors.length > 1 ? ` (${row.actors.length} tokens)` : ""}`,
@@ -436,12 +487,12 @@ async function replaceAll() {
   if (!Array.isArray(picked) || !picked.length) return;
   // Actors come before tokens: a token then finds the item its actor just got.
   const actors = rows.filter(r => picked.includes(r.id)).sort((a, b) => !!a.where - !!b.where).flatMap(r => r.actors);
-  return give(actors, (actor) => ownPremade(actor));
+  return give(actors, (actor) => ownSingles(actor));
 }
 
 /** The premade actions that can be deleted here: an unlinked token's own, or all of an actor's. */
-function ownPremade(actor) {
-  const items = allPremadeActionsOf(actor);
+function ownSingles(actor) {
+  const items = singleActionsOf(actor);
   const delta = actor.isToken ? actor.token?.delta?._source?.items : null;
   if (!actor.isToken) return items;
   const own = new Set((delta ?? []).map(i => i._id));
@@ -462,7 +513,7 @@ async function give(actors, removing = premadeActionsOf) {
     }
   }
   ui.notifications.info(`Actions item given to ${given} ${given === 1 ? "creature" : "creatures"}`
-    + `${removed ? `, ${removed} premade ${removed === 1 ? "action" : "actions"} removed` : ""}.`);
+    + `${removed ? `, ${removed} single ${removed === 1 ? "action" : "actions"} removed` : ""}.`);
   if (removed && cprAddsActions()) ui.notifications.warn(CPR_HINT, { permanent: true });
   return given;
 }
