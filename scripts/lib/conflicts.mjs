@@ -12,8 +12,8 @@ import { MODULE_ID } from "../const.mjs";
  *   Halo of Spores is an attack, not a save).
  *
  * Both are fixed the same way: swap the item for this module's compendium version (or,
- * for Wild Shape / Wild Companion, dnd5e's own - this module hangs on dnd5e's
- * transform and summon activities, which CPR's versions replace). Nothing here
+ * for Wild Shape, dnd5e's own - this module hangs on dnd5e's transform activity, which
+ * CPR's version replaces). Nothing here
  * changes anything by itself; replaceItem() runs only when the GM ticks it.
  */
 
@@ -114,7 +114,9 @@ export const RULES = {
   "physicians-touch": { why: ON_HIT, from: "ta" },
   "uncanny-metabolism": { why: "asks at initiative by itself; this module asks as well.", from: "ta" },
   "wild-shape": { why: "replaces dnd5e's transformation, which this module's Wild Shape uses count on.", from: "dnd5e" },
-  "wild-companion": { why: "replaces dnd5e's summon, which this module's Wild Companion counts on.", from: "dnd5e" }
+  "wild-companion": { why: "replaces dnd5e's summon, which this module's Wild Companion counts on.", needs: "summon", from: "ta" },
+  "deflect-attacks": { why: "asks for the reaction and the redirect by itself; this module offers the redirect as well.", from: "ta" },
+  hex: { why: "moves the curse with an extra action; this module's Hex does it all with one.", from: "ta", exact: true }
 };
 
 const ACTIVITY_WORDS = { save: "saving throw", attack: "attack", damage: "damage", transform: "transform", summon: "summon" };
@@ -142,7 +144,7 @@ export function conflictOf(item) {
   if (!item || item.flags?.[MODULE_ID]?.medkit) return null;
   // "Repelling Blast (Fire Bolt)" and the like count as the feature they extend.
   const own = identifierOf(item);
-  const identifier = RULES[own] ? own : Object.keys(RULES).find(key => own.startsWith(key + "-"));
+  const identifier = RULES[own] ? own : Object.keys(RULES).find(key => !RULES[key].exact && own.startsWith(key + "-"));
   const rule = RULES[identifier];
   if (!rule) return null;
   if (premade(item)) {

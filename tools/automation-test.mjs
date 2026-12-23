@@ -2765,4 +2765,226 @@ await test("Medkit: registers itself with CPR 2, and offers Hex (Powerful)", asy
   assert.equal(premade({ flags: { cat: { automation: { source: MODULE_ID } }, [MODULE_ID]: { medkit: true } } }), false, "applied by the Medkit it is still ours");
 });
 
+await test("Six own items: one activity each, found by their automation, no field dnd5e 5.3 does not know", async () => {
+  const items = { hex: "warlockHex", invisibility: "spellInvisibility", "symbiotic-entity": "symbioticEntity",
+    "fungal-infestation": "fungalInfestation", "wild-companion": "wildCompanion", "deflect-attacks": "monkDeflectAttacks" };
+  const { default: automations } = await import(pathToFileURL(path.resolve("scripts/automations/index.mjs")).href);
+  for (const [identifier, automation] of Object.entries(items)) {
+    const text = fs.readFileSync(`packs/_source/ta-class-features/${identifier}.yml`, "utf8");
+    assert.match(text, new RegExp(`^  identifier: ${identifier}$`, "m"));
+    assert.equal(text.match(/^ {6}_id: \S{16}$/gm)?.length, 1, `${identifier}: one activity`);
+    assert.match(text, new RegExp(`^    automation: ${automation}$`, "m"));
+    assert.ok(automations.some(a => a.id === automation), automation);
+    assert.doesNotMatch(text, /type: usage/, "6.1's scale value");
+  }
+});
+
+await test("Reducing damage: before Resistance, temporary hit points, several types", async () => {
+  const { damageIn, reduceDamage } = await import(pathToFileURL(path.resolve("scripts/lib/reduce-damage.mjs")).href);
+  const entry = (list) => ({
+    damageDetail: list.map(([type, raw, multiplier = 1]) => ({ type, value: Math.trunc(raw * multiplier), active: { multiplier } })),
+    rawDamageDetail: list.map(([type, raw]) => ({ type, value: raw })), details: []
+  });
+  const hp = { value: 30, max: 40, temp: 0, damage: 10 };
+  let d = entry([["slashing", 15, 0.5]]);
+  assert.equal(damageIn(d), 7);
+  assert.equal(reduceDamage(d, 10, hp, "why"), 0);
+  assert.deepEqual([d.hpDamage, d.newHP, d.totalDamage, d.details], [2, 28, 2, ["why"]], "(15 - 10) / 2");
+  d = entry([["slashing", 6], ["fire", 9]]);
+  reduceDamage(d, 10, { ...hp, temp: 3 });
+  assert.deepEqual([d.hpDamage, d.tempDamage, d.newTempHP, d.newHP], [2, 3, 0, 28], "total damage, temporary hit points first");
+  d = entry([["piercing", 6], ["poison", 9, 0]]);
+  assert.equal(reduceDamage(d, 10, hp), 4, "immune: nothing to reduce there");
+  assert.deepEqual([damageIn(d), d.hpDamage, d.newHP], [0, 0, 30]);
+});
+
+await test("Own Deflect Attacks: asked before the damage is applied, reduced, redirect only at 0", async () => {
+  const { onDamage } = await import(pathToFileURL(path.resolve("scripts/automations/monk-deflect-attacks.mjs")).href);
+  const monk = makeMercyMonk({ spent: 0 });
+  monk.system.abilities = { dex: { mod: 4 }, wis: { mod: 3 } };
+  monk.system.attributes = { ...monk.system.attributes, prof: 3, hp: { value: 30, max: 30, temp: 0, damage: 0 } };
+  monk.classes = { monk: { system: { levels: 7 } } };
+  monk.getRollData = () => ({ scale: { monk: { die: { faces: 8 } } } });
+  monk.testUserPermission = () => true;
+  let uses = 0;
+  let allowed = true;
+  const deflect = { id: "deflect", identifier: "deflect-attacks", name: "Deflect Attacks", uuid: "Item.own", flags: { [MODULE_ID]: { medkit: true, automation: "monkDeflectAttacks" } },
+    system: { activities: [{ type: "utility", use: async () => { uses++; return allowed ? {} : undefined; } }] } };
+  monk.items.push(deflect);
+  const byId = monk.items.get;
+  monk.items.get = (id) => id === "deflect" ? deflect : byId?.call(monk.items, id);
+  const ogre = makeActor({ name: "Ogre", feature: false });
+  ogre.rollSavingThrow = async () => [{ total: 20 }];
+  const tokens = new Collection([
+    ["tm", { id: "tm", uuid: "Token.tm", name: "Artimus", actor: monk, x: 0, y: 0, width: 1, height: 1 }],
+    ["to", { id: "to", uuid: "Token.to", name: "Ogre", actor: ogre, x: 100, y: 0, width: 2, height: 2 }]
+  ]);
+  const scene = { tokens, grid: { type: 1, size: 100, sizeX: 100, sizeY: 100, measurePath: () => ({ distance: 5 }) } };
+  for (const t of tokens) t.parent = scene;
+  const savedUuid = globalThis.fromUuid;
+  const savedRoll = globalThis.Roll;
+  const rolls = [];
+  globalThis.fromUuid = async () => monk;
+  globalThis.Roll = class { constructor(f) { this.formula = f; } async evaluate() { this.total = 15; return this; } async toMessage() { rolls.push(this.formula); } };
+  CONFIG.Dice = { DamageRoll: globalThis.Roll };
+  game.user.isGM = true;
+  game.messages = { contents: [] };
+  const attack = (value, type = "slashing", more = {}) => {
+    const workflow = { activity: { type: "attack", attack: { type: { value: "melee" } } }, hitTargets: new Set([tokens.get("tm")]), damageRolls: [{ options: { type } }] };
+    const ditem = { isHit: true, damageDetail: [{ type, value, active: { multiplier: 1 } }], rawDamageDetail: [{ type, value }], details: [], hpDamage: value, ...more };
+    return { workflow, ditem };
+  };
+  const run = async (data) => { dialogs.length = 0; await onDamage(tokens.get("tm"), data); return data.ditem.hpDamage; };
+
+  confirmAnswer = true;
+  let hit = attack(20);
+  assert.equal(await run(hit), 5, "20 - 15");
+  assert.match(dialogs[0].content, /20.*1d10 \+ 4 \+ 7/s);
+  assert.deepEqual([uses, rolls], [1, ["1d10 + 4 + 7"]]);
+  dialogs.length = 0;
+  dialogAnswer = "to";
+  Hooks.callAll("midi-qol.RollComplete", hit.workflow);
+  await settle();
+  assert.equal(dialogs.length, 0, "5 got through: no redirect");
+
+  hit = attack(12);
+  assert.equal(await run(hit), 0);
+  await run({ workflow: hit.workflow, ditem: attack(3).ditem });
+  assert.equal(dialogs.length, 0, "the second part of one attack asks nothing");
+  Hooks.callAll("midi-qol.RollComplete", hit.workflow);
+  await new Promise(r => setTimeout(r, 150));
+  assert.equal(dialogs.length, 1, "at 0: the redirect, without looking for a chat card");
+  assert.equal(itemOf(monk, "monks-focus").system.uses.spent, 1);
+
+  uses = 0;
+  assert.equal(await run(attack(12, "fire")), 12, "fire alone cannot be deflected");
+  assert.equal(await run(attack(12, "slashing", { isHit: false })), 12, "Graze on a miss is no hit");
+  assert.equal(dialogs.length, 0);
+  confirmAnswer = false;
+  assert.equal(await run(attack(12)), 12, "declined");
+  assert.equal(uses, 0);
+  confirmAnswer = true;
+  allowed = false;
+  assert.equal(await run(attack(12)), 12, "the use was blocked: nothing reduced");
+  monk.items.push({ identifier: "deflect-energy", name: "Deflect Energy" });
+  allowed = true;
+  assert.equal(await run(attack(12, "fire")), 0, "Deflect Energy: any type");
+  globalThis.MidiQOL = { ...(globalThis.MidiQOL ?? {}), hasUsedReaction: () => true };
+  assert.equal(await run(attack(12)), 12, "reaction already used");
+  assert.equal(dialogs.length, 0);
+  delete globalThis.MidiQOL.hasUsedReaction;
+
+  const list = [{ uuid: "a", item: deflect }, { uuid: "b", item: { identifier: "shield" } }];
+  Hooks.callAll("midi-qol.ReactionFilter", list, {}, "", []);
+  assert.deepEqual(list.map(a => a.uuid), ["b"], "Midi does not ask a second time");
+  globalThis.fromUuid = savedUuid;
+  globalThis.Roll = savedRoll;
+  game.user.isGM = false;
+});
+
+await test("Own Wild Companion: one activity, Wild Shape or the lowest slot, asked only with both", async () => {
+  const { settlePrice } = await import(pathToFileURL(path.resolve("scripts/automations/wild-companion.mjs")).href);
+  const warned = [];
+  globalThis.ui.notifications.warn = (text) => warned.push(text);
+  const savedI18n = game.i18n;
+  game.i18n = { format: (key) => key };
+  const make = (uses, spells, ours = true) => {
+    const wildShape = { id: "ws", identifier: "wild-shape", system: { uses: { value: uses } } };
+    const items = [wildShape];
+    items.has = (id) => id === "ws";
+    return { type: "summon", actor: { items, system: { spells } }, consumption: { targets: [{ type: "itemUses", target: "feat:wild-shape", value: "1" }] },
+      item: { identifier: "wild-companion", name: "Wild Companion", flags: ours ? { [MODULE_ID]: { medkit: true } } : {} } };
+  };
+  const target = (a) => [a.consumption.targets[0].type, a.consumption.targets[0].target];
+  const slots = { spell1: { value: 0 }, spell2: { value: 1 }, spell3: { value: 2 } };
+
+  let a = make(2, { spell1: { value: 0 } }); let dialog = {};
+  settlePrice(a, {}, dialog);
+  assert.deepEqual([dialog.configure, dialog.applicationClass, ...target(a)], [false, undefined, "itemUses", "ws"], "only Wild Shape");
+  a = make(0, slots); dialog = {};
+  settlePrice(a, {}, dialog);
+  assert.deepEqual([dialog.configure, ...target(a)], [false, "spellSlots", "2"], "only slots: the lowest");
+  assert.equal(settlePrice(make(0, {}), {}, {}), false);
+  assert.equal(warned.length, 1);
+
+  dialogs.length = 0;
+  a = make(1, slots); dialog = {};
+  settlePrice(a, {}, dialog);
+  assert.equal(dialog.configure, true);
+  dialogAnswer = "slot";
+  await dialog.applicationClass.create(a);
+  assert.deepEqual(target(a), ["spellSlots", "2"]);
+  assert.equal(dialogs.length, 1);
+  a = make(1, slots);
+  dialogAnswer = "wildShape";
+  await dialog.applicationClass.create(a);
+  assert.equal(target(a)[0], "itemUses");
+  dialogAnswer = null;
+  await assert.rejects(dialog.applicationClass.create(a), "closed: dnd5e calls the use off");
+
+  dialog = {};
+  settlePrice(make(1, slots, false), {}, dialog);
+  assert.deepEqual(dialog, {}, "dnd5e's own item keeps its two activities");
+  settlePrice(make(1, slots), { consume: false }, dialog);
+  assert.deepEqual(dialog, {}, "nothing is paid: nothing is asked");
+  game.i18n = savedI18n;
+  globalThis.ui.notifications.warn = () => {};
+});
+
+await test("Clean up: Hex and Deflect Attacks of a premade are swapped, Hex Warrior is not Hex, our Spores items stay", async () => {
+  const { conflictOf } = await import(pathToFileURL(path.resolve("scripts/lib/conflicts.mjs")).href);
+  const { findLeftovers } = await import(pathToFileURL(path.resolve("scripts/automations/character-cleanup.mjs")).href);
+  const cpr = (name) => ({ name, type: "feat", flags: { "chris-premades": { info: { identifier: "x" } } }, system: {} });
+  assert.equal(conflictOf(cpr("Hex"))?.from, "ta");
+  assert.equal(conflictOf(cpr("Deflect Attacks"))?.from, "ta");
+  assert.equal(conflictOf(cpr("Hex Warrior")), null);
+  const own = { id: "o", name: "Fungal Infestation", identifier: "fungal-infestation", type: "feat", flags: { [MODULE_ID]: { medkit: true } }, system: { source: { rules: "2014" } } };
+  assert.equal(JSON.stringify(findLeftovers({ items: [own], effects: [], system: {} }) ?? []).includes("Fungal"), false);
+});
+
+await test("Medkit: our items count as applied, dnd5e's Wild Shape and Wild Companion are not offered CPR's", async () => {
+  const { medkitNote, noteNewItem, noteExistingItems } = await import(pathToFileURL(path.resolve("scripts/lib/medkit.mjs")).href);
+  const { premade } = await import(pathToFileURL(path.resolve("scripts/lib/conflicts.mjs")).href);
+  const pack = `${MODULE_ID}.ta-class-features`;
+  const savedModules = game.modules;
+  const savedUser = game.user;
+  const savedActors = game.actors;
+  const own = { id: "a", name: "Actions", flags: { [MODULE_ID]: { medkit: true } }, system: {} };
+  const shape = { id: "s", name: "Wild Shape", flags: {}, system: { identifier: "wild-shape", activities: [{ type: "transform" }] } };
+  const cprShape = { ...shape, flags: { "chris-premades": { info: { source: "chris-premades", identifier: "wildShape" } } } };
+  const other = { id: "o", name: "Lucky", flags: {}, system: {} };
+  game.modules = new Map([[MODULE_ID, {}]]);
+  assert.equal(medkitNote(own), null, "no CPR: nothing is written");
+
+  game.modules.set("chris-premades", { active: true });
+  // As CPR 1.5.51's ActorMedkit.readyData decides "available": no source, or one with a dot that is not up to date.
+  const noted = (item) => ({ ...item, flags: { ...item.flags, ...medkitNote(item) } });
+  assert.equal(noted(own).flags["chris-premades"].info.source, pack);
+  assert.equal(premade(noted(own)), false);
+  assert.equal(noted(shape).flags["chris-premades"].info.source.includes("."), false);
+  assert.equal(premade(noted(shape)), false, "still dnd5e's own to Clean up");
+  assert.equal(medkitNote(noted(shape)), null, "once");
+  assert.equal(medkitNote(cprShape), null, "applied by the GM: left as it is");
+  assert.equal(medkitNote(other), null);
+  assert.equal(medkitNote({ ...shape, system: { identifier: "wild-shape", activities: [] } }), null);
+
+  const sent = [];
+  game.user = { isActiveGM: true };
+  game.actors = [{ name: "Xaloc", items: [own, shape, other], updateEmbeddedDocuments: async (type, list) => sent.push(...list) }];
+  assert.equal(await noteExistingItems(), 2);
+  assert.deepEqual(sent.map(u => u._id), ["a", "s"]);
+  let written = null;
+  const fresh = { ...own, updateSource: (data) => { written = data; } };
+  noteNewItem({ ...fresh, parent: null });
+  assert.equal(written, null, "not in the sidebar or a compendium");
+  noteNewItem({ ...fresh, parent: { documentName: "Actor" } });
+  assert.equal(written.flags["chris-premades"].info.source, pack);
+
+  game.modules.set("cat", { active: true });
+  assert.deepEqual(medkitNote(own), { cat: { automation: { source: MODULE_ID } } });
+  assert.deepEqual(medkitNote(shape), { cat: { ignoreItem: true } });
+  assert.equal(medkitNote({ ...shape, flags: { cat: { ignoreItem: false } } }), null, "the GM's own choice stays");
+  game.modules = savedModules; game.user = savedUser; game.actors = savedActors;
+});
+
 console.log(`\n${passed} passed`);

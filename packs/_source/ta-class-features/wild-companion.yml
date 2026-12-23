@@ -1,0 +1,144 @@
+_id: taDruidWildComp1
+name: Wild Companion
+type: feat
+img: icons/creatures/mammals/spirit-deer-herd-blue.webp
+system:
+  description:
+    value: >-
+      <p>You can summon a nature spirit that assumes an animal form to aid you.
+      As a Magic action, you can expend a spell slot or a use of Wild Shape to
+      cast the Find Familiar spell without Material components.</p><p>When you
+      cast the spell in this way, the familiar is Fey and disappears when you
+      finish a Long Rest.</p><p><em>Table Automations: you pick the animal and
+      where it appears. You are only asked how to pay when you have both a use
+      of Wild Shape and a spell slot; the lowest slot is taken. A new familiar
+      replaces the old one.</em></p>
+    chat: ''
+  source:
+    custom: ''
+    rules: '2024'
+    revision: 1
+    license: CC-BY-4.0
+    book: SRD 5.2
+  uses:
+    max: ''
+    spent: 0
+    recovery: []
+  type:
+    value: class
+    subtype: ''
+  prerequisites:
+    level: 2
+    repeatable: false
+  properties: []
+  requirements: Druid
+  activities:
+    taWildCompanion1:
+      type: summon
+      activation:
+        type: action
+        value: 1
+        condition: ''
+        override: false
+      consumption:
+        targets:
+          - type: itemUses
+            value: '1'
+            target: feat:wild-shape
+            scaling:
+              mode: ''
+        scaling:
+          allowed: false
+          max: ''
+        spellSlot: true
+      description:
+        chatFlavor: ''
+      duration:
+        value: ''
+        units: inst
+        special: ''
+        override: false
+        concentration: false
+      range:
+        value: ''
+        units: self
+        special: ''
+        override: false
+      target:
+        template:
+          count: ''
+          contiguous: false
+          type: ''
+          size: ''
+          width: ''
+          height: ''
+          units: ''
+        affects:
+          count: ''
+          type: ''
+          choice: false
+          special: ''
+        prompt: false
+        override: false
+      bonuses:
+        ac: ''
+        hd: ''
+        hp: ''
+        attackDamage: ''
+        saveDamage: ''
+        healing: ''
+      creatureSizes: []
+      creatureTypes:
+        - fey
+      match:
+        proficiency: false
+        attacks: false
+        saves: false
+      profiles:
+        - count: ''
+          cr: '0'
+          name: ''
+          _id: taFamiliarBeast1
+          uuid: ''
+          types:
+            - beast
+          level:
+            min: null
+            max: null
+      summon:
+        identifier: ''
+        mode: cr
+        prompt: true
+      uses:
+        spent: 0
+        recovery: []
+        max: ''
+      sort: 0
+      name: Summon Familiar
+      effects: []
+      _id: taWildCompanion1
+  enchant: {}
+  identifier: wild-companion
+effects: []
+flags:
+  cat:
+    automation:
+      version: 0.32.0
+  dnd5e-table-automations:
+    medkit: true
+    automation: wildCompanion
+    version: 0.32.0
+_stats:
+  duplicateSource: null
+  coreVersion: '13.351'
+  systemId: dnd5e
+  systemVersion: 5.3.0
+  createdTime: 1797900000000
+  modifiedTime: 1797900000000
+  lastModifiedBy: dnd5ebuilder0000
+  exportSource: null
+sort: 4030000
+ownership:
+  default: 0
+_key: '!items!taDruidWildComp1'
+folder: null

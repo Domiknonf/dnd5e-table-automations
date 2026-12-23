@@ -1,5 +1,7 @@
 import { MODULE_ID } from "../const.mjs";
 import { combatantOf } from "../lib/actors.mjs";
+import { lasting } from "../lib/effects.mjs";
+import { dropMidiReactions } from "../lib/reactions.mjs";
 import { featureOf, othersOnScene, onZeroHp } from "../lib/zero-hp.mjs";
 
 /**
@@ -139,19 +141,8 @@ export async function answerQuery({ actorUuid, itemId, corpseName, timeout }) {
  * place: `reactions` holds the activities, `uuids` what the prompt is built from.
  */
 export function filterMidiReactions(reactions, options, triggerType, uuids) {
-  if (!Array.isArray(reactions)) return;
-  const unwanted = new Set();
-  for (let i = reactions.length - 1; i >= 0; i--) {
-    const activity = reactions[i];
-    if (activity?.item?.identifier !== IDENTIFIER || activity.reactionCondition) continue;
-    unwanted.add(activity.uuid);
-    reactions.splice(i, 1);
-  }
-  if (!unwanted.size || !Array.isArray(uuids)) return;
-  for (let i = uuids.length - 1; i >= 0; i--) {
-    const entry = uuids[i];
-    if (unwanted.has(typeof entry === "string" ? entry : entry?.uuid)) uuids.splice(i, 1);
-  }
+  dropMidiReactions(reactions, uuids, (activity) =>
+    activity?.item?.identifier === IDENTIFIER && !activity.reactionCondition);
 }
 
 /* ------------------------------------------------------------------ */
@@ -244,13 +235,7 @@ async function raise(event, druid, item) {
     img: item.img,
     origin: item.uuid,
     description: game.i18n.format(`${MODULE_ID}.automation.fungalInfestation.effect`, { druid: druid.actor.name }),
-    duration: {
-      seconds: 3600,
-      startTime: game.time.worldTime,
-      combat: combat?.id ?? null,
-      startRound: combat?.round ?? null,
-      startTurn: combat?.turn ?? null
-    }
+    duration: lasting(3600)
   }]);
 
   // Hidden rather than deleted: the corpse still carries its loot.

@@ -1,5 +1,6 @@
 import { MODULE_ID } from "../const.mjs";
-import { combatantOf, featureOf } from "../lib/actors.mjs";
+import { featureOf } from "../lib/actors.mjs";
+import { cannotReact as why, dropMidiReactions } from "../lib/reactions.mjs";
 import { esc, header, body } from "../lib/choice-dialog.mjs";
 import { dieFaces, symbiosisActive } from "./symbiotic-entity.mjs";
 import { warnConflict } from "../lib/conflicts.mjs";
@@ -42,7 +43,6 @@ const RANGE = 10;
 // Concatenated, not a template literal: tools/verify.mjs reads those as i18n keys.
 const QUERY = MODULE_ID + ".haloOfSpores";
 const QUERY_TIMEOUT = 30000;
-const INCAPACITATING = ["incapacitated", "paralyzed", "petrified", "stunned", "unconscious", "dead"];
 
 /** tokenId -> { x, y } where the GM's client last saw it: where a move started. */
 const lastSeen = new Map();
@@ -240,43 +240,7 @@ function druidsOf(token) {
 
 /** Why the druid cannot react right now, or null. */
 function cannotReact(druid) {
-  if (!druid) return "no druid";
-  if (!((Number(druid.system?.attributes?.hp?.value) || 0) > 0)) return "at 0 hit points";
-  const statuses = druid.statuses ?? new Set();
-  const status = INCAPACITATING.find(s => statuses.has?.(s));
-  if (status) return status;
-  if (reactionSpent(druid)) return "reaction already used";
-  return null;
-}
-
-function reactionSpent(druid) {
-  if (spentHere.has(druid.uuid)) return true;
-  try {
-    if (globalThis.MidiQOL?.hasUsedReaction?.(druid)) return true;
-  } catch { /* an older Midi: ask the HUD below */ }
-  return hudReactionSpent(druid);
-}
-
-/**
- * The HUD's own count, read from the combatant's economy flag - never written. An
- * economy from an earlier round counts only while the druid's own turn has not come
- * round yet (the HUD refills at the start of that turn).
- */
-function hudReactionSpent(druid) {
-  const combatant = combatantOf(druid);
-  const econ = combatant?.getFlag?.("dnd5e-hud-to-rule-them-all", "economy");
-  if (!econ || !((Number(econ.used?.reaction) || 0) > 0)) return false;
-  const round = combatant.combat?.round ?? game.combat?.round;
-  if (!Number.isFinite(econ.resetRound) || econ.resetRound === round) return true;
-  return !turnHasBegun(combatant);
-}
-
-function turnHasBegun(combatant) {
-  const combat = combatant?.combat ?? game.combat;
-  if (!combat?.started || !combatant) return false;
-  const index = combat.turns?.findIndex?.(t => t.id === combatant.id) ?? -1;
-  if (index < 0) return false;
-  return index <= (combat.turn ?? 0);
+  return why(druid) ?? (spentHere.has(druid.uuid) ? "reaction already used" : null);
 }
 
 /* -------------------------------------------- */
@@ -466,19 +430,9 @@ function midiFinished(activity) {
  * Both arrays are Midi's and are changed in place.
  */
 export function filterMidiReactions(reactions, options, triggerType, uuids) {
-  if (!Array.isArray(reactions)) return;
-  const unwanted = new Set();
-  for (let i = reactions.length - 1; i >= 0; i--) {
-    const activity = reactions[i];
-    if (activity?.item?.identifier !== HALO) continue;
+  dropMidiReactions(reactions, uuids, (activity) => {
+    if (activity?.item?.identifier !== HALO) return false;
     const condition = String(activity.reactionCondition ?? "").trim();
-    if (condition && condition !== "false") continue;
-    unwanted.add(activity.uuid);
-    reactions.splice(i, 1);
-  }
-  if (!unwanted.size || !Array.isArray(uuids)) return;
-  for (let i = uuids.length - 1; i >= 0; i--) {
-    const entry = uuids[i];
-    if (unwanted.has(typeof entry === "string" ? entry : entry?.uuid)) uuids.splice(i, 1);
-  }
+    return !condition || condition === "false";
+  });
 }

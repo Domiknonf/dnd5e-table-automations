@@ -1,4 +1,6 @@
 import { MODULE_ID } from "../const.mjs";
+import { esc, header, body } from "../lib/choice-dialog.mjs";
+import { wildShapeItem, repairWildShapeTargets } from "./wild-shape-uses.mjs";
 
 /**
  * Wild Companion (2024 druid, level 2): a Magic action and a spell slot or a use of Wild
@@ -20,6 +22,9 @@ import { MODULE_ID } from "../const.mjs";
  *   disappear when you finish a Long Rest." It does now - only a familiar from Wild
  *   Companion, a familiar from the spell stays.
  * Both say so in the chat.
+ * - ONE BUTTON. dnd5e's item asks which of its two summon activities to use. This
+ *   module's compendium item has one, and the price is settled here: a use of Wild Shape
+ *   or the lowest spell slot left, asked only when the druid has both.
  *
  * WHICH CLIENT. The tokens are deleted by the GM's client: a player may not be allowed
  * to delete tokens. Without a GM online the client that noticed tries itself.
@@ -39,8 +44,72 @@ const L = (key, data) => game.i18n.format(`${MODULE_ID}.automation.wildCompanion
 
 function registerWildCompanion() {
   CONFIG.queries[QUERY] = answerDismiss;
+  Hooks.on("dnd5e.preUseActivity", settlePrice);
   Hooks.on("dnd5e.postSummon", onSummoned);
   Hooks.on("dnd5e.restCompleted", onRest);
+}
+
+/* -------------------------------------------- */
+/*  The price                                    */
+/* -------------------------------------------- */
+
+/** The lowest spell slot level with a slot left, or null. */
+export function lowestSlot(actor) {
+  for (let level = 1; level <= 9; level++) {
+    if (Number(actor?.system?.spells?.[`spell${level}`]?.value) > 0) return level;
+  }
+  return null;
+}
+
+/**
+ * dnd5e.preUseActivity, only for this module's item (dnd5e's has an activity per price).
+ * The hook cannot wait for an answer, but dnd5e waits for its usage dialog right after it:
+ * the question takes that dialog's place, before anything is paid. `activity` is dnd5e's
+ * working copy, which the consumption reads next; nothing is written to the item.
+ */
+export function settlePrice(activity, usage, dialog) {
+  if (!enabled() || activity?.type !== "summon" || activity.item?.identifier !== COMPANION) return;
+  if (!activity.item.flags?.[MODULE_ID]?.medkit || usage?.consume === false) return;
+  const actor = activity.actor;
+  repairWildShapeTargets(activity);
+  const uses = Number(wildShapeItem(actor)?.system?.uses?.value) || 0;
+  const slot = lowestSlot(actor);
+  if (uses < 1 && !slot) {
+    ui.notifications.warn(L("noPrice", { feature: activity.item.name }));
+    return false;
+  }
+  dialog.configure = uses > 0 && !!slot;
+  if (!dialog.configure) {
+    if (uses < 1) payWithSlot(activity, slot);
+    return;
+  }
+  dialog.applicationClass = {
+    async create(working) {
+      const answer = await askPrice(working, uses, slot);
+      if (!answer) throw new Error("Wild Companion: closed without a choice"); // dnd5e calls the use off
+      if (answer === "slot") payWithSlot(working, slot);
+    }
+  };
+}
+
+function payWithSlot(activity, level) {
+  const target = activity.consumption.targets[0];
+  target.type = "spellSlots";
+  target.target = String(level);
+}
+
+async function askPrice(activity, uses, slot) {
+  const answer = await foundry.applications.api.DialogV2.wait({
+    window: { title: activity.item.name, icon: "fa-solid fa-paw" },
+    position: { width: 420 },
+    content: body(header({ img: activity.item.img, title: esc(activity.item.name), sub: esc(L("ask")) }), []),
+    rejectClose: false,
+    buttons: [
+      { action: "wildShape", label: L("payWildShape", { uses }), icon: "fa-solid fa-paw", default: true },
+      { action: "slot", label: L("paySlot", { level: slot, slots: activity.actor.system.spells[`spell${slot}`].value }), icon: "fa-solid fa-wand-sparkles" }
+    ]
+  });
+  return ["wildShape", "slot"].includes(answer) ? answer : null;
 }
 
 /* -------------------------------------------- */
@@ -156,12 +225,10 @@ async function dismissHere(actor, { reason, except = [], newName = "" }) {
   return true;
 }
 
-const esc = (text) => (foundry.utils.escapeHTML ?? Handlebars.escapeExpression)(text);
-
 export default {
   id: "wildCompanion",
   name: "Druid: Wild Companion",
-  hint: "One familiar only: a familiar summoned through Wild Companion or Find Familiar replaces the druid's old one. A familiar from Wild Companion disappears when the druid finishes a Long Rest.",
+  hint: "This module's Wild Companion asks how to pay only when both a use of Wild Shape and a spell slot are left. One familiar only: a familiar summoned through Wild Companion or Find Familiar replaces the druid's old one. A familiar from Wild Companion disappears when the druid finishes a Long Rest.",
   register() {
     registerWildCompanion();
   }

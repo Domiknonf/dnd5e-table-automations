@@ -1,5 +1,6 @@
 import { MODULE_ID } from "../const.mjs";
 import { featureOf, whoEnds } from "../lib/actors.mjs";
+import { lasting } from "../lib/effects.mjs";
 import { isWildShapeItem, wildShapeItem, repairWildShapeTargets } from "./wild-shape-uses.mjs";
 
 /**
@@ -101,8 +102,13 @@ function symbiosisEffects(actor) {
   });
 }
 
-/** Ran out on the world clock. Core does not delete an expired effect, nor disable it. */
+/**
+ * Ran out on the world clock. Core does not delete an expired effect, nor disable it. This
+ * module's own effect carries the moment itself: Foundry 13 and 14 write durations differently.
+ */
 function expired(effect, now = game.time?.worldTime) {
+  const until = effect.flags?.[MODULE_ID]?.symbiotic?.until;
+  if (Number.isFinite(until) && Number.isFinite(now)) return now >= until;
   const { seconds, startTime } = effect.duration ?? {};
   return Number.isFinite(seconds) && seconds > 0 && Number.isFinite(startTime) && Number.isFinite(now)
     && now >= startTime + seconds;
@@ -120,8 +126,10 @@ export function symbiosisActive(actor) {
  * dnd5e.preUseActivity: refuse the use when it has to take a Wild Shape use here and
  * none is left - the same answer dnd5e gives an activity that consumes it itself.
  */
-function checkWildShape(activity) {
+function checkWildShape(activity, usage, dialog) {
   if (!enabled() || activity?.item?.identifier !== IDENTIFIER || !isTheUse(activity)) return;
+  // This module's item has one price and nothing to choose: no usage dialog in between.
+  if (dialog && activity.item.flags?.[MODULE_ID]?.medkit) dialog.configure = false;
   if (consumesWildShape(activity)) return;
   const wildShape = wildShapeItem(activity.actor);
   const uses = wildShape?.system?.uses;
@@ -173,8 +181,8 @@ async function awaken(actor, item, activity) {
       img: item.img,
       origin: item.uuid,
       description: game.i18n.localize(`${MODULE_ID}.automation.symbioticEntity.effect`),
-      duration: { seconds: DURATION, startTime: game.time.worldTime },
-      flags: { [MODULE_ID]: { symbiotic: { temp } } }
+      duration: lasting(DURATION),
+      flags: { [MODULE_ID]: { symbiotic: { temp, until: game.time.worldTime + DURATION } } }
     }]);
   }
 

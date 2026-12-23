@@ -135,10 +135,18 @@ core duration, no DAE special duration), so no other module removes them a secon
 time. A new use replaces the earlier effect of the same kind. Skipped when the
 activity carries real effects of its own.
 
-### Monk: Deflect Attacks redirect
+### Monk: Deflect Attacks
 
-The reduction stays with the Deflect Attacks item (CPR's version does it). When it
-brings a Bludgeoning, Piercing or Slashing attack's damage to 0 and a Focus Point is
+With this module's own **Deflect Attacks** (Medkit, or the compendium) there is nothing to
+click: when an attack hits and deals Bludgeoning, Piercing or Slashing damage, the monk's
+player is asked before the damage is applied (no answer for 45 seconds is a no). On yes the
+reaction is used and 1d10 + Dexterity + Monk level comes off the damage, before Resistance.
+With *Deflect Energy* it is asked for any damage type. Needs Midi QoL's automatic damage.
+
+With another Deflect Attacks (CPR's), the reduction stays with that item, and the redirect
+needs it to have been used in the last minute.
+
+**The redirect.** When Deflect Attacks brings a Bludgeoning, Piercing or Slashing attack's damage to 0 and a Focus Point is
 left, the monk's player is asked (the GM with no player online) whether to redirect,
 with the creatures in range to pick (5 ft for a melee attack, 60 ft for a ranged one).
 The ticked creature is targeted and pinged on the map, and targeting a listed creature
@@ -146,7 +154,7 @@ on the map (T) ticks it; the player's own targets come back afterwards. Creature
 the same name are numbered.
 The pick makes a Dexterity save against the Focus DC; on a failure it takes two Martial
 Arts dice + Dexterity of the attack's type. Runs on the GM's client, after Midi QoL has
-finished the attack; Deflect Attacks must have been used in the last minute.
+finished the attack.
 
 ### Monk: Uncanny Metabolism refills Focus
 
@@ -255,7 +263,7 @@ duplicate is gone; the last one ends the spell. An attacker that is **Blinded** 
 > hit it with an attack roll. Also, choose one ability when you cast the spell. The target
 > has Disadvantage on ability checks made with the chosen ability.
 
-Use this module's own **Hex (Powerful)** (Medkit, or the compendium *Features & Spells*): it has
+Use this module's own **Hex** or **Hex (Powerful)** (Medkit, or the compendium *Features & Spells*): each has
 a single activity, so casting it opens no list to choose from. The Player's Handbook's *Hex*
 (`hex`) and *Hex (Powerful)* (`great-old-one-hex`) work too, but ask which of their activities
 to use on every cast.
@@ -351,9 +359,10 @@ off starts on again here). The first two fire when a creature drops to 0 HP:
   used again. Used again while it lasts, it starts a fresh 10 minutes rather than
   stacking. A Wild Shape form never inherits it. An effect the feature or Midi QoL
   applies itself counts too and ends with it.
-- **Wild Companion** (*Druid: Wild Companion*) — dnd5e's own item already summons the
-  familiar, with a spell slot or a Wild Shape use, as a Fey, as an action, without the
-  incense. The module adds what the rules say next, and the chat says each time:
+- **Wild Companion** (*Druid: Wild Companion*) — this module's own item has one
+  button: pick the animal and the place. It costs a use of Wild Shape or the lowest spell
+  slot, and asks which only when the druid has both. dnd5e's own item (one activity per
+  price) works too. The module adds what the rules say next, and the chat says each time:
   - **One familiar only.** A familiar summoned through Wild Companion or Find Familiar
     replaces the druid's old one, from either and on any scene, instead of standing
     next to it.
@@ -768,9 +777,9 @@ only what you tick:
   - **Wrong activity**: the item lacks the activity the automation fires - Halo of
     Spores without a save (Plutonium's import is an attack), Stunning Strike without a
     save, Hand of Harm without damage, Eldritch Blast / Scorching Ray without an attack.
-  - **Wild Shape** and **Wild Companion** with a premade automation are swapped for
-    dnd5e's own item (the system's or the Player's Handbook's compendium), never CPR's:
-    this module counts on dnd5e's transform and summon.
+  - **Wild Shape** with a premade automation is swapped for dnd5e's own item (the
+    system's or the Player's Handbook's compendium), never CPR's: this module counts on
+    dnd5e's transform.
   - The swap makes the new item first and deletes the old one only then; it keeps the
     uses spent, the class advancement link and, for spells, the class and the way it
     is cast. Items this module's version is already next to show up as duplicates.
@@ -799,8 +808,8 @@ automations are built on: *Monk's Focus*, *Uncanny Metabolism*, *Stunning Strike
 (Warrior of Mercy, in this module's own words), for warlocks *Eldritch Blast* (one
 beam per cast) with *Agonizing Blast* and *Repelling Blast*, *Scorching Ray* (one ray
 per cast) and *Mirror Image* (its duplicates rolled on each hit), for everyone *Actions* (and each action as a single item), for rogues *Cunning
-Action* (one activity each for Hide, Dash and Disengage), and for Circle of Spores druids *Halo of Spores* (a save, not an attack; in this
-module's own words) (plain invocations; dnd5e
+Action* (one activity each for Hide, Dash and Disengage), and for Circle of Spores druids *Halo of Spores* (a save, not an attack), *Symbiotic Entity* and *Fungal Infestation* (all in this
+module's own words), and *Hex*, *Hex (Powerful)*, *Invisibility*, *Wild Companion* and *Deflect Attacks*, each with a single activity (plain invocations; dnd5e
 6's own use enchantments that dnd5e 5 cannot read).
 Stunning Strike's save carries the Stunned effect for a failure and two for a success
 (Speed halved; the next attack against it has Advantage), all ending at the start of
@@ -816,6 +825,12 @@ Medkit, which lists **Table Automations** as a source. In CPR 1.5:
 Compendiums*, add `dnd5e-table-automations.ta-class-features`, and give it the
 priority you want against CPR, Gambit's Premades and the rest (a lower number wins).
 The Medkit on an item then lists it as a source like the others.
+
+The Medkit's overview of a character does not list this module's items as *Available* once
+they are on the sheet, however they got there, nor CPR's versions of dnd5e's *Wild Shape* and
+*Wild Companion*, which would break this module's automations. The items get the Medkit's own
+source note for that, at the GM's login and when they are added. The Medkit on the single
+item still offers every version.
 
 The item texts are from the System Reference Document 5.2 by Wizards of the Coast,
 licensed under [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/), as packaged

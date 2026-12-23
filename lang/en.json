@@ -12,5 +12,9 @@
   "dnd5e-table-automations.automation.symbioticEntity.ends.time": "{feature} ends: the 10 minutes are up.",
   "dnd5e-table-automations.automation.symbioticEntity.ends.wildShape": "{feature} ends: Wild Shape was used again.",
   "dnd5e-table-automations.automation.wildCompanion.longRest": "{familiar} disappears: {druid} finished a long rest.",
-  "dnd5e-table-automations.automation.wildCompanion.newForm": "{druid}'s familiar takes a new form: {familiar} becomes {form}."
+  "dnd5e-table-automations.automation.wildCompanion.newForm": "{druid}'s familiar takes a new form: {familiar} becomes {form}.",
+  "dnd5e-table-automations.automation.wildCompanion.ask": "How do you pay for it?",
+  "dnd5e-table-automations.automation.wildCompanion.payWildShape": "Wild Shape ({uses} left)",
+  "dnd5e-table-automations.automation.wildCompanion.paySlot": "Level {level} slot ({slots} left)",
+  "dnd5e-table-automations.automation.wildCompanion.noPrice": "{feature}: no use of Wild Shape and no spell slot left."
 }

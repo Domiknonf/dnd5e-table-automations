@@ -12,7 +12,7 @@ import { conflictsOf, premade, premadeSource, replaceItem, premadeActionsOf, giv
  *   Eldritch Blast firing every beam, the monk's on-hit features asking twice, ...), or
  *   one without the activity the automation fires (Plutonium's Halo of Spores, an
  *   attack). Offered for replacement by this module's compendium version - Wild Shape
- *   and Wild Companion by dnd5e's own. Not ticked by default.
+ *   by dnd5e's own. Not ticked by default.
  * - Premade actions: CPR's or Gambit's own Dash, Disengage, Dodge... - replaced by the one
  *   "Actions" item (general-actions.mjs). CPR's "Generic Actions", which holds more than
  *   ours, is listed but not ticked.
@@ -187,7 +187,8 @@ export function findLeftovers(actor) {
       // By the source's rules only. NOT by the "ki" subtype: dnd5e's own 2024 monk
       // features carry it too ("Ki Ability" on Stunning Strike and Hand of Healing),
       // and 0.4.0 offered them all for removal.
-      if (rulesOf(item) !== "2014") continue;
+      // Nor this module's own Circle of Spores features, which exist in no newer version.
+      if (rulesOf(item) !== "2014" || isOurs(item)) continue;
       flagged.add(item.id);
       found.push({
         id: `old-${item.id}`, kind: "Legacy (2014)", action: "Remove", name: item.name, img: item.img, checked: false,
