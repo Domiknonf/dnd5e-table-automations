@@ -2508,4 +2508,38 @@ await test("General actions: the item is offered once, takes the place of CPR's,
   globalThis.canvas = canvasBefore;
 });
 
+await test("Replacements: the index never asks for a path under one that is indexed already", async () => {
+  // Foundry's server turns the asked fields and the pack's own into one projection of 1s, so
+  // "system.source" beside "system.source.rules" throws (live, dnd5e 6.0.6, 0.29.1).
+  const project = (fields) => {
+    const projection = {};
+    for (const field of fields) {
+      const keys = field.split(".");
+      let node = projection;
+      for (const key of keys.slice(0, -1)) {
+        if (!(key in node)) node[key] = {};
+        node = node[key];
+      }
+      if (!(keys.at(-1) in node)) node[keys.at(-1)] = 1;
+    }
+  };
+  assert.throws(() => project(["system.source", "system.source.rules"]), /Cannot use 'in' operator to search for 'rules' in 1/);
+  const packOf = (defaults, packageType, packageName, entries) => ({
+    documentName: "Item", metadata: { packageType, packageName },
+    async getIndex({ fields = [] } = {}) { project(new Set([...defaults, ...fields])); return entries; },
+    getDocument: async (id) => ({ id, flags: {} })
+  });
+  const entry = (_id, identifier, rules) => ({ _id, name: _id, type: "feat", system: { identifier, source: { rules } } });
+  const { replacementFor } = await import(pathToFileURL(path.resolve("scripts/lib/conflicts.mjs")).href);
+  for (const defaults of [["system.container", "system.identifier"], ["system.container", "system.identifier", "system.source"]]) {
+    const ours = packOf(defaults, "module", MODULE_ID, [entry("actions", "general-actions", "2024")]);
+    const official = packOf(defaults, "system", "dnd5e", [entry("old", "wild-shape", "2014"), entry("new", "wild-shape", "2024")]);
+    game.packs = new Map([[`${MODULE_ID}.ta-class-features`, ours], ["dnd5e.classes", official]]);
+    game.packs[Symbol.iterator] = game.packs.values;
+    assert.equal((await replacementFor({ type: "feat" }, "ta", "general-actions"))?.id, "actions");
+    assert.equal((await replacementFor({ type: "feat" }, "dnd5e", "wild-shape"))?.id, "new", "2024 first");
+  }
+  delete game.packs;
+});
+
 console.log(`\n${passed} passed`);
