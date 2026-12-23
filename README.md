@@ -699,14 +699,27 @@ whichever the group finds first. Keys go into the keyhole once the statue is the
 game.modules.get("dnd5e-table-automations").api.puzzleBoard.open("nangnangTreasure");
 ```
 
-This is the door with the relief beside it, for everyone to see. The rest happens on the scene, through two regions
-(see *Regions* below):
+This is the door with the relief beside it, for everyone to see, and the GM's controls. The
+players walk about on the scene, whose regions (see *Regions* below) are the parts of the
+shrine: **`nangnang-hall`**, **`nangnang-northwest`**, **`nangnang-west`**,
+**`nangnang-southwest`**, **`nangnang-southeast`**, **`nangnang-east`**, **`nangnang-north`**
+(beside the cube room) and **`nangnang-northeast`**.
 
-- **`treasure`**: whoever steps in gets the treasure on their own screen, with a bag. A click
-  (or dragging) puts something in, another click puts it back. **What is in a bag only its
-  owner and the GM see**; it is kept in the GM's browser and never sent to the other players.
-- **`door`**: whoever steps in steps up to the door. It opens for the only creature that carries
-  any treasure. The GM gets a notification either way, even with the door's window closed.
+1. Whoever steps into one gets an **eye** on their screen. A click on it shows the place as
+   they see it from there; the mouse turns the head. Stepping out takes both away.
+2. In the hall they can click the relief and the mosaic, to see them large, and the door, to
+   step up to it. In the seven corners they can click the treasure and take what they like.
+   Every piece is there once: **first come, first served**, until it is put back.
+3. The **bag** is in the view, and stays on the screen of whoever carries something. It shows
+   what each piece is worth, and the total; a click opens the item. **Who has what only they
+   themselves and the GM see**; it is kept in the GM's browser and never sent to the others.
+4. The door opens for the only creature that carries any treasure, whatever it is worth. The GM
+   gets a notification either way.
+
+**Your own items as treasure:** *Put items into the corners* in the GM's window. Drag items from
+the sidebar or a compendium into the corners and press *Confirm*. Each gets a low value by
+itself, which you can change there. The shrine keeps copies; the originals and their prices stay as they
+are, and nothing is put on a character's sheet. Without items of your own the module's treasure lies there.
 
 The door's joints glow as long as exactly one creature carries treasure (a house rule), and go
 dark with the second one. Nobody is named. The GM's window lists who carries what and can put
@@ -733,14 +746,14 @@ The GM shows the inscription on the statue's base once somebody has searched for
 
 ### Regions
 
-One script macro per region, with the region's name from above:
+One script macro does for all of them, if each region is named as above:
 
 ```js
-game.modules.get("dnd5e-table-automations").api.puzzleBoard.region("lion", event);
+game.modules.get("dnd5e-table-automations").api.puzzleBoard.region(region.name, event);
 ```
 
 On the region, add the behavior **Execute Macro**, choose the macro, subscribe to **Token
-Enters** and **Token Exits** (the door needs only the first), and leave **Everyone** off. The
+Enters** and **Token Exits**, and leave **Everyone** off. The
 players need no permission for the macro.
 
 The window opens for the player who moved the token. When the GM moves it, it opens for the
