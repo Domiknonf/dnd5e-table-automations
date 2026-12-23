@@ -1,4 +1,4 @@
-const MAX_SCALE = 1.2;       // on a big screen
+const MAX_SCALE = 2;         // on a big screen
 const MIN_SCALE = 0.3;
 const ROOM = 0.95;           // of the screen, at most
 
@@ -37,6 +37,7 @@ export function definePuzzleWindow(board) {
 
     #sizes = null;        // watches the board and the window for changes of size
     #screen = () => this.fit();
+    #given = null;        // the height this class last gave the window
 
     /* ---- for a kind ---- */
 
@@ -122,33 +123,44 @@ export function definePuzzleWindow(board) {
       root.style.width = `${width}px`;
       const height = root.offsetHeight;               // the scale does not count in this
       if (!height || !content.clientWidth) return;
-      const drawn = typeof this.position.height === "number";
-      const chrome = this.element.querySelector(".window-header")?.offsetHeight ?? 0;
-      const scale = Math.max(MIN_SCALE, drawn
-        ? Math.min(content.clientWidth / width, content.clientHeight / height)
-        : Math.min(MAX_SCALE, (window.innerWidth * ROOM) / width, (window.innerHeight * ROOM - chrome) / height));
+      const { element } = this;
+      // What the window has around the board: its header and borders.
+      const around = { width: element.offsetWidth - content.clientWidth, height: element.offsetHeight - content.clientHeight };
+      const drawn = this.#given !== null && typeof this.position.height === "number" && this.position.height !== this.#given;
+      const room = drawn
+        ? { width: content.clientWidth, height: content.clientHeight }
+        : { width: window.innerWidth * ROOM - around.width, height: window.innerHeight * ROOM - around.height };
+      const scale = Math.max(MIN_SCALE, Math.min(drawn ? Infinity : MAX_SCALE, room.width / width, room.height / height));
+      const wide = Math.floor(width * scale);
+      const high = Math.floor(height * scale);
       root.style.transform = `scale(${scale})`;
-      frame.style.width = `${Math.floor(width * scale)}px`;
-      frame.style.height = `${Math.floor(height * scale)}px`;
-      const fitted = `${width} ${height} ${scale}`;
-      if (drawn || fitted === this.fitted) return;
-      this.fitted = fitted;
-      const position = { width: Math.ceil(width * scale) + 2, height: "auto" };
-      if (!this.placed) {                             // in the middle, the first time
-        this.placed = true;
-        position.left = Math.max(0, (window.innerWidth - position.width) / 2);
-        position.top = Math.max(0, (window.innerHeight - height * scale - chrome) / 2);
-      }
-      this.setPosition(position);
+      frame.style.width = `${wide}px`;
+      frame.style.height = `${high}px`;
+      if (drawn) return;
+      // Measured, not remembered: when Foundry sizes the window once more after the first
+      // drawing, the board would stay cut off until somebody resizes it (live, 0.33.0).
+      const box = element.getBoundingClientRect();
+      const fits = Math.abs(content.clientWidth - wide) <= 1 && Math.abs(content.clientHeight - high) <= 1;
+      const inside = box.left >= 0 && box.top >= 0 && box.right <= window.innerWidth && box.bottom <= window.innerHeight;
+      if (this.#given !== null && fits && inside) return;
+      const outer = { width: wide + around.width, height: high + around.height };
+      // In the middle of the screen, or around the middle of where the user has moved it.
+      const anew = this.#given === null || this.position.height !== this.#given;
+      const place = (from, to, size, screen) => Math.max(0, Math.min(screen - size, ((anew ? screen : from + to) - size) / 2));
+      this.setPosition({
+        ...outer,
+        left: place(box.left, box.right, outer.width, window.innerWidth),
+        top: place(box.top, box.bottom, outer.height, window.innerHeight)
+      });
+      this.#given = this.position.height;
     }
 
     /** The board has another shape now: back to a window that suits it. */
     refit() {
-      this.fitted = null;
       // The first drawing comes before Foundry has put the window on the page, and its
       // setPosition throws there. The ResizeObserver fits the board once it is.
       if (!this.root?.isConnected) return;
-      this.setPosition({ height: "auto" });
+      if (this.#given !== null) this.#given = this.position.height;   // no longer drawn by the user
       this.fit();
     }
 

@@ -2217,9 +2217,56 @@ await test("Puzzle window: its first drawing may not touch the window's position
     const window = new (definePuzzleWindow({}))();
     window.root = { isConnected: false };
     window.refit();
-    window.root = { isConnected: true };
-    assert.throws(() => window.refit(), /not on the page/, "once it is there, it does");
   } finally { globalThis.foundry.applications = kept; }
+});
+
+await test("Puzzle window: fits a 16:9 screen from the start, also after Foundry's own sizing", async () => {
+  const kept = [globalThis.foundry.applications, globalThis.window];
+  // A window with a header of 36 px and borders of 1 px around the content.
+  class FakeApplication {
+    position = { width: 1162, height: "auto", left: 0, top: 0 };
+    setPosition(position) { Object.assign(this.position, position); }
+  }
+  globalThis.foundry.applications = { api: { ApplicationV2: FakeApplication } };
+  globalThis.window = { innerWidth: 1920, innerHeight: 1080 };
+  try {
+    const { definePuzzleWindow } = await import("../scripts/lib/puzzle-window.mjs");
+    const window = new (definePuzzleWindow({ read: () => ({}) }))();
+    window.boardWidth = () => 1160;
+    const { position } = window;
+    const tall = () => (position.height === "auto" ? (parseFloat(frame.style.height) || 620) + 38 : position.height);
+    const content = { isConnected: true, get clientWidth() { return position.width - 2; }, get clientHeight() { return tall() - 38; } };
+    const frame = { style: {}, parentElement: content };
+    window.root = { isConnected: true, style: {}, offsetHeight: 620, parentElement: frame };
+    window.element = {
+      get offsetWidth() { return position.width; }, get offsetHeight() { return tall(); },
+      getBoundingClientRect: () => ({ left: position.left, top: position.top, right: position.left + position.width, bottom: position.top + tall() })
+    };
+    const whole = (width, height) => {
+      assert.ok(parseFloat(frame.style.width) <= content.clientWidth && parseFloat(frame.style.height) <= content.clientHeight, "nothing cut off");
+      assert.ok(position.left >= 0 && position.top >= 0 && position.left + position.width <= width && position.top + tall() <= height, "on the screen");
+    };
+    window.fit();
+    whole(1920, 1080);
+    const first = { ...position };
+    assert.ok(first.width > 1700, "uses the screen");
+    window.setPosition({ width: 1162, height: "auto" });     // Foundry's own, a moment later
+    window.fit();
+    assert.deepEqual(position, first);
+    window.setPosition({ width: 700, height: 500 });         // the user draws it smaller
+    window.fit();
+    whole(1920, 1080);
+    assert.deepEqual([position.width, position.height], [700, 500], "and keeps that size");
+    window.refit();
+    assert.equal(position.width, first.width, "until the board has another shape");
+    window.setPosition({ left: 1500 });                      // moved, then the board grows
+    window.root.offsetHeight = 500;
+    window.fit();
+    whole(1920, 1080);
+    Object.assign(globalThis.window, { innerWidth: 1366, innerHeight: 768 });
+    window.fit();
+    whole(1366, 768);
+  } finally { [globalThis.foundry.applications, globalThis.window] = kept; }
 });
 
 await test("General actions: which items count, Dash stacks within a turn, dnd5e 6 speeds", async () => {

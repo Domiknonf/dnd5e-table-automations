@@ -104,6 +104,10 @@ owner asked (2026-12-22): Execute Macro runs on ONE client, picked by the macro'
 not by who moved the token, hence the hand-over by query. The sayings at the masks, on
 Wongo's statue and the voice are readable German; buttons stay English.
 
+The window measures itself against the screen on every change of size (`fit()`, 0.33.1) and never
+trusts what it set before: the board was cut off until somebody resized it (live, 0.33.0), as
+happens when Foundry sizes it once more after the first drawing (reproduced in a browser, the cause live is inferred). It fills 95% of the screen, up to twice its own size.
+
 The window's first `sync()` runs inside `_replaceHTML`, before Foundry has put the element on
 the page: `setPosition` throws there (live, 0.25.3/0.25.4: the window did not open while the
 workshop was on the board). The owner wants the controls idiot-proof: as few as possible, the
