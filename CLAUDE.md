@@ -82,6 +82,9 @@ an automation and the helpers in `scripts/lib/`.
 - CPR 1.5's Medkit shows an item as "Available" when `flags.chris-premades.info.source` is missing (or names a
   compendium and is not up to date). lib/medkit.mjs writes it. The owner does not want our items, nor Wild
   Shape / Wild Companion, listed there (2026-12-23). Never put a version there: it is compared as a timestamp.
+- 0.33.0 (`own-items.mjs`, not live yet): CPR 1.5.51 never moves an item from one source to another, so the owner
+  wants one step for all characters. Swaps rewrite the item in place (`update` with `recursive: false`, as the
+  Medkit does): a new id breaks class advancement and other items' consumption targets.
 - Froghemoth: Shock Susceptibility works end to end in the owner's world (0.2.1).
 
 ## Puzzle board (0.23.0; keys 0.24.0; treasure and masks 0.26.0)

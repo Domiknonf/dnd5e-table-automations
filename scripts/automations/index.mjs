@@ -36,6 +36,7 @@ import tokenPartlyVisible from "./token-partly-visible.mjs";
 import quietDoubleDeletes from "./quiet-double-deletes.mjs";
 import puzzleBoard from "./puzzle-board.mjs";
 import characterCleanup from "./character-cleanup.mjs";
+import ownItems from "./own-items.mjs";
 
 export default [
   froghemothShockSusceptibility,
@@ -68,5 +69,6 @@ export default [
   tokenPartlyVisible,
   quietDoubleDeletes,
   puzzleBoard,
-  characterCleanup
+  characterCleanup,
+  ownItems
 ];
