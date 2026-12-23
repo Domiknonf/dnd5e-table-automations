@@ -3,7 +3,7 @@ import { takeActions } from "./monk-focus-actions.mjs";
 import { hide, endHidden, hasVerbal } from "./rogue-cunning-action.mjs";
 import { haloDistance } from "./druid-halo-of-spores.mjs";
 import { targetOfRoll, usesMidi, attackerToken } from "./invisible-attacks.mjs";
-import { premade, identifierOf, premadeActionsOf, giveActions, replacementFor, replaceItem, ACTION_KINDS as KINDS, ACTIONS_ITEM } from "../lib/conflicts.mjs";
+import { premade, identifierOf, premadeActionsOf, allPremadeActionsOf, giveActions, replacementFor, replaceItem, ACTION_KINDS as KINDS, ACTIONS_ITEM } from "../lib/conflicts.mjs";
 import { esc, header, option, body } from "../lib/choice-dialog.mjs";
 import { linkToCanvas } from "../lib/canvas-pick.mjs";
 import { displayName } from "../lib/actors.mjs";
@@ -20,7 +20,9 @@ import { displayName } from "../lib/actors.mjs";
  * - Stabilize (the Help action's first aid): a Medicine check against DC 10 for a creature
  *   at 0 HP within 5 feet. On a success its death saves are cleared and it is Stable, until
  *   it regains hit points or fails a death save again (damage at 0 HP is one). The GM's
- *   client writes it, since the player rarely owns the patient.
+ *   client writes it, since the player rarely owns the patient. With a Healer's Kit on the
+ *   sheet the player is asked: one of its uses and no check, or the check. Using the kit
+ *   itself stabilizes too; dnd5e has taken the use by then.
  *
  * CPR's or Gambit's single items for these actions are replaced by it (give() and the
  * GM's Clean up); the compendium has each action as an item of its own too, so CPR's
@@ -35,12 +37,13 @@ const QUERY = `${MODULE_ID}.${ID}`;
 const QUERY_TIMEOUT = 15_000;
 const OFFERED = "generalActionsOffered";
 const MEDICINE_DC = 10;
+const KIT = "healers-kit";
 const STABLE_IMG = "systems/dnd5e/icons/svg/statuses/stable.svg";
 
 export default {
   id: ID,
   name: "Actions for everyone: Dodge, Disengage, Dash, Stabilize, Hide",
-  hint: "Using the \"Actions\" item (this module's compendium) takes the action: Dodge and Disengage put on their effect, Dash adds your Speed, Stabilize rolls Medicine against DC 10 for a creature at 0 HP, Hide rolls Stealth against DC 15. The GM is offered once to give the item to the player characters.",
+  hint: "Using the \"Actions\" item (this module's compendium) takes the action: Dodge and Disengage put on their effect, Dash adds your Speed, Stabilize rolls Medicine against DC 10 for a creature at 0 HP or spends a use of a Healer's Kit, Hide rolls Stealth against DC 15. The GM is offered once to give the item to the player characters.",
 
   register(ctx) {
     game.settings.register(MODULE_ID, OFFERED, { scope: "world", config: false, type: Boolean, default: false });
@@ -77,7 +80,12 @@ export default {
       if (!game.user.isGM) return ui.notifications.warn("Only the GM can hand out the Actions item.");
       const picked = (canvas?.tokens?.controlled ?? []).map(t => t.actor).filter(Boolean);
       return picked.length ? give(picked) : offer(true);
-    }
+    },
+    /**
+     * Every actor of the world and every unlinked token: CPR's general actions off, the
+     * Actions item on. Shows first whom it finds and what would go.
+     */
+    replaceAll: () => replaceAll()
   }
 };
 
@@ -107,6 +115,8 @@ function onUse(activity) {
   if (!actor?.isOwner) return;
   // As for Cunning Action: a spell with a Verbal component gives a hidden creature away.
   if (activity.item?.type === "spell") return hasVerbal(activity.item) ? endHidden(actor) : undefined;
+  if (isKit(activity.item) && activity.type === "utility" && !premade(activity.item))
+    return stabilize(actor, targetOfRoll(), { kit: "used" });
   const kind = kindOf(activity);
   if (!kind) return;
   // Read now: the HUD and Midi put the user's old targets back once the use is over.
@@ -172,15 +182,51 @@ function dying(actor) {
   return hp <= 0 && !["dead", "stable"].some(s => actor.statuses?.has?.(s));
 }
 
-async function stabilize(actor, target) {
+const isKit = (item) => identifierOf(item) === KIT;
+const usesLeft = (item) => Number(item?.system?.uses?.value ?? (Number(item?.system?.uses?.max) - (Number(item?.system?.uses?.spent) || 0))) || 0;
+
+/** A check, or no check and a use of the Healer's Kit; null when the player backs out. */
+async function askHow(actor, target, kit) {
+  const left = usesLeft(kit);
+  return pick("Stabilize", "how", body(
+    header({ img: actor.img, title: `${esc(displayName(actor))}: Stabilize ${esc(docOf(target).name)}` }),
+    [
+      option({ type: "radio", name: "how", value: "kit", checked: true, img: kit.img, title: esc(kit.name),
+        cost: `${left} left`, effect: "No check. Spends one use." }),
+      option({ type: "radio", name: "how", value: "check", img: "icons/magic/life/crosses-trio-red.webp", title: "Medicine check",
+        effect: `Against <strong>DC ${MEDICINE_DC}</strong>.` })
+    ]));
+}
+
+/** One use off the kit, the way dnd5e does it: an empty one is thrown away, or the next of the stack opened. */
+async function spendKit(kit) {
+  if (usesLeft(kit) > 1 || !kit.system.uses.autoDestroy) {
+    return kit.update({ "system.uses.spent": (Number(kit.system.uses.spent) || 0) + 1 });
+  }
+  const quantity = Number(kit.system.quantity) || 1;
+  if (quantity > 1) return kit.update({ "system.uses.spent": 0, "system.quantity": quantity - 1 });
+  return kit.delete();
+}
+
+/** `kit: "used"`: the kit itself was used, its use is spent already. */
+async function stabilize(actor, target, { kit = null } = {}) {
   const me = attackerToken(actor);
   if (!dying(target?.actor) || target.actor.uuid === actor.uuid) target = await askPatient(actor, me);
   if (!target) return null;
+  const name = docOf(target).name;
+  const carried = kit ? null : [...(actor.items ?? [])].find(i => isKit(i) && usesLeft(i) > 0);
+  const how = kit ? "kit" : carried ? await askHow(actor, target, carried) : "check";
+  if (!how) return null;
+  if (how === "kit") {
+    if (!await askGM({ what: "stabilize", uuid: target.actor.uuid })) return null;
+    if (carried) await spendKit(carried);
+    ui.notifications.info(`${name} is Stable (Healer's Kit).`);
+    return true;
+  }
   const result = await actor.rollSkill({ skill: "med", target: MEDICINE_DC }, { configure: false }, {});
   const roll = Array.isArray(result) ? result[0] : result;
   const total = Number(roll?.total);
   if (!Number.isFinite(total)) return null;
-  const name = docOf(target).name;
   if (total < MEDICINE_DC) {
     ui.notifications.info(`${displayName(actor)} fails to stabilize ${name} (Medicine ${total} vs DC ${MEDICINE_DC}).`);
     return total;
@@ -267,13 +313,16 @@ function cprAddsActions() {
 }
 const CPR_HINT = "CPR adds its own actions to every token placed. Switch that off: Cauldron of Plentiful Resources, Mechanics, \"Add Actions to Tokens\": Disabled.";
 
+/** Unlinked tokens of every scene that have items of their own, beside their actor's. */
+const ownItemTokens = () => [...(game.scenes ?? [])].flatMap(scene => [...(scene.tokens ?? [])])
+  .filter(t => !t.actorLink && t.delta?._source?.items?.length && t.actor);
+
 /**
  * An Actions item from an earlier version of the compendium is swapped for the current
  * one (0.28.0 changed which actions it has). Unlinked tokens with an item of their own too.
  */
 async function refresh() {
-  const tokens = [...(game.scenes ?? [])].flatMap(scene => [...(scene.tokens ?? [])])
-    .filter(t => !t.actorLink && t.delta?._source?.items?.length).map(t => t.actor);
+  const tokens = ownItemTokens().map(t => t.actor);
   const versionOf = (item) => item?.flags?.[MODULE_ID]?.version;
   const holders = () => [...(game.actors ?? []), ...tokens]
     .map(actor => ({ actor, item: [...(actor?.items ?? [])].find(i => i.flags?.[MODULE_ID]?.medkit && identifierOf(i) === ACTIONS_ITEM) }))
@@ -327,13 +376,84 @@ async function offer(byHand = false) {
   if (picked.length) await give(open.filter(a => picked.includes(a.id)));
   await game.settings.set(MODULE_ID, OFFERED, true);
 }
+/**
+ * Whom CPR gave its actions: `{id, name, img, where, actors, names}`, one row per actor and
+ * one per kind of unlinked token on a scene (six goblins are one row). A player character
+ * without the Actions item is on the list too, with nothing to remove.
+ */
+export function cprHolders() {
+  const rows = new Map();
+  const add = (key, base, actor, items) => {
+    const row = rows.get(key) ?? { id: `row${rows.size}`, ...base, actors: [], names: new Set() };
+    row.actors.push(actor);
+    items.forEach(i => row.names.add(i.name));
+    rows.set(key, row);
+  };
+  for (const actor of game.actors ?? []) {
+    const items = allPremadeActionsOf(actor);
+    const player = actor.type === "character" && actor.hasPlayerOwner;
+    if (!items.length && (!player || hasItem(actor))) continue;
+    add(actor.id, { name: actor.name, img: actor.img, where: "", player }, actor, items);
+  }
+  for (const token of ownItemTokens()) {
+    // Only what the token has itself: the rest goes with its actor's.
+    const own = new Set(token.delta._source.items.map(i => i._id));
+    const items = allPremadeActionsOf(token.actor).filter(i => own.has(i.id));
+    if (!items.length) continue;
+    const scene = token.parent;
+    add(`${scene?.id}.${token.actorId ?? token.id}`, { name: token.name, img: token.texture?.src, where: scene?.name ?? "", player: false }, token.actor, items);
+  }
+  return [...rows.values()].sort((a, b) => (b.player - a.player) || a.name.localeCompare(b.name));
+}
+
+async function replaceAll() {
+  if (!game.user.isGM) return ui.notifications.warn("Only the GM can replace the actions.");
+  const hint = cprAddsActions() ? CPR_HINT : "";
+  const rows = cprHolders();
+  if (!rows.length) {
+    ui.notifications.info("No CPR actions found on any actor or token.");
+    if (hint) ui.notifications.warn(hint, { permanent: true });
+    return;
+  }
+  const effect = (row) => row.names.size ? `Removes ${esc([...row.names].sort().join(", "))}.` : "Has none, gets the Actions item.";
+  const picked = await foundry.applications.api.DialogV2.wait({
+    window: { title: "Replace CPR's actions", icon: "fa-solid fa-broom" },
+    position: { width: 520 },
+    content: body(
+      header({ img: "icons/skills/movement/figure-running-gray.webp", title: "Replace CPR's actions with the Actions item?",
+        sub: "Ticked: the actions listed are deleted, Actions is added. Nothing else changes." }),
+      [`<div class="ta-scroll">${rows.map(row => option({ name: row.id, checked: true, img: row.img,
+        title: `${esc(row.name)}${row.actors.length > 1 ? ` (${row.actors.length} tokens)` : ""}`,
+        cost: row.where ? row.where : null, effect: effect(row) })).join("")}</div>`],
+      esc(hint)),
+    rejectClose: false,
+    buttons: [
+      { action: "ok", label: "Replace", icon: "fa-solid fa-check",
+        callback: (event, button) => rows.filter(r => button.form?.elements?.[r.id]?.checked).map(r => r.id) },
+      { action: "cancel", label: "Cancel", icon: "fa-solid fa-xmark", default: true, callback: () => null }
+    ]
+  });
+  if (!Array.isArray(picked) || !picked.length) return;
+  // Actors come before tokens: a token then finds the item its actor just got.
+  const actors = rows.filter(r => picked.includes(r.id)).sort((a, b) => !!a.where - !!b.where).flatMap(r => r.actors);
+  return give(actors, (actor) => ownPremade(actor));
+}
+
+/** The premade actions that can be deleted here: an unlinked token's own, or all of an actor's. */
+function ownPremade(actor) {
+  const items = allPremadeActionsOf(actor);
+  const delta = actor.isToken ? actor.token?.delta?._source?.items : null;
+  if (!actor.isToken) return items;
+  const own = new Set((delta ?? []).map(i => i._id));
+  return items.filter(i => own.has(i.id));
+}
 
 /** The item for each of them, in place of CPR's or Gambit's single ones. */
-async function give(actors) {
+async function give(actors, removing = premadeActionsOf) {
   let given = 0, removed = 0;
   for (const actor of new Set(actors)) {
     try {
-      const done = await giveActions(actor);
+      const done = await giveActions(actor, removing(actor));
       given += done.given ? 1 : 0;
       removed += done.removed;
     } catch (err) {

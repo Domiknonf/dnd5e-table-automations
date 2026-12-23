@@ -47,6 +47,16 @@ export function premadeActionsOf(actor) {
   return [...(actor?.items ?? [])].filter(i => i.type === "feat" && premade(i) && ACTION_KINDS.includes(identifierOf(i)));
 }
 
+/** Every action CPR can put on a creature (the "Actions" folder of its misc compendiums, 1.5 and 2.1). */
+const CPR_ACTIONS = new Set([...ACTION_KINDS, "generic-actions", "help", "search", "ready", "attack", "magic", "influence",
+  "study", "utilize", "check-cover", "disarm", "extinguish", "fall", "grapple", "hold-breath", "jump", "knock-out", "mount",
+  "prone", "shove", "squeeze", "underwater"]);
+
+/** All of a creature's premade general actions, also those "Actions" has nothing for. */
+export function allPremadeActionsOf(actor) {
+  return [...(actor?.items ?? [])].filter(i => i.type === "feat" && premade(i) && CPR_ACTIONS.has(identifierOf(i)));
+}
+
 /**
  * Puts the Actions item on a creature (unless it has one) and takes those single items
  * away - in that order, so a missing compendium costs nobody their actions. Returns

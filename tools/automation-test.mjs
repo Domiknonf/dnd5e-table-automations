@@ -2317,6 +2317,44 @@ await test("General actions: Stabilize rolls Medicine for a dying creature in re
   await settle();
   assert.equal(stable().length, 0, "healed");
   delete game.users.activeGM;
+  game.user.isGM = true;
+
+  // Healer's Kit: no check, one use; the player may still roll.
+  const kit = (uses, quantity = 1) => {
+    const item = { id: "kit", type: "consumable", name: "Healer's Kit", system: { quantity, uses: { max: "10", autoDestroy: true, ...uses } },
+      gone: false, async update(c) { for (const [k, v] of Object.entries(c)) setPath(item, k, v); }, async delete() { item.gone = true; } };
+    return item;
+  };
+  const withKit = async (item, answer) => {
+    for (const e of stable()) therax.effects.drop(e.id);
+    therax.system.attributes.hp.value = 0;
+    therax.statuses = new Set();
+    brombert.items = [item];
+    dialogAnswer = answer;
+    rolls = 0;
+    await use();
+    await new Promise(r => setTimeout(r, 80));
+    return [rolls, stable().length];
+  };
+  let box = kit({ spent: 3 });
+  assert.deepEqual(await withKit(box, "kit"), [0, 1]);
+  assert.equal(box.system.uses.spent, 4);
+  assert.deepEqual(await withKit(box, null), [0, 0], "backed out");
+  assert.deepEqual(await withKit(box, "check"), [1, 1]);
+  assert.equal(box.system.uses.spent, 4, "the check costs no use");
+  await withKit(box = kit({ spent: 9 }), "kit");
+  assert.equal(box.gone, true, "the last use");
+  await withKit(box = kit({ spent: 9 }, 2), "kit");
+  assert.deepEqual([box.gone, box.system.quantity, box.system.uses.spent], [false, 1, 0], "the next kit of the stack");
+  assert.deepEqual(await withKit(kit({ spent: 10 }), "kit"), [1, 1], "an empty kit is no choice");
+  for (const e of stable()) therax.effects.drop(e.id);
+  rolls = 0;
+  box = kit({ spent: 5 });
+  Hooks.callAll("dnd5e.postUseActivity", { item: box, type: "utility", name: "Stabilize", actor: brombert, effects: [] });
+  await settle();
+  assert.deepEqual([rolls, stable().length, box.system.uses.spent], [0, 1, 5], "the kit itself: dnd5e has spent the use");
+  brombert.items = [];
+  dialogAnswer = null;
   game.user.isGM = isGM;
 
   // Without Midi QoL: dnd5e's own roll configuration.
@@ -2383,6 +2421,37 @@ await test("General actions: the item is offered once, takes the place of CPR's,
   assert.match(dialogs[0].content, /Replaces the premade Dash\./);
   assert.deepEqual(order, ["give", "i1", "i2"], "has the item already: only the rest of CPR's goes");
   assert.deepEqual(list.map(i => i.name), ["Hide", "Generic Actions", "Help", "Actions"]);
+
+  // The whole world: PCs, monsters, and what unlinked tokens have themselves.
+  const creature = (id, items, extra = {}) => {
+    const all = items.map(([iid, name, ours]) => ({ id: iid, name, type: "feat", system: {}, identifier: name.toLowerCase().replaceAll(" ", "-"),
+      flags: ours ? {} : cpr }));
+    const self = { id, name: id, type: "npc", hasPlayerOwner: false, items: all, log: [],
+      async createEmbeddedDocuments() { self.log.push("give"); return [{}]; }, async deleteEmbeddedDocuments(type, ids) { self.log.push(...ids); }, ...extra };
+    return self;
+  };
+  const goblin = creature("Goblin", [["g1", "Dash"], ["g2", "Scimitar", true]]);
+  const clean = creature("Ogre", [["o1", "Help", true]]);
+  const hero = creature("Balasar", [["b1", "Help"], ["b2", "Grapple"], ["b3", "Generic Actions"]], { type: "character", hasPlayerOwner: true });
+  const token = (id) => {
+    const doc = { id, name: "Goblin", actorId: "Goblin", actorLink: false, parent: { id: "s", name: "Cave" }, delta: { _source: { items: [{ _id: "t1" }] } } };
+    doc.actor = creature(id, [["g1", "Dash"], ["t1", "Hide"]], { isToken: true, token: doc });
+    return doc;
+  };
+  const tokens = [token("T1"), token("T2")];
+  game.actors = [goblin, clean, hero];
+  game.scenes = [{ tokens }];
+  const { cprHolders } = await import(pathToFileURL(path.resolve("scripts/automations/general-actions.mjs")).href);
+  assert.deepEqual(cprHolders().map(r => [r.name, r.where, r.actors.length, [...r.names]]), [
+    ["Balasar", "", 1, ["Help", "Grapple", "Generic Actions"]], ["Goblin", "", 1, ["Dash"]], ["Goblin", "Cave", 2, ["Hide"]]]);
+  dialogAnswer = null;
+  await automation.api.replaceAll();
+  assert.deepEqual([goblin.log, hero.log], [[], []], "cancelled: nothing happens");
+  dialogAnswer = cprHolders().map(r => r.id);
+  await automation.api.replaceAll();
+  assert.deepEqual([goblin.log, clean.log, hero.log], [["give", "g1"], [], ["give", "b1", "b2", "b3"]]);
+  assert.deepEqual(tokens.map(t => t.actor.log), [["give", "t1"], ["give", "t1"]], "not the actor's own Dash a second time");
+  delete game.scenes;
 
   // At login: an older copy is swapped, a current one and a stranger's are not.
   const holder = (id, version) => {
