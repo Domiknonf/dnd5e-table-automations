@@ -49,6 +49,12 @@ export default {
   }
 };
 
+/** Whether a spell has a Verbal component. */
+export function hasVerbal(item) {
+  const props = item?.system?.properties;
+  return !!(props?.has?.("vocal") || (Array.isArray(props) && props.includes("vocal")));
+}
+
 const isCunning = (item) => !!item && (item.identifier === FEATURE || /^cunning action/i.test(item.name ?? ""));
 
 async function onUse(activity) {
@@ -57,9 +63,7 @@ async function onUse(activity) {
   const item = activity.item;
   // A spell with a Verbal component ends Hidden.
   if (item?.type === "spell") {
-    const props = item.system?.properties;
-    if (props?.has?.("vocal") || (Array.isArray(props) && props.includes("vocal"))) return endHidden(actor);
-    return;
+    return hasVerbal(item) ? endHidden(actor) : undefined;
   }
   if (!isCunning(item)) return;
   const name = String(activity.name ?? "");

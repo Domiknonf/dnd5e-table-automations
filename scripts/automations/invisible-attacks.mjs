@@ -23,6 +23,9 @@
  * client). Midi has just worked out advantage (checkAttackAdvantage resets its tracker,
  * so earlier would be wiped) and turns the tracker into the roll's advantage right
  * after this hook. Midi only looks at the first target too.
+ *
+ * Without Midi QoL: `dnd5e.preRollAttackV2`, against the user's first target; the roll
+ * dialog then opens with the right button preselected.
  */
 
 const ID = "invisibleAttacks";
@@ -31,10 +34,16 @@ const INVISIBLE = "invisible";
 export default {
   id: ID,
   name: "Condition: Invisible on attacks",
-  hint: "An Invisible attacker has Advantage, attacks against an Invisible target have Disadvantage - unless the other creature has Truesight, Blindsight (in range) or See Invisibility. By condition only, no token vision test. Replaces Midi QoL's 'Unseen/Invisible attackers' rule: set that one to 'Do not apply'. Needs Midi QoL.",
+  hint: "An Invisible attacker has Advantage, attacks against an Invisible target have Disadvantage - unless the other creature has Truesight, Blindsight (in range) or See Invisibility. By condition only, no token vision test. Replaces Midi QoL's 'Unseen/Invisible attackers' rule: set that one to 'Do not apply'. Works without Midi QoL too, against the targeted creature.",
 
   register(ctx) {
     ctx.on("midi-qol.preAttackRollConfig", (workflow) => onAttack(workflow));
+    ctx.on("dnd5e.preRollAttackV2", (config) => {
+      if (usesMidi()) return;
+      const { advantage, disadvantage } = compare(attackerToken(config?.subject?.actor), targetOfRoll());
+      if (advantage) config.advantage = true;
+      if (disadvantage) config.disadvantage = true;
+    });
   },
 
   api: {
@@ -47,15 +56,33 @@ export function onAttack(workflow) {
   const tracker = workflow?.attackRollModifierTracker;
   const target = first(workflow?.targets);
   const attacker = workflow?.token ?? workflow?.actor;
-  if (!tracker || !target || !attacker) return;
+  if (!tracker) return;
+  const { advantage, disadvantage } = compare(attacker, target);
+  if (advantage) tracker.advantage?.add?.("TA: Attacker invisible", "Attacker invisible");
+  if (disadvantage) tracker.disadvantage?.add?.("TA: Target invisible", "Target invisible");
+}
+
+/** What the Invisible condition does to an attack of one creature against another. */
+function compare(attacker, target) {
   const attackerActor = actorOf(attacker);
   const targetActor = actorOf(target);
-  if (!attackerActor || !targetActor) return;
+  if (!attackerActor || !targetActor) return {};
+  return {
+    advantage: isInvisible(attackerActor) && !seesInvisible(target, attacker),
+    disadvantage: isInvisible(targetActor) && !seesInvisible(attacker, target)
+  };
+}
 
-  if (isInvisible(attackerActor) && !seesInvisible(target, attacker))
-    tracker.advantage?.add?.("TA: Attacker invisible", "Attacker invisible");
-  if (isInvisible(targetActor) && !seesInvisible(attacker, target))
-    tracker.disadvantage?.add?.("TA: Target invisible", "Target invisible");
+/** Whether Midi QoL runs the attacks (then its hooks are used, never dnd5e's as well). */
+export const usesMidi = () => !!game.modules.get("midi-qol")?.active;
+
+/** The creature this user's roll is about: the first target on the map. */
+export const targetOfRoll = () => first(game.user?.targets);
+
+/** The creature's token on the map, for a roll that only knows the actor. */
+export function attackerToken(actor) {
+  if (!actor) return null;
+  return actor.token?.object ?? actor.token ?? actor.getActiveTokens?.()[0] ?? null;
 }
 
 const first = (set) => (set ? [...set][0] : undefined);
