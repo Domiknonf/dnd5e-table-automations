@@ -1,0 +1,271 @@
+import { MODULE_ID, HUD_ID } from "../const.mjs";
+import { withChanges, lasting } from "../lib/effects.mjs";
+import { featureOf, displayName } from "../lib/actors.mjs";
+import { identifierOf, premade } from "../lib/conflicts.mjs";
+import { castLevel } from "../lib/beams.mjs";
+import { esc, header, body } from "../lib/choice-dialog.mjs";
+
+/**
+ * Hex (2024), and the Great Old One's "Hex (Powerful)":
+ *
+ *   Until the spell ends, you deal an extra 1d6 Necrotic damage to the target whenever
+ *   you hit it with an attack roll. Also, choose one ability when you cast the spell. The
+ *   target has Disadvantage on ability checks made with the chosen ability. If the target
+ *   drops to 0 Hit Points before this spell ends, you can take a Bonus Action on a later
+ *   turn to curse a new creature. Concentration: 1 hour; slot level 2: 4 hours, 3-4: 8
+ *   hours, 5+: 24 hours.
+ *   Eldritch Hex (Great Old One 10): also Disadvantage on saves of the chosen ability.
+ *
+ * dnd5e's item brings one effect per ability and leaves it to the player to apply the
+ * right one; Midi QoL would put all six on the target. So, under Midi:
+ *
+ * 1. `midi-qol.preItemRollV2` (awaited, before a slot is spent): which ability? Closing
+ *    the question calls the cast off. Midi's own six effects are kept off the target.
+ * 2. `midi-qol.RollComplete`: one effect "Hexed (Strength)" on the target, put there by
+ *    the GM's client. It hangs on the caster's concentration (dnd5e's `dependentOn`), so
+ *    it has no duration of its own.
+ * 3. `dnd5e.preRollDamageV2`: an attack that hit a creature cursed by this attacker gets
+ *    1d6 Necrotic as a damage roll of its own - its own type, doubled on a critical hit.
+ * 4. The item's activity without concentration ("Curse New Creature") moves the curse
+ *    with the ability chosen at the cast.
+ *
+ * The disadvantage is dnd5e's own `roll.mode`, which its rolls and Midi's both read.
+ * An item with a premade's automation (CPR has one for plain Hex) is left to it.
+ */
+
+const ID = "warlockHex";
+const HEX = "hex";
+const POWERFUL = "great-old-one-hex";
+const ELDRITCH_HEX = "eldritch-hex";
+const FORMULA = "1d6";
+const TYPE = "necrotic";
+// Concatenated, not a template literal: tools/verify.mjs reads those as i18n keys.
+const QUERY = MODULE_ID + ".hexCurse";
+const QUERY_TIMEOUT = 10000;
+/** How long a hit waits for its damage roll when the roll does not name its workflow. */
+const PENDING_MS = 60000;
+
+/** What was chosen, by Midi workflow, between the question and the end of the cast. */
+const chosen = new WeakMap();
+/** The last attack that hit, by attacker, for a damage roll without its workflow. */
+const lastHit = new Map();
+
+export default {
+  id: ID,
+  name: "Warlock: Hex",
+  hint: "Casting Hex or the Great Old One's Hex (Powerful) asks for the ability and curses the target: Disadvantage on its checks (Powerful, or with Eldritch Hex: its saving throws too), and 1d6 Necrotic on every attack of the caster that hits it. Curse New Creature moves it. Needs Midi QoL. An item with CPR's own automation is left alone.",
+
+  register(ctx) {
+    CONFIG.queries[QUERY] = ctx.guard(answerCurse);
+    ctx.on("midi-qol.preItemRollV2", ({ workflow } = {}) => beforeCast(workflow));
+    ctx.on("midi-qol.RollComplete", (workflow) => afterCast(workflow));
+    ctx.on("midi-qol.AttackRollComplete", (workflow) => {
+      if (workflow?.actor) lastHit.set(workflow.actor.uuid, { workflow, at: Date.now() });
+    });
+    ctx.on("dnd5e.preRollDamageV2", (config) => addDamage(config));
+  },
+
+  api: {
+    /** Whether `target` is cursed by `caster`: the effect, or null. */
+    curseOn: (target, caster) => curseOn(target?.actor ?? target, (caster?.actor ?? caster)?.uuid)
+  }
+};
+
+/* -------------------------------------------- */
+/*  Which item, which activity                   */
+/* -------------------------------------------- */
+
+const isHex = (item) => item?.type === "spell" && [HEX, POWERFUL].includes(identifierOf(item)) && !premade(item);
+const isPowerful = (actor, item) => identifierOf(item) === POWERFUL || !!featureOf(actor, ELDRITCH_HEX);
+
+/** "cast" starts the concentration, "move" is the utility activity that does not; else null (the damage button). */
+export function stepOf(activity) {
+  if (!activity || !isHex(activity.item) || ["damage", "attack", "heal"].includes(activity.type)) return null;
+  if (activity.duration?.concentration) return "cast";
+  return activity.type === "utility" ? "move" : null;
+}
+
+/** The caster's concentration on this item. */
+function concentrationOn(actor, item) {
+  return [...(actor?.effects ?? [])].filter(e => e.statuses?.has?.("concentrating")
+    && (e.flags?.dnd5e?.item?.id === item.id || e.origin === item.uuid)).at(-1) ?? null;
+}
+
+const docOf = (token) => token?.document ?? token;
+const abilityName = (key) => CONFIG.DND5E.abilities?.[key]?.label ?? key;
+
+/* -------------------------------------------- */
+/*  1. The question                              */
+/* -------------------------------------------- */
+
+/** False calls the use off, before anything is spent. */
+async function beforeCast(workflow) {
+  const actor = workflow?.actor;
+  const step = stepOf(workflow?.activity);
+  if (!step || !actor?.isOwner) return;
+  const item = workflow.activity.item;
+  const token = [...(workflow.targets ?? [])][0];
+  if (!token) {
+    ui.notifications.warn(`${item.name}: target a creature first.`);
+    return false;
+  }
+  let ability;
+  if (step === "move") {
+    const concentration = concentrationOn(actor, item);
+    if (!concentration) {
+      ui.notifications.warn(`${item.name}: ${displayName(actor)} is not concentrating on it, so there is no curse to move.`);
+      return false;
+    }
+    const state = concentration.flags?.[MODULE_ID]?.hex ?? {};
+    ability = state.ability;
+    const before = state.target ? await fromUuid(state.target) : null;
+    if (Number(before?.actor?.system?.attributes?.hp?.value) > 0) {
+      ui.notifications.info(`${item.name}: ${before.name} still has Hit Points. By the rules the curse moves only once its target dropped to 0.`);
+    }
+  }
+  ability ??= await askAbility(actor, item, token);
+  if (!ability) return false;
+  chosen.set(workflow, { step, ability, target: docOf(token).uuid });
+  // Midi would apply every effect of the activity, one per ability. It fills this set
+  // itself right before it does, so the empty answer has to stay.
+  Object.defineProperty(workflow, "effectTargets", { configurable: true, enumerable: true, get: () => new Set(), set() {} });
+}
+
+async function askAbility(actor, item, token) {
+  const powerful = isPowerful(actor, item);
+  const abilities = ["str", "dex", "con", "int", "wis", "cha"].filter(key => CONFIG.DND5E.abilities?.[key]);
+  const answer = await foundry.applications.api.DialogV2.wait({
+    window: { title: item.name, icon: "fa-solid fa-hand-sparkles" },
+    position: { width: 460 },
+    content: body(header({
+      img: docOf(token).texture?.src ?? token.actor?.img, title: `${esc(displayName(actor))} curses ${esc(docOf(token).name)}`,
+      sub: `Choose an ability: Disadvantage on its ability checks${powerful ? " and saving throws" : ""}.`
+    }), []),
+    rejectClose: false,
+    buttons: abilities.map((key, i) => ({ action: key, label: abilityName(key), default: i === 0, callback: () => key }))
+  });
+  return abilities.includes(answer) ? answer : null;
+}
+
+/* -------------------------------------------- */
+/*  2. The curse                                 */
+/* -------------------------------------------- */
+
+/** 1 hour; slot level 2: 4 hours, 3-4: 8, 5 and up: 24. */
+export const hoursOf = (level) => (level >= 5 ? 24 : level >= 3 ? 8 : level === 2 ? 4 : 1);
+
+async function afterCast(workflow) {
+  const choice = chosen.get(workflow);
+  if (!choice) return;
+  chosen.delete(workflow);
+  const actor = workflow.actor;
+  const item = workflow.activity.item;
+  const concentration = concentrationOn(actor, item);
+  const request = {
+    casterUuid: actor.uuid, itemUuid: item.uuid, targetUuid: choice.target, ability: choice.ability,
+    powerful: isPowerful(actor, item), concentrationUuid: concentration?.uuid ?? null,
+    previousUuid: choice.step === "move" ? concentration?.flags?.[MODULE_ID]?.hex?.target ?? null : null,
+    userId: game.user.id
+  };
+  let seconds = 3600;
+  if (choice.step === "cast") {
+    seconds = hoursOf(Number(workflow.castData?.castLevel) || castLevel(workflow.activity)) * 3600;
+  }
+  if (concentration) {
+    const update = { [`flags.${MODULE_ID}.hex`]: { ability: choice.ability, target: choice.target } };
+    if (seconds > 3600) for (const [key, value] of Object.entries(lasting(seconds))) update[`duration.${key}`] = value;
+    await concentration.update(update);
+  } else request.seconds = seconds;
+  if (game.user.isGM) return curse(request);
+  const gm = game.users.activeGM;
+  if (!gm) return ui.notifications.warn(`${item.name}: no GM online to put the curse on the target.`);
+  return gm.query(QUERY, request, { timeout: QUERY_TIMEOUT }).catch(err => {
+    console.warn(`${MODULE_ID} | Hex: no answer from the GM's client`, err);
+    ui.notifications.warn(`${item.name}: the GM's client did not answer, the curse may be missing.`);
+  });
+}
+
+/** CONFIG.queries handler, on the GM's client. Only for a player who owns the caster. */
+async function answerCurse(request = {}) {
+  if (!game.user.isGM) return false;
+  const caster = await fromUuid(request.casterUuid);
+  const user = game.users.get(request.userId);
+  if (!caster || !user || !caster.testUserPermission(user, "OWNER")) return false;
+  return curse(request);
+}
+
+const cursesOf = (actor, casterUuid) => [...(actor?.effects ?? [])]
+  .filter(e => e.flags?.[MODULE_ID]?.automation === ID && e.flags[MODULE_ID].caster === casterUuid);
+const curseOn = (actor, casterUuid) => cursesOf(actor, casterUuid).find(e => !e.disabled) ?? null;
+
+async function curse({ casterUuid, itemUuid, targetUuid, ability, powerful, concentrationUuid, previousUuid, seconds }) {
+  const [caster, item, target, previous] = await Promise.all([casterUuid, itemUuid, targetUuid, previousUuid]
+    .map(uuid => (uuid ? fromUuid(uuid) : null)));
+  const actor = target?.actor;
+  if (!actor || !caster || !CONFIG.DND5E.abilities?.[ability]) return false;
+
+  // Gone afterwards: this caster's older curse, here and on the creature it moves from,
+  // and whatever Midi or the chat card put here from the same casting.
+  const origins = new Set([concentrationUuid, itemUuid, ...[...(item?.effects ?? [])].map(e => e.uuid)].filter(Boolean));
+  const old = new Map([[actor, [...new Set([...cursesOf(actor, casterUuid),
+    ...[...actor.effects].filter(e => origins.has(e.origin) && !e.statuses?.has?.("concentrating"))])]]]);
+  if (previous?.actor && previous.actor !== actor) old.set(previous.actor, cursesOf(previous.actor, casterUuid));
+
+  const name = abilityName(ability);
+  const what = `Disadvantage on ${name} checks${powerful ? " and saving throws" : ""}`;
+  const mode = (path) => [`system.${path}.roll.mode`, "add", -1];
+  const changes = [mode(`abilities.${ability}.check`)];
+  if (powerful) {
+    changes.push(mode(`abilities.${ability}.save`));
+    // dnd5e 5.x lets the concentration's own mode win over the ability's on that save.
+    if (ability === (actor.system?.attributes?.concentration?.ability || "con")) changes.push(mode("attributes.concentration"));
+  }
+  const icon = CONST.ACTIVE_EFFECT_SHOW_ICON?.ALWAYS;
+  await actor.createEmbeddedDocuments("ActiveEffect", [{
+    name: `Hexed (${name})`,
+    img: item?.img || "icons/magic/symbols/star-yellow.webp",
+    origin: itemUuid,
+    ...(icon !== undefined ? { showIcon: icon } : {}),
+    // With concentration it ends with that, and only with that.
+    ...(concentrationUuid ? {} : { duration: lasting(seconds ?? 3600) }),
+    description: `<p>${what}. ${esc(displayName(caster))} deals an extra ${FORMULA} Necrotic damage to this creature with every attack roll that hits it.</p>`,
+    ...withChanges(changes),
+    flags: {
+      ...(concentrationUuid ? { dnd5e: { dependentOn: concentrationUuid } } : {}),
+      [MODULE_ID]: { automation: ID, caster: casterUuid, ability },
+      [HUD_ID]: { restrictions: { note: what } }
+    }
+  }]);
+  // After the new one is there: Midi ends a concentration that nothing hangs on any more.
+  for (const [holder, effects] of old) {
+    const ids = effects.map(e => e.id).filter(id => holder.effects.has?.(id) ?? true);
+    if (ids.length) await holder.deleteEmbeddedDocuments("ActiveEffect", ids, { noConcentrationCheck: true });
+  }
+  return true;
+}
+
+/* -------------------------------------------- */
+/*  3. The damage                                */
+/* -------------------------------------------- */
+
+export function addDamage(config) {
+  const activity = config?.subject;
+  const actor = activity?.actor;
+  if (!actor || activity.type !== "attack") return;
+  let workflow = config.workflow ?? config.midiOptions?.workflow;
+  if (!workflow) {
+    const last = lastHit.get(actor.uuid);
+    if (last && Date.now() - last.at < PENDING_MS) workflow = last.workflow;
+  }
+  lastHit.delete(actor.uuid);
+  const hits = [...(workflow?.hitTargets ?? [])];
+  const cursed = hits.filter(t => curseOn(t.actor, actor.uuid));
+  if (!cursed.length) return;
+  if (cursed.length < hits.length) {
+    // One damage roll for all of them: the extra die would hurt the others too.
+    ui.notifications.warn(`Hex: this attack also hit creatures without the curse. Roll ${FORMULA} Necrotic for ${cursed.map(t => t.name).join(", ")} by hand.`);
+    return;
+  }
+  config.rolls ??= [];
+  config.rolls.push({ parts: [FORMULA], data: { ...(config.rolls[0]?.data ?? {}) }, options: { type: TYPE, types: [TYPE] } });
+}

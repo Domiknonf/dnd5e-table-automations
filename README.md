@@ -9,7 +9,7 @@ Made to be played together with
 which it requires: what an automation takes away from a creature (a reaction,
 Multiattack) shows up on the HUD's bar.
 
-**Foundry v13–v14** · **dnd5e 5.x–6.x** · requires the HUD **1.24.0+** · MIT · `0.29.3`
+**Foundry v13–v14** · **dnd5e 5.x–6.x** · requires the HUD **1.24.0+** · MIT · `0.30.0`
 
 ## Compatibility
 
@@ -248,6 +248,30 @@ duplicate is gone; the last one ends the spell. An attacker that is **Blinded** 
   invisible from that casting. Not Greater Invisibility. Damage dealt without an attack
   or a spell is left to the GM.
 - By hand: `api.spellInvisibility.mend(actor)` (the duration), `api.spellInvisibility.end(actor)`.
+
+### Warlock: Hex
+
+> Until the spell ends, you deal an extra 1d6 Necrotic damage to the target whenever you
+> hit it with an attack roll. Also, choose one ability when you cast the spell. The target
+> has Disadvantage on ability checks made with the chosen ability.
+
+For *Hex* (`hex`) and the Great Old One's **Hex (Powerful)** (`great-old-one-hex`), as they
+come from the compendium - nothing to swap in the Medkit:
+
+- **The cast** asks for the ability first; closing the question calls the cast off before
+  a slot is spent. The target gets one effect, *Hexed (Strength)*, with Disadvantage on
+  that ability's checks. Hex (Powerful), or Hex on a warlock with *Eldritch Hex*
+  (`eldritch-hex`): on its **saving throws** too. Midi would apply all six of the item's
+  effects; this keeps them off.
+- **The damage**: every attack roll of the caster that hits the cursed creature gets
+  **1d6 Necrotic** as its own damage part, doubled on a critical hit. Every beam of
+  Eldritch Blast counts. The item's own *Bonus Hex Damage* button is not needed.
+- **Moving it**: *Curse New Creature* takes the curse, with the same ability, to the
+  creature targeted. If the old target still has Hit Points it says so, and moves anyway.
+- **How long**: it ends with the caster's concentration, which lasts 1 hour, 4 with a
+  level 2 slot, 8 with level 3-4, 24 with level 5+.
+- Needs Midi QoL with hit checking on, and a GM online. A Hex that carries CPR's or
+  Gambit's automation is left to it.
 
 ### Warlock: Repelling Blast
 

@@ -2578,4 +2578,113 @@ await test("Action Surge: uses that every dnd5e version can work out, old copies
   delete game.actors;
 });
 
+await test("Hex (Powerful): asks before the slot, one effect instead of six, 1d6 Necrotic on hits, moves with its ability", async () => {
+  const savedUser = game.user, savedUuid = globalThis.fromUuid;
+  game.user = { id: "gm", isGM: true, isActiveGM: true };
+  CONFIG.DND5E.abilities = Object.fromEntries(["str", "dex", "con", "int", "wis", "cha"].map(k => [k, { label: k.toUpperCase() }]));
+  const notes = [];
+  globalThis.ui.notifications.warn = globalThis.ui.notifications.info = (m) => notes.push(m);
+  const docs = new Map();
+  globalThis.fromUuid = async (uuid) => docs.get(uuid) ?? null;
+  const { stepOf, hoursOf } = await import(pathToFileURL(path.resolve("scripts/automations/warlock-hex.mjs")).href);
+
+  const warlock = makeActor({ name: "Warlock", feature: false });
+  const item = { id: "hex", type: "spell", name: "Hex (Powerful)", identifier: "great-old-one-hex", uuid: "Item.hex", img: "hex.webp",
+    flags: {}, system: { level: 1 }, effects: [{ uuid: "Item.hex.ActiveEffect.str" }] };
+  warlock.items = [item];
+  docs.set(warlock.uuid, warlock); docs.set(item.uuid, item);
+  const activity = (type, concentration, of = item) => ({ type, item: of, actor: warlock, duration: { concentration } });
+  const place = activity("utility", true), move = activity("utility", false);
+  const tokenOf = (name) => {
+    const actor = makeActor({ name, feature: false });
+    const doc = { uuid: `Scene.s.Token.${name}`, name, actor };
+    docs.set(doc.uuid, doc);
+    return { name, actor, document: doc };
+  };
+  const goblin = tokenOf("Goblin"), ogre = tokenOf("Ogre");
+  const curses = (t) => [...t.actor.effects].filter(e => e.flags?.[MODULE_ID]?.automation === "warlockHex");
+  const hook = async (name, ...args) => { const out = []; for (const fn of hooks.get(name) ?? []) out.push(await fn(...args)); return out; };
+  const cast = async (act, targets, castLevel = 1) => {
+    const workflow = { actor: warlock, activity: act, item: act.item, targets: new Set(targets), castData: { castLevel } };
+    const off = (await hook("midi-qol.preItemRollV2", { workflow })).includes(false);
+    if (off) return { workflow, off };
+    workflow.effectTargets = workflow.targets;                 // Midi, right before it applies effects
+    await hook("midi-qol.RollComplete", workflow);
+    return { workflow, off };
+  };
+
+  assert.equal(stepOf(place), "cast");
+  assert.equal(stepOf(move), "move");
+  assert.equal(stepOf(activity("damage", false)), null, "the item's damage button is left alone");
+  assert.equal(stepOf(activity("utility", true, { ...item, identifier: "hex", flags: { "chris-premades": { info: {} } } })), null, "CPR's Hex is CPR's");
+  assert.deepEqual([1, 2, 3, 4, 5, 9].map(hoursOf), [1, 4, 8, 8, 24, 24]);
+
+  assert.equal((await cast(place, [])).off, true, "no target: called off");
+  dialogAnswer = null;
+  assert.equal((await cast(place, [goblin])).off, true, "question closed: called off before the slot");
+  assert.equal((await cast(move, [goblin])).off, true, "nothing to move yet");
+
+  const [conc] = await warlock.createEmbeddedDocuments("ActiveEffect", [{ name: "Concentrating: Hex", origin: item.uuid,
+    flags: { dnd5e: { item: { id: "hex" } } }, duration: { seconds: 3600 } }]);
+  conc.statuses = new Set(["concentrating"]);
+  conc.uuid = "Actor.w.ActiveEffect.conc";
+  dialogs.length = 0;
+  dialogAnswer = "con";
+  const { workflow } = await cast(place, [goblin], 3);
+  assert.match(dialogs[0].content, /checks and saving throws/);
+  assert.equal(workflow.effectTargets.size, 0, "Midi's six effects stay off");
+  assert.equal(curses(goblin).length, 1);
+  const [hexed] = curses(goblin);
+  assert.deepEqual(hexed.changes.map(c => [c.key, c.mode, c.value]), [
+    ["system.abilities.con.check.roll.mode", 2, "-1"],
+    ["system.abilities.con.save.roll.mode", 2, "-1"],
+    ["system.attributes.concentration.roll.mode", 2, "-1"]
+  ]);
+  assert.equal(hexed.flags.dnd5e.dependentOn, conc.uuid, "ends with the concentration");
+  assert.equal(hexed.duration, undefined, "and only with it");
+  assert.equal(conc.duration.seconds, 8 * 3600, "level 3 slot");
+
+  const damage = (attacker, hits, type = "attack", named = true) => {
+    const wf = { actor: attacker, hitTargets: new Set(hits) };
+    Hooks.callAll("midi-qol.AttackRollComplete", wf);
+    const config = { subject: { type, actor: attacker, item: { type: "weapon", name: "Dagger" } }, ...(named ? { workflow: wf } : {}),
+      rolls: [{ parts: ["1d4"], data: { mod: 3 }, options: { type: "piercing" } }] };
+    Hooks.callAll("dnd5e.preRollDamageV2", config, {}, {});
+    return config.rolls.slice(1).map(r => [r.parts.join("+"), r.options.type]);
+  };
+  assert.deepEqual(damage(warlock, [goblin]), [["1d6", "necrotic"]]);
+  assert.deepEqual(damage(warlock, [goblin], "attack", false), [["1d6", "necrotic"]], "found without the workflow on the config");
+  assert.deepEqual(damage(warlock, [ogre]), [], "not cursed");
+  assert.deepEqual(damage(warlock, []), [], "a miss");
+  assert.deepEqual(damage(warlock, [goblin], "save"), [], "no attack roll");
+  assert.deepEqual(damage(makeActor({ name: "Ally", feature: false }), [goblin]), [], "somebody else's attack");
+
+  goblin.actor.system.attributes.hp.value = 0;
+  dialogs.length = 0;
+  await cast(move, [ogre]);
+  assert.equal(dialogs.length, 0, "the ability stays the one chosen at the cast");
+  assert.equal(curses(goblin).length, 0);
+  assert.equal(curses(ogre)[0].flags[MODULE_ID].ability, "con");
+  assert.equal(conc.duration.seconds, 8 * 3600, "moving it does not reset the time");
+  assert.deepEqual(damage(warlock, [ogre]), [["1d6", "necrotic"]]);
+
+  // Plain Hex: checks only, unless the warlock has Eldritch Hex. Foundry 14 keeps changes under system.
+  const fields = CONFIG.ActiveEffect.documentClass.schema.fields;
+  CONFIG.ActiveEffect.documentClass.schema.fields = { duration: { fields: { value: {}, units: {} } } };
+  item.identifier = "hex";
+  dialogAnswer = "wis";
+  await cast(place, [goblin], 5);
+  assert.deepEqual(curses(goblin)[0].system.changes, [{ key: "system.abilities.wis.check.roll.mode", type: "add", value: -1 }]);
+  assert.deepEqual([conc.duration.value, conc.duration.units], [24 * 3600, "seconds"]);
+  warlock.items.push({ identifier: "eldritch-hex", name: "Eldritch Hex" });
+  await cast(place, [goblin]);
+  assert.equal(curses(goblin).length, 1, "a recast replaces its own curse");
+  assert.equal(curses(goblin)[0].system.changes.length, 2);
+  CONFIG.ActiveEffect.documentClass.schema.fields = fields;
+  delete CONFIG.DND5E.abilities;
+  game.user = savedUser;
+  globalThis.fromUuid = savedUuid;
+  globalThis.ui.notifications.warn = globalThis.ui.notifications.info = () => {};
+});
+
 console.log(`\n${passed} passed`);
