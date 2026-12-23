@@ -2122,7 +2122,7 @@ await test("Puzzle keys: stacking, ruling out, the keyhole, one warning and then
   assert.equal(keysFit(def, before), false);
 });
 
-await test("Puzzle treasure: the door is for the only one who carries any, and the shared state names nobody", async () => {
+await test("Puzzle treasure: first come, first served, and the shared state names nobody", async () => {
   const { PUZZLES } = await import("../scripts/lib/puzzles.mjs");
   const { applyTreasureMove, freshTreasure, treasureView } = await import("../scripts/lib/puzzle-shrine-rules.mjs");
   const def = PUZZLES.nangnangTreasure;
@@ -2134,7 +2134,7 @@ await test("Puzzle treasure: the door is for the only one who carries any, and t
     return result;
   };
   const take = (id, piece = "crown") => go(id, { piece, slot: "bag" });
-  const isPublic = () => assert.ok(!/ann|bob|crown|coins/.test(JSON.stringify(state)), JSON.stringify(state));
+  const isPublic = () => assert.ok(!/ann|bob|cat/.test(JSON.stringify(state)), JSON.stringify(state));
 
   go("ann", { door: true });
   assert.deepEqual([state.solved, state.event.kind], [false, "shut"], "nobody carries anything");
@@ -2142,23 +2142,70 @@ await test("Puzzle treasure: the door is for the only one who carries any, and t
   take("ann"); isPublic();
   assert.deepEqual([state.lit, state.event.kind], [true, "lit"]);
   assert.equal(take("ann"), null, "has it already");
-  assert.equal(take("ann", "coins").state, undefined, "more of it for the same one: nothing to see");
-  take("bob"); isPublic();
+  const { event } = state;
+  take("ann", "coins"); isPublic();
+  assert.deepEqual([state.gone, state.event], [["coins", "crown"], event], "more of it for the same one: no event");
+  assert.equal(take("bob"), null, "somebody was faster");
+  take("bob", "pearls"); isPublic();
   assert.deepEqual([state.lit, state.event.kind], [false, "dark"]);
-  assert.equal(take("cat").state, undefined, "a third one: still dark, no event");
+  take("cat", "armor");
+  assert.equal(state.event.kind, "dark");
   assert.deepEqual(treasureView(bags, { id: "user of ann" }), { ann: { name: "ann", user: "user of ann", pieces: ["crown", "coins"] } });
   assert.deepEqual(Object.keys(treasureView(bags, { id: "gm", isGM: true })), ["ann", "bob", "cat"]);
   go("ann", { door: true });
   assert.equal(state.solved, false);
   go("gm", { empty: "cat" });
-  go("bob", { piece: "crown", slot: null });
+  go("bob", { piece: "pearls", slot: null });
+  assert.deepEqual(state.gone, ["coins", "crown"], "put back: there for everybody again");
   assert.equal(state.lit, true);
   go("bob", { door: true });
   assert.equal(state.solved, false, "not the one who carries");
   go("ann", { door: true });
   assert.equal(state.solved, true);
-  assert.equal(take("bob"), null, "nothing moves once solved");
+  assert.equal(go("ann", { door: true }), null, "open is open");
+  take("bob", "pearls");
+  assert.deepEqual([state.solved, state.lit, state.gone.length], [true, true, 3], "the rest can still be taken");
   assert.equal(applyTreasureMove({ ...state, solved: false }, def, { piece: "sword", slot: "bag", who: { id: "bob" } }, {}), null);
+
+  go("gm", { keep: ["coins", "sword"] });
+  assert.deepEqual([bags.ann.pieces, state.gone], [["coins"], ["coins"]], "the GM took the crown out of the shrine");
+});
+
+await test("Puzzle treasure: items get a low value, whatever they are called", async () => {
+  const { treasureOf, worth, total, gold } = await import("../scripts/lib/puzzle-loot.mjs");
+  const value = (name, system) => worth({ name, system }, { gp: { conversion: 1 }, sp: { conversion: 10 } });
+  for (const [name, gp] of [["Lute", 35], ["Battleaxe +1", 110], ["+1 Battleaxe", 110], ["Battleaxe, +1", 110], ["Stone of Good Luck (Luckstone)", 90], ["Breastplate", 140]]) {
+    assert.equal(value(name, { rarity: "rare", price: { value: 5000, denomination: "gp" } }), gp, name);
+  }
+  assert.equal(value("Rope", { price: { value: 1, denomination: "gp" } }), 1);
+  assert.equal(value("Candles", { price: { value: 30, denomination: "sp" } }), 3);
+  assert.equal(value("Plate Armor", { price: { value: 1500, denomination: "gp" } }), 140);
+  const vorpal = value("Vorpal Sword", { rarity: "legendary", price: { value: 200000, denomination: "gp" } });
+  assert.ok(vorpal >= 180 && vorpal <= 220, String(vorpal));
+  assert.equal(value("Thing"), 5);
+  assert.equal(value("constructor", {}), 5);
+
+  const kept = globalThis.foundry.utils;
+  globalThis.foundry.utils = { ...kept, randomID: () => "x1" };
+  try {
+    const source = { _id: "i1", name: "Lute", folder: "f", system: { price: { value: 999 } } };
+    const item = { name: "Lute", img: "lute.webp", system: { quantity: 1 }, toObject: () => structuredClone(source) };
+    const piece = treasureOf(item, "west");
+    assert.deepEqual([piece.id, piece.corner, piece.value, piece.data.folder], ["x1", "west", 35, undefined]);
+    assert.equal(source.system.price.value, 999, "the original stays as it is");
+  } finally { globalThis.foundry.utils = kept; }
+  assert.equal(gold(total([{ value: 35 }, { value: 1200 }, {}])), "1,235 gp");
+});
+
+await test("Puzzle rooms: every corner with treasure can be clicked, and its files are there", async () => {
+  const { PUZZLES } = await import("../scripts/lib/puzzles.mjs");
+  const { existsSync } = await import("node:fs");
+  const def = PUZZLES.nangnangTreasure;
+  const corners = Object.entries(def.rooms).filter(([, room]) => room.spots.some(s => s.opens === "treasure")).map(([id]) => id);
+  assert.equal(corners.length, 7);
+  assert.deepEqual([...new Set(def.pieces.map(p => p.corner))].sort(), [...corners].sort());
+  const files = [def.bag, ...def.pieces.map(p => p.img), ...Object.values(def.rooms).flatMap(r => [...Object.values(r.images), ...r.spots.map(s => s.closer).filter(Boolean)])];
+  for (const file of files) assert.ok(existsSync(new URL(`../${file.replace(/^.*?assets/, "assets")}`, import.meta.url)), file);
 });
 
 await test("Puzzle masks: water, steam, the voice and the curse", async () => {

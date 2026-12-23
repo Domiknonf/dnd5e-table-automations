@@ -17,17 +17,23 @@ import { MODULE_ID } from "../const.mjs";
  * The `inLock` key hangs in no niche but sticks in the keyhole from the start.
  *
  * Treasure: `pieces` are what everyone can pocket in secret; the door opens for whoever is
- * the only one carrying any.
+ * the only one carrying any. `rooms` are the views from inside; those with treasure in them
+ * are the corners the GM can fill with items (lib/puzzle-loot.mjs).
  *
  * Masks: through each of the `pieces` (the masks) one sees light fall on one `limb` of the
  * statue. Water poured on `rule.right` brings the cube, on any other up to `rule.steam`
  * steam mephits in all.
  */
+const photo = (name) => `modules/${MODULE_ID}/assets/puzzles/${name}.webp`;
 const art = (name) => `modules/${MODULE_ID}/assets/puzzles/${name}.svg`;
 /** The hooks of a workshop, from 1: "^" in front of the teeth is a key that starts teeth up. */
 const hooks = (...keys) => keys.map((key, i) =>
   ({ id: `shop${i + 1}`, name: String(i + 1), teeth: key.replace("^", ""), flipped: key.startsWith("^") }));
-const treasure = (id, name) => ({ id, name, img: art(`treasure-${id}`) });
+const treasure = (id, name, corner, value) => ({ id, name, corner, value, img: art(`treasure-${id}`) });
+/** One of Nangnang's corners full of treasure: its picture, and the outline of the treasure in it. */
+const corner = (name, image, at, area) => ({
+  name, images: { base: photo(image) }, spots: [{ id: "treasure", name: "Treasure", opens: "treasure", at, areas: [area] }]
+});
 const cube = (id, name) => ({ id, name, img: art(id) });
 
 export const PUZZLES = {
@@ -99,10 +105,32 @@ export const PUZZLES = {
     kind: "treasure",
     title: "Shrine of Nangnang",
     statue: art("nangnang"),
-    relief: "modules/dnd5e-table-automations/assets/puzzles/nangnang-relief.webp",
+    relief: photo("nangnang-relief"),
+    bag: art("pouch"),
+    // What one sees from each place in the shrine (lib/puzzle-room.mjs), and where treasure lies.
+    angle: 100,
+    rooms: {
+      hall: {
+        images: { base: photo("nangnang-hall"), lit: photo("nangnang-hall-lit"), solved: photo("nangnang-hall-open") },
+        spots: [
+          { id: "door", name: "Door", move: { door: true }, at: [49.7, 41], areas: [[[39.4, 28.4], [60, 28.4], [60, 71.5], [39.4, 71.5]]] },
+          { id: "relief", name: "Relief", closer: photo("nangnang-relief"), at: [71.6, 41.5], areas: [[[64, 33], [79.4, 32], [79.4, 50.5], [64, 50]]] },
+          { id: "mosaic", name: "Mosaic", closer: photo("nangnang-mosaic"), at: [50, 79.5], areas: [[[38, 75.5], [62, 75.5], [70.5, 99], [29.5, 99]]] }
+        ]
+      },
+      northwest: corner("Northwest", "nangnang-northwest", [47, 71], [[25, 56], [33, 49], [43, 40], [57, 40], [75, 47], [75, 60], [89, 80], [92, 100], [38, 100], [26, 88]]),
+      west: corner("West", "nangnang-west", [50, 72], [[24, 44], [32, 46], [44, 54], [45, 36], [62, 39], [62, 52], [84, 60], [92, 64], [100, 80], [100, 100], [30, 100], [23, 78]]),
+      southwest: corner("Southwest", "nangnang-southwest", [52, 78], [[12, 66], [32, 60], [44, 58], [60, 62], [72, 30], [74, 5], [97, 5], [95, 100], [12, 100]]),
+      southeast: corner("Southeast", "nangnang-southeast", [50, 74], [[31, 38], [42, 38], [44, 62], [53, 57], [54, 38], [76, 41], [75, 82], [79, 100], [28, 100]]),
+      east: corner("East", "nangnang-east", [47, 72], [[28, 14], [42, 14], [43, 48], [53, 48], [58, 56], [59, 47], [76, 49], [72, 84], [60, 100], [4, 100], [2, 68], [32, 80]]),
+      north: corner("North, beside the cube room", "nangnang-north", [46, 72], [[34, 50], [43, 45], [43, 37], [55, 38], [57, 41], [70, 40], [70, 64], [62, 78], [58, 90], [30, 100], [4, 100], [4, 84], [30, 74]]),
+      northeast: corner("Northeast", "nangnang-northeast", [53, 70], [[33, 46], [45, 46], [46, 36], [58, 38], [60, 40], [68, 40], [77, 58], [78, 78], [64, 82], [46, 92], [44, 100], [28, 98], [28, 60]])
+    },
+    // What lies there until the GM has put items of their own into the corners.
     pieces: [
-      treasure("coins", "Gold coins"), treasure("crown", "Crown"), treasure("pearls", "String of pearls"), treasure("chalice", "Jeweled chalice"),
-      treasure("amphora", "Amphora"), treasure("armor", "Ornate armor"), treasure("pendant", "Ruby pendant"), treasure("scarab", "Golden scarab")
+      treasure("coins", "Gold coins", "northwest", 30), treasure("chalice", "Jeweled chalice", "west", 75), treasure("amphora", "Amphora", "southwest", 25),
+      treasure("scarab", "Golden scarab", "southwest", 85), treasure("pearls", "String of pearls", "southeast", 60), treasure("armor", "Ornate armor", "east", 140),
+      treasure("crown", "Crown", "north", 150), treasure("pendant", "Ruby pendant", "northeast", 90)
     ],
     text: {
       gm: "The door opens for the only one in the shrine who carries treasure. Its joints glow as long as exactly one does.",

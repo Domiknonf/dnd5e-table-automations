@@ -12,11 +12,12 @@ const next = (state, event) => ({ n: (state.event?.n ?? 0) + 1, ...event });
 /**
  * The shared state holds only what everybody can see: `lit`, the light in the door. Who
  * carries what is the secret, `{ [creature id]: { name, user, pieces } }`, `user` being who
- * plays it. An event that comes of it names nobody, and when the light does not change there
- * is no event at all.
+ * plays it. `gone` is what lies there no more: every treasure is there once, and first come,
+ * first served. An event that comes of it names nobody, and when the light does not change
+ * there is no event at all.
  */
-export const freshTreasure = () => ({ lit: false });
-export const treasureFits = (def, state) => typeof state.lit === "boolean";
+export const freshTreasure = () => ({ lit: false, gone: [] });
+export const treasureFits = (def, state) => typeof state.lit === "boolean" && Array.isArray(state.gone);
 
 /** What a user may know: what their own creatures have, or as a GM everyone's. */
 export const treasureView = (bags, { id, isGM }) =>
@@ -27,12 +28,17 @@ export const carriers = (bags) => Object.keys(bags).filter(id => bags[id].pieces
 /**
  * `who` is the creature that acts, `{ id, name }`. `{ piece, slot: "bag" }` pockets a treasure,
  * `{ piece, slot: null }` puts it back, `{ empty: creature id }` puts back all it has, and
- * `{ door: true }` is it stepping up to the door. Returns `{ state, secret }`, each only if it
+ * `{ door: true }` is it stepping up to the door. `{ keep: [ids] }` is the GM's new choice of
+ * treasure: whatever is not in it leaves the bags. Returns `{ state, secret }`, each only if it
  * changes, or null.
  */
-export function applyTreasureMove(state, def, { piece, slot = null, empty = null, door = false, who, user = "" }, bags) {
-  if (state.solved || (!who?.id && !empty)) return null;
+export function applyTreasureMove(state, def, { piece, slot = null, empty = null, door = false, keep = null, who, user = "" }, bags) {
+  if (keep) {
+    return lay(state, Object.fromEntries(Object.entries(bags).map(([id, bag]) => [id, { ...bag, pieces: bag.pieces.filter(p => keep.includes(p)) }])));
+  }
+  if (!who?.id && !empty) return null;
   if (door) {
+    if (state.solved) return null;
     const [only, ...others] = carriers(bags);
     const solved = only === who.id && !others.length;
     return { state: { ...state, solved, event: next(state, { kind: solved ? "solved" : "shut", by: who.name }) } };
@@ -44,10 +50,18 @@ export function applyTreasureMove(state, def, { piece, slot = null, empty = null
   } else {
     const has = bags[who.id]?.pieces ?? [];
     if (!def.pieces.some(p => p.id === piece) || has.includes(piece) === (slot === "bag")) return null;
+    if (slot === "bag" && state.gone.includes(piece)) return null;       // somebody was faster
     secret[who.id] = { name: who.name, user, pieces: slot === "bag" ? [...has, piece] : has.filter(id => id !== piece) };
   }
-  const lit = carriers(secret).length === 1;
-  return lit === state.lit ? { secret } : { secret, state: { ...state, lit, event: next(state, { kind: lit ? "lit" : "dark" }) } };
+  return lay(state, secret);
+}
+
+/** The state that goes with these bags. `gone` is sorted, so that it does not tell what went together. */
+function lay(state, secret) {
+  const lit = state.solved ? state.lit : carriers(secret).length === 1;   // the door is open: it stays as it is
+  const gone = Object.values(secret).flatMap(bag => bag.pieces).sort();
+  const event = lit === state.lit ? state.event : next(state, { kind: lit ? "lit" : "dark" });
+  return { secret, state: { ...state, lit, gone, event } };
 }
 
 /* -------------------------------------------- */

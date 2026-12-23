@@ -41,6 +41,9 @@ export function definePuzzleWindow(board) {
 
     /* ---- for a kind ---- */
 
+    /** How large the board may get, on a big screen. */
+    get mostScale() { return MAX_SCALE; }
+
     /** The GM's row of buttons under the board. */
     get gmBar() { return game.user.isGM; }
 
@@ -130,7 +133,7 @@ export function definePuzzleWindow(board) {
       const room = drawn
         ? { width: content.clientWidth, height: content.clientHeight }
         : { width: window.innerWidth * ROOM - around.width, height: window.innerHeight * ROOM - around.height };
-      const scale = Math.max(MIN_SCALE, Math.min(drawn ? Infinity : MAX_SCALE, room.width / width, room.height / height));
+      const scale = Math.max(MIN_SCALE, Math.min(drawn ? Infinity : this.mostScale, room.width / width, room.height / height));
       const wide = Math.floor(width * scale);
       const high = Math.floor(height * scale);
       root.style.transform = `scale(${scale})`;
