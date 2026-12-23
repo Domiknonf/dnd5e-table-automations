@@ -52,9 +52,23 @@ const CPR_ACTIONS = new Set([...ACTION_KINDS, "generic-actions", "help", "search
   "study", "utilize", "check-cover", "disarm", "extinguish", "fall", "grapple", "hold-breath", "jump", "knock-out", "mount",
   "prone", "shove", "squeeze", "underwater"]);
 
-/** All of a creature's premade general actions, also those "Actions" has nothing for. */
-export function allPremadeActionsOf(actor) {
-  return [...(actor?.items ?? [])].filter(i => i.type === "feat" && premade(i) && CPR_ACTIONS.has(identifierOf(i)));
+/** Where a copy came from still says so when its flags do not. */
+const fromPremadePack = (item) => /chris-premades|gambits-premades/.test(`${item._stats?.compendiumSource ?? ""} ${item.flags?.core?.sourceId ?? ""}`);
+
+/**
+ * Every single general action a creature has beside "Actions": the premade ones, also those
+ * "Actions" has nothing for. And of the actions it does have, any other plain copy: this
+ * module's own single "Dash" from the Medkit, one whose flags are gone (live, 0.29.0: a Dash
+ * stayed). A class's, species' or monster's feature of that name is left alone.
+ */
+export function singleActionsOf(actor) {
+  return [...(actor?.items ?? [])].filter(i => {
+    if (i.type !== "feat") return false;
+    const names = [identifierOf(i), slug(i.name)];
+    if (names.includes(ACTIONS_ITEM)) return false;
+    if ((premade(i) || (fromPremadePack(i) && !i.flags?.[MODULE_ID]?.medkit)) && names.some(n => CPR_ACTIONS.has(n))) return true;
+    return names.some(n => ACTION_KINDS.includes(n)) && (!!i.flags?.[MODULE_ID]?.medkit || !i.system?.type?.value);
+  });
 }
 
 /**

@@ -1,7 +1,7 @@
 _id: taGeneralActions
 name: Actions
 type: feat
-img: icons/skills/movement/figure-running-gray.webp
+img: icons/skills/movement/arrows-up-trio-red.webp
 system:
   description:
     value: <p>The actions every creature can take - Dodge, Disengage, Dash, Stabilize and Hide.</p><p><em>D&amp;D 5e Table Automations carries them out.</em></p>
@@ -338,7 +338,7 @@ flags:
   dnd5e-table-automations:
     medkit: true
     automation: generalActions
-    version: 0.28.0
+    version: 0.29.1
 _stats:
   duplicateSource: null
   coreVersion: '13.351'

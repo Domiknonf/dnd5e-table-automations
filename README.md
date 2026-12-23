@@ -9,7 +9,7 @@ Made to be played together with
 which it requires: what an automation takes away from a creature (a reaction,
 Multiattack) shows up on the HUD's bar.
 
-**Foundry v13–v14** · **dnd5e 5.x–6.x** · requires the HUD **1.24.0+** · MIT · `0.29.0`
+**Foundry v13–v14** · **dnd5e 5.x–6.x** · requires the HUD **1.24.0+** · MIT · `0.29.1`
 
 ## Compatibility
 
@@ -511,8 +511,10 @@ selected: the question for the player characters again).
   **Healer's Kit** on the sheet the player picks: one use of the kit and no check, or the
   check. Using the kit itself does the same (not CPR's kit, which has its own automation).
 
-An *Actions* item from an earlier version is swapped for the current one when the GM logs
-in.
+An *Actions* item from an earlier version is swapped for the current one when a GM logs
+in, by `give()` and `replaceAll()`, or now, with a count:
+`api.generalActions.refresh()`. Single actions left beside an *Actions* item (CPR's, or a
+stray Dash) are shown to the GM once at login, with the same list as `replaceAll()`.
 
 An item named after one of these actions, or *Nimble Escape*, works too - unless it is
 CPR's or Gambit's or brings its own effect, which then does the job. By hand:
