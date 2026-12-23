@@ -4,7 +4,7 @@ import { hide, endHidden, hasVerbal } from "./rogue-cunning-action.mjs";
 import { haloDistance } from "./druid-halo-of-spores.mjs";
 import { targetOfRoll, usesMidi, attackerToken } from "./invisible-attacks.mjs";
 import { untilStartOfNextTurn } from "../lib/next-turn.mjs";
-import { premade, identifierOf, PACK_ID } from "../lib/conflicts.mjs";
+import { premade, identifierOf, premadeActionsOf, giveActions, ACTION_KINDS as KINDS, ACTIONS_ITEM } from "../lib/conflicts.mjs";
 import { esc, header, option, body } from "../lib/choice-dialog.mjs";
 import { linkToCanvas } from "../lib/canvas-pick.mjs";
 import { displayName } from "../lib/actors.mjs";
@@ -25,16 +25,18 @@ import { displayName } from "../lib/actors.mjs";
  *   Stealth it reaches; whether they can be seen at all from there is the GM's call.
  * - Ready: a marker until the start of the next turn.
  *
+ * CPR's or Gambit's single items for these actions are replaced by it (give() and the
+ * GM's Clean up); the compendium has each action as an item of its own too, so CPR's
+ * Medkit can swap a single "Disengage" for ours.
+ *
  * An item simply named after one of the actions (or Nimble Escape) counts too, unless it
  * is a CPR / Gambit's one or brings effects of its own: those do it themselves.
  */
 
 const ID = "generalActions";
-const ITEM = "general-actions";
 const QUERY = `${MODULE_ID}.${ID}`;
 const QUERY_TIMEOUT = 15_000;
 const OFFERED = "generalActionsOffered";
-const KINDS = ["dash", "disengage", "dodge", "hide", "help", "search", "ready"];
 const IMG = {
   help: "icons/skills/social/diplomacy-handshake-yellow.webp",
   ready: "icons/magic/time/hourglass-yellow-green.webp"
@@ -89,7 +91,7 @@ export default {
     /** By hand: `api.generalActions.take(actor, "dash")`. */
     take: (actor, kind) => take(actor?.actor ?? actor, KINDS.includes(kind) ? kind : null, null),
     /**
-     * Gives the Actions item to the selected tokens; with none selected, the question
+     * Gives the Actions item to the selected tokens, in place of CPR's single ones; with none selected, the question
      * for all player characters.
      */
     give: async () => {
@@ -111,7 +113,7 @@ export function kindOf(activity) {
   const item = activity?.item;
   if (item?.type !== "feat") return null;
   const identifier = identifierOf(item);
-  if (identifier === ITEM) return kindIn(activity.name);
+  if (identifier === ACTIONS_ITEM) return kindIn(activity.name);
   const named = KINDS.includes(identifier);
   if (!named && identifier !== "nimble-escape") return null;
   // A premade, or an item with effects of its own (dnd5e 6 may only name their uuid).
@@ -359,49 +361,63 @@ async function answer({ what, uuids, token, total } = {}) {
 /*  5. Handing out the item                      */
 /* -------------------------------------------- */
 
-const hasItem = (actor) => [...(actor?.items ?? [])].some(i => identifierOf(i) === ITEM);
+const hasItem = (actor) => [...(actor?.items ?? [])].some(i => identifierOf(i) === ACTIONS_ITEM);
+
+/** CPR's own setting puts its actions on every token placed: ours would be joined by them again. */
+function cprAddsActions() {
+  if (!game.modules.get("chris-premades")?.active) return false;
+  try { return Number(game.settings.get("chris-premades", "addActions")) > 0; } catch { return false; }
+}
+const CPR_HINT = "CPR adds its own actions to every token placed. Switch that off: Cauldron of Plentiful Resources, Mechanics, \"Add Actions to Tokens\": Disabled.";
 
 /** Once per world (or by hand): which player characters get the item. */
 async function offer(byHand = false) {
-  const without = [...(game.actors ?? [])].filter(a => a.type === "character" && a.hasPlayerOwner && !hasItem(a));
-  if (!without.length) {
+  const open = [...(game.actors ?? [])].filter(a => a.type === "character" && a.hasPlayerOwner
+    && (!hasItem(a) || premadeActionsOf(a).length));
+  if (!open.length) {
     if (byHand) ui.notifications.info("Every player character has the Actions item already.");
     return;
   }
+  const replaces = (actor) => {
+    const names = premadeActionsOf(actor).map(i => i.name);
+    return names.length ? `Replaces the premade ${esc(names.join(", "))}.` : "";
+  };
   const picked = await foundry.applications.api.DialogV2.wait({
     window: { title: "Table Automations: Actions", icon: "fa-solid fa-person-running" },
     position: { width: 440 },
     content: body(
       header({ img: "icons/skills/movement/figure-running-gray.webp", title: "Give the Actions item to these characters?",
         sub: "One slot on the bar for Dash, Disengage, Dodge, Hide, Help, Search and Ready" }),
-      without.map(a => option({ name: `give-${a.id}`, checked: true, img: a.img, title: esc(a.name) }))),
+      open.map(a => option({ name: `give-${a.id}`, checked: true, img: a.img, title: esc(a.name), effect: replaces(a) })),
+      cprAddsActions() ? esc(CPR_HINT) : ""),
     rejectClose: false,
     buttons: [
       { action: "ok", label: "Give", icon: "fa-solid fa-check", default: true,
-        callback: (event, button) => without.filter(a => button.form?.elements?.[`give-${a.id}`]?.checked).map(a => a.id) },
+        callback: (event, button) => open.filter(a => button.form?.elements?.[`give-${a.id}`]?.checked).map(a => a.id) },
       { action: "cancel", label: "No, thanks", icon: "fa-solid fa-xmark", callback: () => [] }
     ]
   });
   // Closed without an answer: asked again next time.
   if (!Array.isArray(picked)) return;
-  if (picked.length) await give(without.filter(a => picked.includes(a.id)));
+  if (picked.length) await give(open.filter(a => picked.includes(a.id)));
   await game.settings.set(MODULE_ID, OFFERED, true);
 }
 
+/** The item for each of them, in place of CPR's or Gambit's single ones. */
 async function give(actors) {
-  const pack = game.packs?.get(PACK_ID);
-  const entry = pack && [...await pack.getIndex({ fields: ["system.identifier"] })].find(e => e.system?.identifier === ITEM);
-  const source = entry && await pack.getDocument(entry._id);
-  if (!source) return ui.notifications.error("The Actions item is missing from the Table Automations compendium.");
-  let given = 0;
+  let given = 0, removed = 0;
   for (const actor of new Set(actors)) {
-    if (hasItem(actor)) continue;
-    const data = source.toObject();
-    delete data._id;
-    data._stats = { ...data._stats, compendiumSource: source.uuid };
-    await actor.createEmbeddedDocuments("Item", [data]);
-    given++;
+    try {
+      const done = await giveActions(actor);
+      given += done.given ? 1 : 0;
+      removed += done.removed;
+    } catch (err) {
+      console.error(`${MODULE_ID} | Actions for ${actor.name} failed`, err);
+      ui.notifications.error(`${actor.name}: ${err.message}`);
+    }
   }
-  ui.notifications.info(`Actions item given to ${given} ${given === 1 ? "creature" : "creatures"}.`);
+  ui.notifications.info(`Actions item given to ${given} ${given === 1 ? "creature" : "creatures"}`
+    + `${removed ? `, ${removed} premade ${removed === 1 ? "action" : "actions"} removed` : ""}.`);
+  if (removed && cprAddsActions()) ui.notifications.warn(CPR_HINT, { permanent: true });
   return given;
 }

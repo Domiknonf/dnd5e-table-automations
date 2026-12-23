@@ -2369,10 +2369,10 @@ await test("General actions: Search asks the GM about the hidden enemies it reac
 
   const made = [];
   const pc = (id, items = []) => ({ id, name: id, type: "character", hasPlayerOwner: true, items,
-    async createEmbeddedDocuments(type, list) { made.push([id, list[0].name, list[0]._id]); } });
+    async createEmbeddedDocuments(type, list) { made.push([id, list[0].name, list[0]._id]); return list; } });
   game.actors = [pc("a"), pc("b", [{ identifier: "general-actions" }]), pc("c")];
   game.packs = { get: () => ({
-    getIndex: async () => [{ _id: "x", system: { identifier: "general-actions" } }],
+    getIndex: async () => [{ _id: "x", type: "feat", system: { identifier: "general-actions" } }],
     getDocument: async () => ({ uuid: "Compendium.x", toObject: () => ({ _id: "x", name: "Actions" }) })
   }) };
   const { default: automation } = await import(pathToFileURL(path.resolve("scripts/automations/general-actions.mjs")).href);
@@ -2380,6 +2380,30 @@ await test("General actions: Search asks the GM about the hidden enemies it reac
   dialogAnswer = ["a"];
   await automation.api.give();
   assert.deepEqual(made, [["a", "Actions", undefined]], "only who was ticked and has none");
+
+  // CPR's single items go, its own and hand-made ones stay; Clean up offers the same.
+  const cpr = { "chris-premades": { info: {} } };
+  const list = [
+    { id: "i1", type: "feat", name: "Disengage", flags: cpr }, { id: "i2", type: "feat", name: "Dash", flags: cpr },
+    { id: "i3", type: "feat", name: "Hide", flags: { [MODULE_ID]: { medkit: true }, ...cpr } },
+    { id: "i4", type: "feat", name: "Generic Actions", flags: cpr }, { id: "i5", type: "spell", name: "Help", flags: cpr }
+  ].map(i => ({ system: {}, identifier: i.name.toLowerCase().replace(" ", "-"), ...i }));
+  const order = [];
+  const balasar = { ...pc("d", list), effects: [], system: {},
+    async createEmbeddedDocuments(type, data) { order.push("give"); list.push({ id: "new", type: "feat", system: {}, identifier: "general-actions", name: "Actions", flags: {} }); return data; },
+    async deleteEmbeddedDocuments(type, ids) { order.push(...ids); for (const id of ids) list.splice(list.findIndex(i => i.id === id), 1); } };
+  const { findLeftovers } = await import(pathToFileURL(path.resolve("scripts/automations/character-cleanup.mjs")).href);
+  const rows = findLeftovers(balasar).filter(f => f.kind === "Premade action");
+  assert.deepEqual(rows.map(f => [f.name, f.checked]), [["Disengage", true], ["Dash", true], ["Generic Actions", false]]);
+  await rows[0].apply();
+  assert.deepEqual(order, ["give", "i1"], "ours first, then CPR's goes");
+  game.actors = [balasar];
+  dialogs.length = 0;
+  dialogAnswer = ["d"];
+  await automation.api.give();
+  assert.match(dialogs[0].content, /Replaces the premade Dash\./);
+  assert.deepEqual(order, ["give", "i1", "i2"], "has the item already: only the rest of CPR's goes");
+  assert.deepEqual(list.map(i => i.name), ["Hide", "Generic Actions", "Help", "Actions"]);
   assert.equal(game.settings.get(MODULE_ID, "generalActionsOffered"), true);
   dialogAnswer = null;
   delete game.actors; delete game.packs;

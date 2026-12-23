@@ -9,7 +9,7 @@ Made to be played together with
 which it requires: what an automation takes away from a creature (a reaction,
 Multiattack) shows up on the HUD's bar.
 
-**Foundry v13–v14** · **dnd5e 5.x–6.x** · requires the HUD **1.24.0+** · MIT · `0.27.0`
+**Foundry v13–v14** · **dnd5e 5.x–6.x** · requires the HUD **1.24.0+** · MIT · `0.27.1`
 
 ## Compatibility
 
@@ -517,6 +517,14 @@ An item named after one of these actions, or *Nimble Escape*, works too - unless
 CPR's or Gambit's or brings its own effect, which then does the job. By hand:
 `api.generalActions.take(actor, "dash")`.
 
+**Instead of CPR's actions.** CPR has its own Dash, Disengage and so on, and puts them on
+tokens. Giving the *Actions* item (the question at login, or `give()`) removes those
+single items; the GM's *Clean up* lists them as well, and CPR's all-in-one *Generic
+Actions*, which is not ticked because it holds more than ours. So that CPR does not add
+them again: *Cauldron of Plentiful Resources → Mechanics → Add Actions to Tokens →
+Disabled*. To keep single items, swap each in the Medkit: the compendium has every action
+on its own too.
+
 Works with Midi QoL and without: without it, Advantage and Disadvantage go into dnd5e's
 own attack roll, against the targeted creature.
 
@@ -748,7 +756,7 @@ automations are built on: *Monk's Focus*, *Uncanny Metabolism*, *Stunning Strike
 *Empowered Strikes* and *Action Surge*, plus *Hand of Harm* and *Physician's Touch*
 (Warrior of Mercy, in this module's own words), for warlocks *Eldritch Blast* (one
 beam per cast) with *Agonizing Blast* and *Repelling Blast*, *Scorching Ray* (one ray
-per cast) and *Mirror Image* (its duplicates rolled on each hit), for everyone *Actions*, for rogues *Cunning
+per cast) and *Mirror Image* (its duplicates rolled on each hit), for everyone *Actions* (and each action as a single item), for rogues *Cunning
 Action* (one activity each for Hide, Dash and Disengage), and for Circle of Spores druids *Halo of Spores* (a save, not an attack; in this
 module's own words) (plain invocations; dnd5e
 6's own use enchantments that dnd5e 5 cannot read).
