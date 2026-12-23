@@ -69,7 +69,7 @@ system:
         spent: 0
         recovery: []
         max: ''
-      sort: 100000
+      sort: 300000
       img: icons/skills/movement/figure-running-gray.webp
       roll:
         name: ''
@@ -93,7 +93,7 @@ flags:
   dnd5e-table-automations:
     medkit: true
     automation: generalActions
-    version: 0.27.1
+    version: 0.28.0
 _stats:
   duplicateSource: null
   coreVersion: '13.351'
@@ -103,7 +103,7 @@ _stats:
   modifiedTime: 1797500000000
   lastModifiedBy: dnd5ebuilder0000
   exportSource: null
-sort: 3110000
+sort: 3112000
 ownership:
   default: 0
 _key: '!items!taActionDash0000'

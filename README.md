@@ -9,7 +9,7 @@ Made to be played together with
 which it requires: what an automation takes away from a creature (a reaction,
 Multiattack) shows up on the HUD's bar.
 
-**Foundry v13–v14** · **dnd5e 5.x–6.x** · requires the HUD **1.24.0+** · MIT · `0.27.1`
+**Foundry v13–v14** · **dnd5e 5.x–6.x** · requires the HUD **1.24.0+** · MIT · `0.28.0`
 
 ## Compatibility
 
@@ -489,11 +489,11 @@ or asks which, when the item has only one.
 - Found by the identifier `cunning-action` or an item named *Cunning Action*. By hand:
   `api.rogueCunningAction.hide(actor)`.
 
-### Actions for everyone: Dash, Disengage, Dodge, Hide, Help, Search, Ready
+### Actions for everyone: Dodge, Disengage, Dash, Stabilize, Hide
 
 dnd5e has no item for the actions every creature can take, so nothing on the sheet or the
 HUD's bar could take them. The compendium has one: **Actions**, a single slot with a
-choice of seven. The GM is asked once, at login, which player characters get it. Later,
+choice of five. The GM is asked once, at login, which player characters get it. Later,
 or for monsters: select tokens and run
 `game.modules.get("dnd5e-table-automations").api.generalActions.give()` (nothing
 selected: the question for the player characters again).
@@ -505,13 +505,13 @@ selected: the question for the player characters again).
 - **Dodge**: attacks against the creature have Disadvantage, its Dexterity saves
   Advantage, until the start of its next turn.
 - **Hide**: as under Cunning Action - Stealth against DC 15, *Hidden (Stealth N)* on a success.
-- **Help** (attack): needs an enemy within 5 feet, the targeted one or the one next to the
-  helper. The next attack roll of an ally against it has Advantage and uses the Help up;
-  otherwise it ends at the start of the helper's next turn. The marker is on the helper.
-  Help with an ability check is not automated: roll that check with Advantage.
-- **Search**: rolls Perception. If it reaches the Stealth of a hidden enemy, the GM is
-  asked whether that one is found. The player is told nothing.
-- **Ready**: a marker, and a note on the HUD, until the start of the next turn.
+- **Stabilize**: for the targeted creature at 0 HP, or the one within 5 feet: Medicine
+  against DC 10. On a success its death saves are cleared and it is *Stable* until it
+  regains hit points or fails a death save again. Needs a GM online. A Healer's Kit (no
+  check) is not covered.
+
+An *Actions* item from an earlier version is swapped for the current one when the GM logs
+in.
 
 An item named after one of these actions, or *Nimble Escape*, works too - unless it is
 CPR's or Gambit's or brings its own effect, which then does the job. By hand:

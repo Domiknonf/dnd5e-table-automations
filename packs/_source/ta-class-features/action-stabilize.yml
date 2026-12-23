@@ -1,10 +1,10 @@
-_id: taActionReady000
-name: Ready
+_id: taActionStabiliz
+name: Stabilize
 type: feat
-img: icons/magic/time/hourglass-yellow-green.webp
+img: icons/magic/life/crosses-trio-red.webp
 system:
   description:
-    value: "<p>Choose a trigger and what you do when it happens. Until the start of your next turn you can do it with your Reaction.</p>"
+    value: "<p>Wisdom (Medicine) check against DC 10 for a creature at 0 Hit Points within 5 feet of you. Success: it is Stable.</p>"
     chat: ''
   source:
     custom: ''
@@ -25,10 +25,10 @@ system:
   properties: []
   requirements: ''
   activities:
-    taActReady000001:
+    taActStabilize01:
       type: utility
-      name: Ready
-      _id: taActReady000001
+      name: Stabilize
+      _id: taActStabilize01
       activation:
         type: action
         value: null
@@ -41,7 +41,7 @@ system:
         targets: []
       description:
         chatFlavor: ''
-        value: "<p>Choose a trigger and what you do when it happens. Until the start of your next turn you can do it with your Reaction.</p>"
+        value: "<p>Wisdom (Medicine) check against DC 10 for a creature at 0 Hit Points within 5 feet of you. Success: it is Stable.</p>"
       duration:
         units: inst
         concentration: false
@@ -50,7 +50,8 @@ system:
       effects: []
       range:
         override: false
-        units: self
+        units: ft
+        value: '5'
         special: ''
       target:
         template:
@@ -60,8 +61,8 @@ system:
           stationary: false
         affects:
           choice: false
-          count: ''
-          type: self
+          count: '1'
+          type: creature
           special: ''
         override: false
         prompt: false
@@ -69,8 +70,8 @@ system:
         spent: 0
         recovery: []
         max: ''
-      sort: 700000
-      img: icons/magic/time/hourglass-yellow-green.webp
+      sort: 400000
+      img: icons/magic/life/crosses-trio-red.webp
       roll:
         name: ''
         formula: ''
@@ -87,13 +88,13 @@ system:
       behaviors: []
       flags: {}
   enchant: {}
-  identifier: ready
+  identifier: stabilize
 effects: []
 flags:
   dnd5e-table-automations:
     medkit: true
     automation: generalActions
-    version: 0.27.1
+    version: 0.28.0
 _stats:
   duplicateSource: null
   coreVersion: '13.351'
@@ -103,8 +104,8 @@ _stats:
   modifiedTime: 1797500000000
   lastModifiedBy: dnd5ebuilder0000
   exportSource: null
-sort: 3116000
+sort: 3113000
 ownership:
   default: 0
-_key: '!items!taActionReady000'
+_key: '!items!taActionStabiliz'
 folder: null

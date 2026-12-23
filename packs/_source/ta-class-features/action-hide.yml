@@ -1,7 +1,7 @@
 _id: taActionHide0000
 name: Hide
 type: feat
-img: icons/magic/perception/silhouette-stealth-shadow.webp
+img: icons/containers/barrels/barrel-open-brown-red.webp
 system:
   description:
     value: "<p>Dexterity (Stealth) check against DC 15 while Heavily Obscured or behind Three-Quarters or Total Cover, out of every enemy's line of sight. Success: you have the Invisible condition.</p>"
@@ -69,8 +69,8 @@ system:
         spent: 0
         recovery: []
         max: ''
-      sort: 400000
-      img: icons/magic/perception/silhouette-stealth-shadow.webp
+      sort: 500000
+      img: icons/containers/barrels/barrel-open-brown-red.webp
       roll:
         name: ''
         formula: ''
@@ -93,7 +93,7 @@ flags:
   dnd5e-table-automations:
     medkit: true
     automation: generalActions
-    version: 0.27.1
+    version: 0.28.0
 _stats:
   duplicateSource: null
   coreVersion: '13.351'
@@ -103,7 +103,7 @@ _stats:
   modifiedTime: 1797500000000
   lastModifiedBy: dnd5ebuilder0000
   exportSource: null
-sort: 3113000
+sort: 3114000
 ownership:
   default: 0
 _key: '!items!taActionHide0000'

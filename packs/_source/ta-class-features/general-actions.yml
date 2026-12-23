@@ -4,7 +4,7 @@ type: feat
 img: icons/skills/movement/figure-running-gray.webp
 system:
   description:
-    value: <p>The actions every creature can take - Dash, Disengage, Dodge, Hide, Help, Search and Ready.</p><p><em>D&amp;D 5e Table Automations carries them out.</em></p>
+    value: <p>The actions every creature can take - Dodge, Disengage, Dash, Stabilize and Hide.</p><p><em>D&amp;D 5e Table Automations carries them out.</em></p>
     chat: ''
   source:
     custom: ''
@@ -25,10 +25,10 @@ system:
   properties: []
   requirements: ''
   activities:
-    taActDash0000001:
+    taActDodge000001:
       type: utility
-      name: Dash
-      _id: taActDash0000001
+      name: Dodge
+      _id: taActDodge000001
       activation:
         type: action
         value: null
@@ -41,7 +41,7 @@ system:
         targets: []
       description:
         chatFlavor: ''
-        value: "<p>Extra movement equal to your Speed this turn.</p>"
+        value: "<p>Until the start of your next turn, attack rolls against you have Disadvantage and you make Dexterity saving throws with Advantage.</p>"
       duration:
         units: inst
         concentration: false
@@ -70,7 +70,7 @@ system:
         recovery: []
         max: ''
       sort: 100000
-      img: icons/skills/movement/figure-running-gray.webp
+      img: icons/skills/melee/shield-block-gray-orange.webp
       roll:
         name: ''
         formula: ''
@@ -131,7 +131,7 @@ system:
         recovery: []
         max: ''
       sort: 200000
-      img: icons/skills/movement/feet-winged-boots-brown.webp
+      img: icons/skills/movement/feet-spurred-boots-brown.webp
       roll:
         name: ''
         formula: ''
@@ -147,10 +147,10 @@ system:
         requireMagic: false
       behaviors: []
       flags: {}
-    taActDodge000001:
+    taActDash0000001:
       type: utility
-      name: Dodge
-      _id: taActDodge000001
+      name: Dash
+      _id: taActDash0000001
       activation:
         type: action
         value: null
@@ -163,7 +163,7 @@ system:
         targets: []
       description:
         chatFlavor: ''
-        value: "<p>Until the start of your next turn, attack rolls against you have Disadvantage and you make Dexterity saving throws with Advantage.</p>"
+        value: "<p>Extra movement equal to your Speed this turn.</p>"
       duration:
         units: inst
         concentration: false
@@ -192,7 +192,69 @@ system:
         recovery: []
         max: ''
       sort: 300000
-      img: systems/dnd5e/icons/svg/statuses/dodging.svg
+      img: icons/skills/movement/figure-running-gray.webp
+      roll:
+        name: ''
+        formula: ''
+        prompt: false
+        visible: false
+      visibility:
+        level:
+          min: null
+          max: null
+        identifier: ''
+        requireAttunement: false
+        requireIdentification: false
+        requireMagic: false
+      behaviors: []
+      flags: {}
+    taActStabilize01:
+      type: utility
+      name: Stabilize
+      _id: taActStabilize01
+      activation:
+        type: action
+        value: null
+        override: false
+        condition: ''
+      consumption:
+        scaling:
+          allowed: false
+        spellSlot: true
+        targets: []
+      description:
+        chatFlavor: ''
+        value: "<p>Wisdom (Medicine) check against DC 10 for a creature at 0 Hit Points within 5 feet of you. Success: it is Stable.</p>"
+      duration:
+        units: inst
+        concentration: false
+        override: false
+        expiry: null
+      effects: []
+      range:
+        override: false
+        units: ft
+        value: '5'
+        special: ''
+      target:
+        template:
+          contiguous: false
+          units: ft
+          type: ''
+          stationary: false
+        affects:
+          choice: false
+          count: '1'
+          type: creature
+          special: ''
+        override: false
+        prompt: false
+      uses:
+        spent: 0
+        recovery: []
+        max: ''
+      sort: 400000
+      img: icons/magic/life/crosses-trio-red.webp
       roll:
         name: ''
         formula: ''
@@ -252,192 +314,8 @@ system:
         spent: 0
         recovery: []
         max: ''
-      sort: 400000
-      img: icons/magic/perception/silhouette-stealth-shadow.webp
-      roll:
-        name: ''
-        formula: ''
-        prompt: false
-        visible: false
-      visibility:
-        level:
-          min: null
-          max: null
-        identifier: ''
-        requireAttunement: false
-        requireIdentification: false
-        requireMagic: false
-      behaviors: []
-      flags: {}
-    taActHelp0000001:
-      type: utility
-      name: Help
-      _id: taActHelp0000001
-      activation:
-        type: action
-        value: null
-        override: false
-        condition: ''
-      consumption:
-        scaling:
-          allowed: false
-        spellSlot: true
-        targets: []
-      description:
-        chatFlavor: ''
-        value: "<p>Distract an enemy within 5 feet of you: the next attack roll by one of your allies against it has Advantage, until the start of your next turn.</p>"
-      duration:
-        units: inst
-        concentration: false
-        override: false
-        expiry: null
-      effects: []
-      range:
-        override: false
-        units: ft
-        value: '5'
-        special: ''
-      target:
-        template:
-          contiguous: false
-          units: ft
-          type: ''
-          stationary: false
-        affects:
-          choice: false
-          count: '1'
-          type: enemy
-          special: ''
-        override: false
-        prompt: false
-      uses:
-        spent: 0
-        recovery: []
-        max: ''
       sort: 500000
-      img: icons/skills/social/diplomacy-handshake-yellow.webp
-      roll:
-        name: ''
-        formula: ''
-        prompt: false
-        visible: false
-      visibility:
-        level:
-          min: null
-          max: null
-        identifier: ''
-        requireAttunement: false
-        requireIdentification: false
-        requireMagic: false
-      behaviors: []
-      flags: {}
-    taActSearch00001:
-      type: utility
-      name: Search
-      _id: taActSearch00001
-      activation:
-        type: action
-        value: null
-        override: false
-        condition: ''
-      consumption:
-        scaling:
-          allowed: false
-        spellSlot: true
-        targets: []
-      description:
-        chatFlavor: ''
-        value: "<p>Wisdom (Perception) check to find a hidden creature.</p>"
-      duration:
-        units: inst
-        concentration: false
-        override: false
-        expiry: null
-      effects: []
-      range:
-        override: false
-        units: self
-        special: ''
-      target:
-        template:
-          contiguous: false
-          units: ft
-          type: ''
-          stationary: false
-        affects:
-          choice: false
-          count: ''
-          type: self
-          special: ''
-        override: false
-        prompt: false
-      uses:
-        spent: 0
-        recovery: []
-        max: ''
-      sort: 600000
-      img: icons/tools/scribal/magnifying-glass.webp
-      roll:
-        name: ''
-        formula: ''
-        prompt: false
-        visible: false
-      visibility:
-        level:
-          min: null
-          max: null
-        identifier: ''
-        requireAttunement: false
-        requireIdentification: false
-        requireMagic: false
-      behaviors: []
-      flags: {}
-    taActReady000001:
-      type: utility
-      name: Ready
-      _id: taActReady000001
-      activation:
-        type: action
-        value: null
-        override: false
-        condition: ''
-      consumption:
-        scaling:
-          allowed: false
-        spellSlot: true
-        targets: []
-      description:
-        chatFlavor: ''
-        value: "<p>Choose a trigger and what you do when it happens. Until the start of your next turn you can do it with your Reaction.</p>"
-      duration:
-        units: inst
-        concentration: false
-        override: false
-        expiry: null
-      effects: []
-      range:
-        override: false
-        units: self
-        special: ''
-      target:
-        template:
-          contiguous: false
-          units: ft
-          type: ''
-          stationary: false
-        affects:
-          choice: false
-          count: ''
-          type: self
-          special: ''
-        override: false
-        prompt: false
-      uses:
-        spent: 0
-        recovery: []
-        max: ''
-      sort: 700000
-      img: icons/magic/time/hourglass-yellow-green.webp
+      img: icons/containers/barrels/barrel-open-brown-red.webp
       roll:
         name: ''
         formula: ''
@@ -460,7 +338,7 @@ flags:
   dnd5e-table-automations:
     medkit: true
     automation: generalActions
-    version: 0.27.0
+    version: 0.28.0
 _stats:
   duplicateSource: null
   coreVersion: '13.351'

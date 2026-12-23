@@ -1,7 +1,7 @@
 _id: taActionDisengag
 name: Disengage
 type: feat
-img: icons/skills/movement/feet-winged-boots-brown.webp
+img: icons/skills/movement/feet-spurred-boots-brown.webp
 system:
   description:
     value: "<p>Your movement doesn't provoke Opportunity Attacks for the rest of the turn.</p>"
@@ -70,7 +70,7 @@ system:
         recovery: []
         max: ''
       sort: 200000
-      img: icons/skills/movement/feet-winged-boots-brown.webp
+      img: icons/skills/movement/feet-spurred-boots-brown.webp
       roll:
         name: ''
         formula: ''
@@ -93,7 +93,7 @@ flags:
   dnd5e-table-automations:
     medkit: true
     automation: generalActions
-    version: 0.27.1
+    version: 0.28.0
 _stats:
   duplicateSource: null
   coreVersion: '13.351'

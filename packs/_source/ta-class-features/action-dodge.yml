@@ -1,7 +1,7 @@
 _id: taActionDodge000
 name: Dodge
 type: feat
-img: systems/dnd5e/icons/svg/statuses/dodging.svg
+img: icons/skills/melee/shield-block-gray-orange.webp
 system:
   description:
     value: "<p>Until the start of your next turn, attack rolls against you have Disadvantage and you make Dexterity saving throws with Advantage.</p>"
@@ -69,8 +69,8 @@ system:
         spent: 0
         recovery: []
         max: ''
-      sort: 300000
-      img: systems/dnd5e/icons/svg/statuses/dodging.svg
+      sort: 100000
+      img: icons/skills/melee/shield-block-gray-orange.webp
       roll:
         name: ''
         formula: ''
@@ -93,7 +93,7 @@ flags:
   dnd5e-table-automations:
     medkit: true
     automation: generalActions
-    version: 0.27.1
+    version: 0.28.0
 _stats:
   duplicateSource: null
   coreVersion: '13.351'
@@ -103,7 +103,7 @@ _stats:
   modifiedTime: 1797500000000
   lastModifiedBy: dnd5ebuilder0000
   exportSource: null
-sort: 3112000
+sort: 3110000
 ownership:
   default: 0
 _key: '!items!taActionDodge000'
