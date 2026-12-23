@@ -1,6 +1,6 @@
 import { MODULE_ID } from "../const.mjs";
 import { automationIds } from "../registry.mjs";
-import { conflictsOf, premade, premadeSource, replaceItem } from "../lib/conflicts.mjs";
+import { conflictsOf, premade, premadeSource, replaceItem, premadeActionsOf, giveActions, identifierOf } from "../lib/conflicts.mjs";
 
 /**
  * Character cleanup: find what is left over or clashing on a character, show it, and
@@ -13,6 +13,9 @@ import { conflictsOf, premade, premadeSource, replaceItem } from "../lib/conflic
  *   one without the activity the automation fires (Plutonium's Halo of Spores, an
  *   attack). Offered for replacement by this module's compendium version - Wild Shape
  *   and Wild Companion by dnd5e's own. Not ticked by default.
+ * - Premade actions: CPR's or Gambit's own Dash, Disengage, Dodge... - replaced by the one
+ *   "Actions" item (general-actions.mjs). CPR's "Generic Actions", which holds more than
+ *   ours, is listed but not ticked.
  * - Duplicates: two features (feat) with the same identifier. The one kept is this
  *   module's compendium version, else the 2024 one, else the first on the sheet.
  *   Two copies of one spell for the same class and the same way of casting (Command
@@ -110,6 +113,24 @@ export function findLeftovers(actor) {
       id: `clash-${item.id}`, kind: conflict.kind, action: "Replace", name: item.name, img: item.img, checked: false,
       reason: `${conflict.reason} Ticked: replaced by ${by}.`,
       apply: () => replaceItem(actor, item, conflict.from, conflict.identifier)
+    });
+  }
+
+  // CPR's / Gambit's own actions, which the Actions item takes over.
+  for (const item of premadeActionsOf(actor)) {
+    flagged.add(item.id);
+    found.push({
+      id: `action-${item.id}`, kind: "Premade action", action: "Replace", name: item.name, img: item.img, checked: true,
+      reason: `${premadeSource(item)}'s own version. Ticked: taken over by the one "Actions" item of Table Automations.`,
+      apply: () => giveActions(actor, [item])
+    });
+  }
+  for (const item of feats.filter(i => premade(i) && identifierOf(i) === "generic-actions")) {
+    flagged.add(item.id);
+    found.push({
+      id: `action-${item.id}`, kind: "Premade action", action: "Replace", name: item.name, img: item.img, checked: false,
+      reason: `${premadeSource(item)}'s own actions in one item. It also has some the "Actions" item of Table Automations lacks. Ticked: replaced by that one.`,
+      apply: () => giveActions(actor, [item])
     });
   }
 

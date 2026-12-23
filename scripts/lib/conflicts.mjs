@@ -38,6 +38,37 @@ export function premadeSource(item) {
   return "";
 }
 
+/** The actions this module's "Actions" item takes (general-actions.mjs). */
+export const ACTION_KINDS = ["dash", "disengage", "dodge", "hide", "help", "search", "ready"];
+export const ACTIONS_ITEM = "general-actions";
+
+/** CPR's or Gambit's own item for one of these actions ("Disengage"), which "Actions" replaces. */
+export function premadeActionsOf(actor) {
+  return [...(actor?.items ?? [])].filter(i => i.type === "feat" && premade(i) && ACTION_KINDS.includes(identifierOf(i)));
+}
+
+/**
+ * Puts the Actions item on a creature (unless it has one) and takes those single items
+ * away - in that order, so a missing compendium costs nobody their actions. Returns
+ * `{given, removed}`.
+ */
+export async function giveActions(actor, remove = premadeActionsOf(actor)) {
+  const has = [...(actor.items ?? [])].some(i => identifierOf(i) === ACTIONS_ITEM);
+  if (!has) {
+    const source = await replacementFor({ type: "feat" }, "ta", ACTIONS_ITEM);
+    if (!source) throw new Error("The Actions item is missing from the Table Automations compendium.");
+    const data = source.toObject();
+    delete data._id;
+    data._stats = { ...data._stats, compendiumSource: source.uuid };
+    const [created] = await actor.createEmbeddedDocuments("Item", [data]);
+    if (!created) throw new Error(`Could not create the Actions item on ${actor.name}.`);
+  }
+  // Ticked one by one in Clean up, or gone meanwhile: only what is still there.
+  const ids = remove.map(i => i.id).filter(id => actor.items.has?.(id) ?? true);
+  if (ids.length) await actor.deleteEmbeddedDocuments("Item", ids);
+  return { given: !has, removed: ids.length };
+}
+
 const BEAMS = "fires every beam from one cast by itself; this module's beam count would add more on top.";
 const ON_HIT = "asks on a hit by itself; this module's monk on-hit dialog asks as well.";
 
