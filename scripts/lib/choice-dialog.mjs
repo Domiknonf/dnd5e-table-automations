@@ -40,6 +40,7 @@ const CSS = `
 .ta-choice .ta-opt.sub .ta-effect { grid-column: 1 / 3; }
 .ta-choice .ta-opt.off, .ta-choice .ta-opt:has(input:disabled) { opacity: .45; cursor: not-allowed; }
 .ta-choice .ta-opt .ta-why { grid-column: 2 / 4; font-size: .8em; font-style: italic; }
+.ta-choice .ta-scroll { display: flex; flex-direction: column; gap: 8px; max-height: 50vh; overflow-y: auto; padding-right: 4px; }
 .ta-choice .ta-hint { font-size: .85em; opacity: .75; }
 .ta-choice .ta-roll-line { line-height: 1.4; }
 .ta-choice .ta-verdict { font-size: 1.5em; font-weight: 700; text-align: center; margin: 4px 0 0; }

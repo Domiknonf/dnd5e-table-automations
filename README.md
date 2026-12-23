@@ -9,7 +9,7 @@ Made to be played together with
 which it requires: what an automation takes away from a creature (a reaction,
 Multiattack) shows up on the HUD's bar.
 
-**Foundry v13–v14** · **dnd5e 5.x–6.x** · requires the HUD **1.24.0+** · MIT · `0.28.0`
+**Foundry v13–v14** · **dnd5e 5.x–6.x** · requires the HUD **1.24.0+** · MIT · `0.29.0`
 
 ## Compatibility
 
@@ -507,8 +507,9 @@ selected: the question for the player characters again).
 - **Hide**: as under Cunning Action - Stealth against DC 15, *Hidden (Stealth N)* on a success.
 - **Stabilize**: for the targeted creature at 0 HP, or the one within 5 feet: Medicine
   against DC 10. On a success its death saves are cleared and it is *Stable* until it
-  regains hit points or fails a death save again. Needs a GM online. A Healer's Kit (no
-  check) is not covered.
+  regains hit points or fails a death save again. Needs a GM online. With a
+  **Healer's Kit** on the sheet the player picks: one use of the kit and no check, or the
+  check. Using the kit itself does the same (not CPR's kit, which has its own automation).
 
 An *Actions* item from an earlier version is swapped for the current one when the GM logs
 in.
@@ -522,7 +523,15 @@ tokens. Giving the *Actions* item (the question at login, or `give()`) removes t
 single items; the GM's *Clean up* lists them as well, and CPR's all-in-one *Generic
 Actions*, which is not ticked because it holds more than ours. So that CPR does not add
 them again: *Cauldron of Plentiful Resources → Mechanics → Add Actions to Tokens →
-Disabled*. To keep single items, swap each in the Medkit: the compendium has every action
+Disabled*. For the whole world at once, as a macro:
+
+```js
+game.modules.get("dnd5e-table-automations").api.generalActions.replaceAll();
+```
+
+It lists every actor, and every unlinked token on any scene, that carries CPR's general
+actions - all of them, Help, Grapple, Jump and the like included - with what would go, and
+replaces them with *Actions* where ticked. To keep single items, swap each in the Medkit: the compendium has every action
 on its own too.
 
 Works with Midi QoL and without: without it, Advantage and Disadvantage go into dnd5e's
