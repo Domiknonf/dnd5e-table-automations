@@ -799,6 +799,27 @@ only what you tick:
 
 By hand: `game.modules.get("dnd5e-table-automations").api.characterCleanup.open(actor)`.
 
+## Use Table Automations items (GM)
+
+Swaps the items on player characters for this module's versions, all in one step. The list
+shows every item the module has a version of, by character, ticked:
+
+- **By itself** when the GM logs in and there is something on it that was not asked about yet
+  (after an update with new items, for example). *Not now* is an answer; closing the window is not.
+- **For all player characters**: *Configure Settings → D&D 5e Table Automations → Show the list*.
+- **For one character**: *Use Table Automations items* in the menu of its sheet's header.
+- As a macro: `game.modules.get("dnd5e-table-automations").api.ownItems.open();`
+
+The item keeps its place, picture, text, uses spent, preparation and class link; it is rewritten
+in place, so whatever refers to it still finds it. An item of the 2014 rules gets the new text.
+Not on the list: *Wild Shape* (stays dnd5e's own), the single actions (see *Actions*), and
+*Monk's Focus*, *Uncanny Metabolism*, *Action Surge* and *Empowered Strikes* that carry no
+premade automation, because this module's are the same. A spell with uses of its own (from a
+feat) is listed, not ticked: the swap would lose them.
+
+The Medkit does not do this: *Update* there keeps each item with the source it already has. The
+priority under *Additional Compendiums* (the lower number wins) only counts for items without one.
+
 ## In CPR's Medkit
 
 The module brings a compendium, **Table Automations: Features & Spells** (pack

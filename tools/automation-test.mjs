@@ -2987,4 +2987,104 @@ await test("Medkit: our items count as applied, dnd5e's Wild Shape and Wild Comp
   game.modules = savedModules; game.user = savedUser; game.actors = savedActors;
 });
 
+await test("Own items: everything with a version of ours is listed and rewritten in place, nothing else", async () => {
+  const { ownVersions, swapsFor, swapItem, swappedData } = await import(pathToFileURL(path.resolve("scripts/lib/own-items.mjs")).href);
+  const { default: automation } = await import(pathToFileURL(path.resolve("scripts/automations/own-items.mjs")).href);
+  const docs = new Map();
+  const add = (identifier, name, type = "feat", rules = "2024") => docs.set(identifier, { _id: `p-${identifier}`, name, type, img: "ours.webp",
+    system: { identifier, source: { rules }, description: { value: "ours" }, uses: { spent: 0, max: "" }, activities: { one: { type: "utility" } } },
+    effects: [{ _id: "e1", name: "own effect" }], flags: { [MODULE_ID]: { medkit: true }, cat: { automation: { version: "1" } } } });
+  add("hex", "Hex", "spell"); add("great-old-one-hex", "Hex (Powerful)", "spell"); add("agonizing-blast", "Agonizing Blast"); add("monks-focus", "Monk's Focus");
+  add("deflect-attacks", "Deflect Attacks"); add("symbiotic-entity", "Symbiotic Entity", "feat", "2014"); add("dash", "Dash"); add("invisibility", "Invisibility", "spell");
+  game.packs = new Map([[`${MODULE_ID}.ta-class-features`, { getIndex: async () => [...docs.values()],
+    getDocument: async (id) => { const d = [...docs.values()].find(x => x._id === id); return { name: d.name, toObject: () => structuredClone(d) }; } }]]);
+
+  const CPR = { "chris-premades": { info: { source: "chris-premades", identifier: "x" } } };
+  const calls = [];
+  const item = (id, name, type, { identifier, rules = "2024", flags = {}, system = {}, effects = [] } = {}) => {
+    const data = { _id: id, name, type, img: "mine.webp", flags, effects, sort: 7, folder: null, _stats: { compendiumSource: `src.${id}` },
+      system: { identifier, source: { rules }, description: { value: "mine" }, uses: { spent: 1, max: "" }, activities: {}, ...system } };
+    return { ...data, id, identifier, toObject: () => structuredClone(data),
+      deleteEmbeddedDocuments: async (t, ids) => calls.push(["delete", id, ids]), createEmbeddedDocuments: async (t, list) => calls.push(["create", id, list]),
+      update: async (d, options) => { calls.push(["update", id, d, options]); } };
+  };
+  const cls = item("cls", "Warlock", "class", { identifier: "warlock" });
+  const hex = item("h", "Hex", "spell", { identifier: "hex", flags: { ...CPR, dnd5e: { advancementOrigin: "a.b" } }, system: { method: "pact", prepared: 2 },
+    effects: [{ _id: "c1", name: "CPR's" }, { _id: "en", name: "Blessed", type: "enchantment", origin: "Actor.a.Item.other" }] });
+  const items = [cls, hex,
+    item("ag", "Eldritch Invocations: Agonizing Blast", "feat", { identifier: "eldritch-invocations-agonizing-blast-eldritch-blast", flags: CPR }),
+    item("hw", "Hex Warrior", "feat", { identifier: "hex-warrior", flags: CPR }),
+    item("mf", "Monk's Focus", "feat", { identifier: "monks-focus" }),
+    item("da", "Deflect Attacks", "feat", { identifier: "deflect-attacks", flags: { [MODULE_ID]: { medkit: true } } }),
+    item("se", "Symbiotic Entity", "feat", { identifier: "symbiotic-entity", rules: "2014" }),
+    item("dash", "Dash", "feat", { identifier: "dash", flags: CPR }),
+    item("ws", "Wild Shape", "feat", { identifier: "wild-shape", flags: CPR }),
+    item("in", "Invisibility", "spell", { identifier: "invisibility", system: { uses: { max: "1", spent: 0 }, method: "innate" } }),
+    item("cached", "Invisibility", "spell", { identifier: "invisibility", flags: { dnd5e: { cachedFor: ".Item.x" } } })];
+  const actor = { id: "act", name: "Maleth", type: "character", hasPlayerOwner: true, items };
+  const versions = await ownVersions();
+  const rows = swapsFor(actor, versions);
+  assert.deepEqual(rows.map(r => [r.item.id, r.checked]), [["h", true], ["ag", true], ["se", true], ["in", false]]);
+  assert.match(rows[0].note, /CPR/);
+  const old2014 = item("old", "Hex", "spell", { identifier: "hex", rules: "2014" });
+  assert.equal(swapsFor({ items: [item("c", "Warlock", "class", { rules: "2014" }), old2014] }, versions).length, 0, "a 2014 character keeps the 2014 rules");
+  assert.match(swapsFor({ items: [cls, old2014] }, versions)[0].note, /2014 rules/);
+  assert.equal(swapsFor({ items: [item("mf", "Monk's Focus", "feat", { identifier: "monks-focus", flags: CPR })] }, versions).length, 1, "a premade Monk's Focus is");
+
+  const savedModules = game.modules;
+  game.modules = new Map([["chris-premades", { active: true }]]);
+  await swapItem(rows[0]);
+  assert.deepEqual(calls.map(c => c[0]), ["delete", "update"], "the item stays, with its id");
+  const [, , data, options] = calls[1];
+  assert.deepEqual(options, { diff: false, recursive: false });
+  assert.deepEqual([data._id, data.name, data.img, data.sort, data._stats.compendiumSource], [undefined, "Hex", "mine.webp", 7, "src.h"]);
+  assert.deepEqual([data.system.uses.spent, data.system.method, data.system.prepared, data.system.description.value], [1, "pact", 2, "mine"]);
+  assert.deepEqual(Object.keys(data.system.activities), ["one"], "only ours");
+  assert.deepEqual(data.effects.map(e => e.name), ["own effect", "Blessed"], "CPR's effect goes, another item's enchantment stays");
+  assert.equal(data.flags["chris-premades"].info.source, `${MODULE_ID}.ta-class-features`);
+  assert.equal(data.flags["chris-premades"].info.identifier, undefined);
+  assert.equal(data.flags.dnd5e.advancementOrigin, "a.b");
+  game.modules.set("cat", { active: true });
+  assert.deepEqual(swappedData(hex.toObject(), docs.get("hex")).flags.cat, { automation: { version: "1", source: MODULE_ID } });
+  assert.equal(swappedData(old2014.toObject(), docs.get("hex"), { newRules: true }).system.description.value, "ours");
+  game.modules = savedModules;
+  calls.length = 0;
+  hex.update = async () => { throw new Error("refused"); };
+  await assert.rejects(swapItem(rows[0]), /refused/);
+  assert.deepEqual(calls.map(c => c[0]), ["delete", "create"], "the old effects come back");
+  hex.update = async (d) => { calls.push(["update", "h", d]); };
+
+  // At login: asked once, again only for something new.
+  const savedUser = game.user, savedActors = game.actors, savedNote = globalThis.ui.notifications;
+  globalThis.ui.notifications = { info() {}, warn() {}, error() {} };
+  game.user = { isGM: true, isActiveGM: true };
+  game.actors = [actor];
+  let ready;
+  const once = Hooks.once;
+  Hooks.once = (name, fn) => { ready = fn; };
+  automation.register({ on() {}, guard: (fn) => fn });
+  Hooks.once = once;
+  dialogs.length = 0;
+  dialogAnswer = null;
+  await ready();
+  assert.equal(dialogs.length, 1);
+  assert.match(dialogs[0].content, /Maleth/);
+  const elements = Object.fromEntries(["h", "se"].map(id => [`swap-act-${id}`, { checked: true }]));
+  assert.deepEqual(dialogs[0].buttons[0].callback(null, { form: { elements } }), ["swap-act-h", "swap-act-se"]);
+  await ready();
+  assert.equal(dialogs.length, 2, "closed without an answer: asked again");
+  calls.length = 0;
+  dialogAnswer = ["swap-act-h"];
+  await ready();
+  assert.deepEqual(calls.filter(c => c[0] === "update").map(c => c[1]), ["h"], "only the ticked one");
+  await ready();
+  assert.equal(dialogs.length, 3, "answered: not again");
+  items.push(item("goo", "Hex (Powerful)", "spell", { identifier: "hex-powerful" }));
+  dialogAnswer = [];
+  await ready();
+  assert.equal(dialogs.length, 4, "something new");
+  game.user = savedUser; game.actors = savedActors; globalThis.ui.notifications = savedNote;
+  delete game.packs;
+});
+
 console.log(`\n${passed} passed`);
