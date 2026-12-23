@@ -53,6 +53,8 @@ const CSS = `
 .ta-choice .ta-die > span small { font-weight: 400; font-size: .65em; opacity: .7; margin-top: 2px; }
 .ta-choice .ta-die:hover > span { border-color: rgba(127,127,127,.9); }
 .ta-choice .ta-die:has(input:checked) > span { border-color: #3fb6d6; background: rgba(63,182,214,.18); }
+.ta-three .form-footer { display: grid !important; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.ta-three .form-footer > button { width: 100%; margin: 0; }
 `;
 
 /** The heading: who did what, with a picture, and the points bar if there is one. */

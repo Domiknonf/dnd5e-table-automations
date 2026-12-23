@@ -34,6 +34,9 @@ import { esc, header, body } from "../lib/choice-dialog.mjs";
  * This module's compendium item has that one activity only, so casting it opens no list
  * of activities to choose from; the Player's Handbook's has three.
  *
+ * On the map (Sequencer, JB2A): a rune under the cursed token for as long as the curse is on
+ * it, with a PSFX sound when it lands. Without those modules the effect's icon has to do.
+ *
  * The disadvantage is dnd5e's own `roll.mode`, which its rolls and Midi's both read.
  * A plain Hex with a premade's automation (CPR has one) is left to it. Nobody has one for
  * Hex (Powerful), so whatever flags that item carries, it is handled here.
@@ -50,6 +53,8 @@ const QUERY = MODULE_ID + ".hexCurse";
 const QUERY_TIMEOUT = 10000;
 /** How long a hit waits for its damage roll when the roll does not name its workflow. */
 const PENDING_MS = 60000;
+/** How long after its chat card a cast may take to reach RollComplete. */
+const UNFINISHED_MS = 6000;
 
 /** What was chosen, by Midi workflow, between the question and the end of the cast. */
 const chosen = new WeakMap();
@@ -64,10 +69,13 @@ export default {
   register(ctx) {
     CONFIG.queries[QUERY] = ctx.guard(answerCurse);
     ctx.on("midi-qol.preItemRollV2", ({ workflow, usage, dialog } = {}) => beforeCast(workflow, usage, dialog));
-    ctx.on("midi-qol.RollComplete", (workflow) => afterCast(workflow));
+    ctx.on("dnd5e.postUseActivity", (activity, usageConfig) => { if (usageConfig?.workflow) watch(usageConfig.workflow); });
+    ctx.on("midi-qol.RollComplete", finish);
     ctx.on("midi-qol.AttackRollComplete", (workflow) => {
       if (workflow?.actor) lastHit.set(workflow.actor.uuid, { workflow, at: Date.now() });
     });
+    ctx.on("createActiveEffect", (effect, options, userId) => showRune(effect, userId));
+    ctx.on("deleteActiveEffect", (effect, options, userId) => hideRune(effect, userId));
     ctx.on("dnd5e.preRollDamageV2", (config) => addDamage(config));
   },
 
@@ -149,9 +157,43 @@ async function beforeCast(workflow, usage, dialog) {
   }
   if (!ability) return false;
   chosen.set(workflow, { step, ability, target: docOf(token).uuid });
-  // Midi would apply every effect of the activity, one per ability. It fills this set
-  // itself right before it does, so the empty answer has to stay.
-  Object.defineProperty(workflow, "effectTargets", { configurable: true, enumerable: true, get: () => new Set(), set() {} });
+  if ([...(workflow.activity.effects ?? [])].length) keepEffectsOff(workflow);
+}
+
+/**
+ * Midi would apply every effect of the activity, one per ability, to its `effectTargets`,
+ * which it fills right before it does. Whatever set it puts there stays empty, but a set of
+ * ITS kind: Midi 14.6.9+ has its own (TokenDocumentSet, read through `.documents`), and a
+ * plain Set there ended the whole workflow with an error before RollComplete - the question
+ * was asked, then nothing happened (live, 0.31.0).
+ */
+function keepEffectsOff(workflow) {
+  let empty;
+  Object.defineProperty(workflow, "effectTargets", {
+    configurable: true, enumerable: true, get: () => empty, set(targets) { empty = targets ? new targets.constructor() : targets; }
+  });
+}
+
+/**
+ * The curse does not hang on Midi's workflow alone: an error inside it ends it silently, long
+ * after slot and concentration are gone. Once the cast has its chat card it is paid for, so
+ * without a RollComplete the curse is placed anyway.
+ */
+function watch(workflow) {
+  if (!chosen.has(workflow)) return;
+  setTimeout(() => {
+    if (!chosen.has(workflow)) return;
+    if (workflow.aborted) return chosen.delete(workflow);
+    console.warn(`${MODULE_ID} | Hex: Midi QoL did not finish the cast (see its error above), placing the curse without it`);
+    return finish(workflow);
+  }, UNFINISHED_MS);
+}
+
+const finish = (workflow) => afterCast(workflow).catch(err => failed(workflow?.activity?.item, "The effect could not be created", err));
+
+function failed(item, why, err) {
+  console.error(`${MODULE_ID} | Hex: ${why}`, err);
+  ui.notifications.error(`${item?.name ?? "Hex"}: no curse was placed. ${why}: ${err.message}. The browser console (F12) has the details.`, { permanent: true });
 }
 
 /** Midi hands the same `usage` and `dialog` on to dnd5e: no slot, no new concentration, no slot dialog. */
@@ -166,6 +208,7 @@ async function askAbility(actor, item, token) {
   const powerful = isPowerful(actor, item);
   const abilities = ["str", "dex", "con", "int", "wis", "cha"].filter(key => CONFIG.DND5E.abilities?.[key]);
   const answer = await foundry.applications.api.DialogV2.wait({
+    classes: ["ta-three"], // two rows of three equal buttons (lib/choice-dialog.mjs)
     window: { title: item.name, icon: "fa-solid fa-hand-sparkles" },
     position: { width: 460 },
     content: body(header({
@@ -252,7 +295,7 @@ async function curse({ casterUuid, itemUuid, targetUuid, ability, powerful, conc
     if (ability === (actor.system?.attributes?.concentration?.ability || "con")) changes.push(mode("attributes.concentration"));
   }
   const icon = CONST.ACTIVE_EFFECT_SHOW_ICON?.ALWAYS;
-  await actor.createEmbeddedDocuments("ActiveEffect", [{
+  const [created] = await actor.createEmbeddedDocuments("ActiveEffect", [{
     name: `Hexed (${name})`,
     img: item?.img || "icons/magic/symbols/star-yellow.webp",
     origin: itemUuid,
@@ -262,11 +305,13 @@ async function curse({ casterUuid, itemUuid, targetUuid, ability, powerful, conc
     description: `<p>${what}. ${esc(displayName(caster))} deals an extra ${FORMULA} Necrotic damage to this creature with every attack roll that hits it.</p>`,
     ...withChanges(changes),
     flags: {
-      ...(concentrationUuid ? { dnd5e: { dependentOn: concentrationUuid } } : {}),
+      // isTemporary: without a duration, Foundry 13 shows no icon on the token (it has no showIcon).
+      ...(concentrationUuid ? { dnd5e: { dependentOn: concentrationUuid, isTemporary: true } } : {}),
       [MODULE_ID]: { automation: ID, caster: casterUuid, ability },
       [HUD_ID]: { restrictions: { note: what } }
     }
   }]);
+  if (!created) throw new Error(`Foundry did not create the effect on ${target.name}`);
   // After the new one is there: Midi ends a concentration that nothing hangs on any more.
   for (const [holder, effects] of old) {
     const ids = effects.map(e => e.id).filter(id => holder.effects.has?.(id) ?? true);
@@ -299,4 +344,46 @@ export function addDamage(config) {
   }
   config.rolls ??= [];
   config.rolls.push({ parts: [FORMULA], data: { ...(config.rolls[0]?.data ?? {}) }, options: { type: TYPE, types: [TYPE] } });
+}
+
+/* -------------------------------------------- */
+/*  4. On the map                                */
+/* -------------------------------------------- */
+
+/**
+ * Best first. Asked of Sequencer's database, never assumed: the free JB2A and PSFX lack most
+ * of the Patreon ones, and Sequencer takes an unknown name for a file path (a 404).
+ */
+export const RUNES = ["jb2a.ward.rune.dark_purple.01", "jb2a.ward.rune.purple.01", "jb2a.ward.rune.yellow"];
+export const SOUNDS = ["psfx.magic-signs.rune.v1.enchantment.complete", "psfx.impacts.magicaleffects.necrotic"];
+export const firstEntry = (keys) => keys.find(key => globalThis.Sequencer?.Database?.entryExists?.(key)) ?? null;
+const runeName = (effect) => `ta-hex-${effect.id}`;
+
+/** One client plays (Sequencer shares it with everyone): the GM, else the one who changed the effect. */
+function playsHere(effect, userId) {
+  if (effect?.flags?.[MODULE_ID]?.automation !== ID) return false;
+  if (!globalThis.Sequence || !game.modules.get("sequencer")?.active) return false;
+  return game.users.activeGM ? game.user.isActiveGM : userId === game.user.id;
+}
+
+function showRune(effect, userId) {
+  if (!playsHere(effect, userId)) return;
+  const tokens = effect.parent?.getActiveTokens?.() ?? [];
+  const rune = firstEntry(RUNES);
+  const sound = firstEntry(SOUNDS);
+  if (!tokens.length || (!rune && !sound)) return;
+  const sequence = new Sequence();
+  if (sound) sequence.sound().file(sound).volume(0.5);
+  if (rune) {
+    for (const token of tokens) {
+      sequence.effect().name(runeName(effect)).file(rune).attachTo(token).scaleToObject(1.6).belowTokens()
+        .opacity(0.8).fadeIn(500).fadeOut(800).persist();
+    }
+  }
+  return sequence.play();
+}
+
+function hideRune(effect, userId) {
+  if (!playsHere(effect, userId)) return;
+  return globalThis.Sequencer?.EffectManager?.endEffects?.({ name: runeName(effect) });
 }

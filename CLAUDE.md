@@ -56,10 +56,18 @@ an automation and the helpers in `scripts/lib/`.
 - Compendium items must work on dnd5e 5.3, 6.0 and 6.1: never copy a formula from the newest SRD
   unseen. 6.1's Action Surge has its own scale value of type "usage", which 5.x does not know: a
   warning on the sheet and 0 uses (live, 0.29.2). Class levels (`@classes.fighter.levels`) work everywhere.
-- Hex (0.30.0, `warlock-hex.mjs`; checked against Midi 13.0.73 / 14.6.8 and dnd5e 5.3.3 / 6.0.6 source, not live):
+- Hex (0.30.0, `warlock-hex.mjs`; checked against Midi 13.0.73 / 14.6.8 and dnd5e 5.3.3 / 6.0.6 source, the question comes up live
+  with this module's item in 0.31.0, damage and Disadvantage not confirmed yet):
   Midi applies EVERY effect of an activity, so an item with one effect per choice (Hexed Strength, ...)
-  needs its `effectTargets` kept empty. Foundry 14 keeps an effect's changes under `system.changes`:
+  needs its `effectTargets` kept empty - with a set of Midi's own kind: a plain Set there killed
+  the workflow before RollComplete on Midi 14.6.9+ (live, 0.31.0). Never put a plain Set or a
+  getter of one's own shape on a workflow, and read Midi at github.com/tposney/midi-qol, by tag
+  (dnd5e 6.0: v14.6.15; 6.1: 14.7+); GitLab is an old copy. CONST.ACTIVE_EFFECT_SHOW_ICON exists
+  only from Foundry 14; on 13 an effect without duration needs `flags.dnd5e.isTemporary`. Foundry 14 keeps an effect's changes under `system.changes`:
   use `withChanges()` and `lasting()` from lib/effects.mjs for new effects.
+- Sequencer entries (JB2A, PSFX): ask `Sequencer.Database.entryExists` first, best key first, a free one
+  last (warlock-hex.mjs firstEntry). An unknown key is loaded as a file path: 404 (live). The free PSFX
+  has magic-signs only for abjuration, conjuration and divination.
 - CPR 2's Medkit is the module `cat` (repo covens-automation-toolkit). It lists only registered sources: lib/medkit.mjs
   registers this module at `catReady` (0.31.0, read in its source, not live). An automation without a compendium
   item shows "No automation registered" there, which the owner reads as missing: ship an item for each.
