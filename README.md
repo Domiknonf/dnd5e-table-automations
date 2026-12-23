@@ -9,7 +9,7 @@ Made to be played together with
 which it requires: what an automation takes away from a creature (a reaction,
 Multiattack) shows up on the HUD's bar.
 
-**Foundry v13–v14** · **dnd5e 5.x–6.x** · requires the HUD **1.24.0+** · MIT · `0.30.0`
+**Foundry v13–v14** · **dnd5e 5.x–6.x** · requires the HUD **1.24.0+** · MIT · `0.31.0`
 
 ## Compatibility
 
@@ -256,7 +256,8 @@ duplicate is gone; the last one ends the spell. An attacker that is **Blinded** 
 > has Disadvantage on ability checks made with the chosen ability.
 
 For *Hex* (`hex`) and the Great Old One's **Hex (Powerful)** (`great-old-one-hex`), as they
-come from the compendium - nothing to swap in the Medkit:
+come from the Player's Handbook - no swap needed. The Medkit offers this module's own Hex
+(Powerful) as well; it has only the two activities the automation uses:
 
 - **The cast** asks for the ability first; closing the question calls the cast off before
   a slot is spent. The target gets one effect, *Hexed (Strength)*, with Disadvantage on
@@ -803,7 +804,8 @@ identifier works with them. The compendium is there so that a premade that gets 
 way (a Flurry of Blows that rolls its two attacks by itself uses up both free strikes)
 can be swapped back from the Medkit.
 
-To offer it there, in Cauldron of Plentiful Resources (CPR) 1.5:
+With CPR 2 (Foundry 14) nothing has to be set up: the module registers itself with the
+Medkit, which lists **Table Automations** as a source. In CPR 1.5:
 *Configure Settings → Cauldron of Plentiful Resources → Compendium → Additional
 Compendiums*, add `dnd5e-table-automations.ta-class-features`, and give it the
 priority you want against CPR, Gambit's Premades and the rest (a lower number wins).

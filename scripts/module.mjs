@@ -2,6 +2,7 @@ import { MODULE_ID } from "./const.mjs";
 import { registerAutomations, automationApi } from "./registry.mjs";
 import { registerExpiry } from "./lib/next-turn.mjs";
 import AUTOMATIONS from "./automations/index.mjs";
+import { registerWithMedkit } from "./lib/medkit.mjs";
 import { ensureStyles } from "./lib/choice-dialog.mjs";
 
 /**
@@ -13,6 +14,8 @@ Hooks.once("init", () => {
   registerExpiry();
   registerAutomations(AUTOMATIONS);
 });
+
+Hooks.once("catReady", () => registerWithMedkit());
 
 Hooks.once("ready", () => {
   ensureStyles();

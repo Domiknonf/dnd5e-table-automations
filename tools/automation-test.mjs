@@ -2687,4 +2687,20 @@ await test("Hex (Powerful): asks before the slot, one effect instead of six, 1d6
   globalThis.ui.notifications.warn = globalThis.ui.notifications.info = () => {};
 });
 
+await test("Medkit: registers itself with CPR 2, and offers Hex (Powerful)", async () => {
+  const { registerWithMedkit } = await import(pathToFileURL(path.resolve("scripts/lib/medkit.mjs")).href);
+  const calls = [];
+  const cat = (sources) => ({ api: { registerSourceName: (id) => calls.push(["name", id]), registerAutomationModule: async (id) => { calls.push(["module", id]); } },
+    lib: { constants: { automations: { sources: new Set(sources) } } } });
+  assert.equal(registerWithMedkit(undefined), false, "no CPR 2: nothing happens");
+  assert.equal(registerWithMedkit(cat([`${MODULE_ID}.ta-class-features`])), false, "added by hand: left as it is");
+  assert.deepEqual(calls, []);
+  assert.equal(registerWithMedkit(cat([])), true);
+  assert.deepEqual(calls, [["name", MODULE_ID], ["module", MODULE_ID]]);
+  const text = fs.readFileSync("packs/_source/ta-class-features/hex-powerful.yml", "utf8");
+  assert.match(text, /^  identifier: great-old-one-hex$/m);
+  const { premade } = await import(pathToFileURL(path.resolve("scripts/lib/conflicts.mjs")).href);
+  assert.equal(premade({ flags: { cat: { automation: { source: MODULE_ID } }, [MODULE_ID]: { medkit: true } } }), false, "applied by the Medkit it is still ours");
+});
+
 console.log(`\n${passed} passed`);

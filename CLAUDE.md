@@ -60,6 +60,9 @@ an automation and the helpers in `scripts/lib/`.
   Midi applies EVERY effect of an activity, so an item with one effect per choice (Hexed Strength, ...)
   needs its `effectTargets` kept empty. Foundry 14 keeps an effect's changes under `system.changes`:
   use `withChanges()` and `lasting()` from lib/effects.mjs for new effects.
+- CPR 2's Medkit is the module `cat` (repo covens-automation-toolkit). It lists only registered sources: lib/medkit.mjs
+  registers this module at `catReady` (0.31.0, read in its source, not live). An automation without a compendium
+  item shows "No automation registered" there, which the owner reads as missing: ship an item for each.
 - Froghemoth: Shock Susceptibility works end to end in the owner's world (0.2.1).
 
 ## Puzzle board (0.23.0; keys 0.24.0; treasure and masks 0.26.0)
