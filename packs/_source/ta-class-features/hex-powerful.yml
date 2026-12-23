@@ -11,7 +11,9 @@ system:
       Slot.</strong> Concentration lasts up to 4 hours with a level 2 slot, 8
       hours with level 3-4 and 24 hours with level 5 or higher.</p><p><em>Table
       Automations: casting it asks for the ability, puts the curse on the target
-      and adds the damage to your hits by itself (Midi QoL).</em></p>
+      and adds the damage to your hits by itself. Once the target is at 0 Hit
+      Points, cast it at the next one: the curse moves without a slot (Midi
+      QoL).</em></p>
     chat: ''
   source:
     custom: Table Automations
@@ -101,48 +103,6 @@ system:
         recovery: []
         max: ''
       sort: 0
-    taHexMoveCurse01:
-      _id: taHexMoveCurse01
-      type: utility
-      name: Curse New Creature
-      activation:
-        type: bonus
-        value: null
-        override: false
-        condition: the cursed creature dropped to 0 Hit Points
-      consumption:
-        targets: []
-        scaling:
-          allowed: false
-          max: ''
-        spellSlot: false
-      description:
-        chatFlavor: ''
-      duration:
-        units: inst
-        concentration: false
-        override: true
-      effects: []
-      range:
-        override: false
-      target:
-        prompt: true
-        template:
-          contiguous: false
-          units: ft
-        affects:
-          choice: false
-        override: false
-      roll:
-        formula: ''
-        name: ''
-        prompt: false
-        visible: false
-      uses:
-        spent: 0
-        recovery: []
-        max: ''
-      sort: 100000
   identifier: great-old-one-hex
 _id: taWarlockHexGoo1
 type: spell

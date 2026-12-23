@@ -26,11 +26,17 @@ import { esc, header, body } from "../lib/choice-dialog.mjs";
  *    it has no duration of its own.
  * 3. `dnd5e.preRollDamageV2`: an attack that hit a creature cursed by this attacker gets
  *    1d6 Necrotic as a damage roll of its own - its own type, doubled on a critical hit.
- * 4. The item's activity without concentration ("Curse New Creature") moves the curse
- *    with the ability chosen at the cast.
+ * 4. Moving the curse is the same button: cast while concentrating on it and the cursed
+ *    creature is at 0 Hit Points (or gone), it goes to the new target with the ability
+ *    chosen at the cast - no question, no slot, the concentration runs on. The Player's
+ *    Handbook item's own "Curse New Creature" (no concentration) does the same.
+ *
+ * This module's compendium item has that one activity only, so casting it opens no list
+ * of activities to choose from; the Player's Handbook's has three.
  *
  * The disadvantage is dnd5e's own `roll.mode`, which its rolls and Midi's both read.
- * An item with a premade's automation (CPR has one for plain Hex) is left to it.
+ * A plain Hex with a premade's automation (CPR has one) is left to it. Nobody has one for
+ * Hex (Powerful), so whatever flags that item carries, it is handled here.
  */
 
 const ID = "warlockHex";
@@ -53,11 +59,11 @@ const lastHit = new Map();
 export default {
   id: ID,
   name: "Warlock: Hex",
-  hint: "Casting Hex or the Great Old One's Hex (Powerful) asks for the ability and curses the target: Disadvantage on its checks (Powerful, or with Eldritch Hex: its saving throws too), and 1d6 Necrotic on every attack of the caster that hits it. Curse New Creature moves it. Needs Midi QoL. An item with CPR's own automation is left alone.",
+  hint: "Casting Hex or the Great Old One's Hex (Powerful) asks for the ability and curses the target: Disadvantage on its checks (Powerful, or with Eldritch Hex: its saving throws too), and 1d6 Necrotic on every attack of the caster that hits it. Casting it again once the target is at 0 Hit Points moves it, without a slot. Needs Midi QoL. A plain Hex with CPR's own automation is left alone.",
 
   register(ctx) {
     CONFIG.queries[QUERY] = ctx.guard(answerCurse);
-    ctx.on("midi-qol.preItemRollV2", ({ workflow } = {}) => beforeCast(workflow));
+    ctx.on("midi-qol.preItemRollV2", ({ workflow, usage, dialog } = {}) => beforeCast(workflow, usage, dialog));
     ctx.on("midi-qol.RollComplete", (workflow) => afterCast(workflow));
     ctx.on("midi-qol.AttackRollComplete", (workflow) => {
       if (workflow?.actor) lastHit.set(workflow.actor.uuid, { workflow, at: Date.now() });
@@ -75,7 +81,11 @@ export default {
 /*  Which item, which activity                   */
 /* -------------------------------------------- */
 
-const isHex = (item) => item?.type === "spell" && [HEX, POWERFUL].includes(identifierOf(item)) && !premade(item);
+const isHex = (item) => {
+  if (item?.type !== "spell") return false;
+  const identifier = identifierOf(item);
+  return identifier === POWERFUL || (identifier === HEX && !premade(item));
+};
 const isPowerful = (actor, item) => identifierOf(item) === POWERFUL || !!featureOf(actor, ELDRITCH_HEX);
 
 /** "cast" starts the concentration, "move" is the utility activity that does not; else null (the damage button). */
@@ -99,9 +109,9 @@ const abilityName = (key) => CONFIG.DND5E.abilities?.[key]?.label ?? key;
 /* -------------------------------------------- */
 
 /** False calls the use off, before anything is spent. */
-async function beforeCast(workflow) {
+async function beforeCast(workflow, usage, dialog) {
   const actor = workflow?.actor;
-  const step = stepOf(workflow?.activity);
+  let step = stepOf(workflow?.activity);
   if (!step || !actor?.isOwner) return;
   const item = workflow.activity.item;
   const token = [...(workflow.targets ?? [])][0];
@@ -109,26 +119,47 @@ async function beforeCast(workflow) {
     ui.notifications.warn(`${item.name}: target a creature first.`);
     return false;
   }
+  const concentration = concentrationOn(actor, item);
+  const state = concentration?.flags?.[MODULE_ID]?.hex ?? {};
+  const before = state.target ? await fromUuid(state.target) : null;
+  const alive = Number(before?.actor?.system?.attributes?.hp?.value) > 0;
   let ability;
   if (step === "move") {
-    const concentration = concentrationOn(actor, item);
     if (!concentration) {
       ui.notifications.warn(`${item.name}: ${displayName(actor)} is not concentrating on it, so there is no curse to move.`);
       return false;
     }
-    const state = concentration.flags?.[MODULE_ID]?.hex ?? {};
     ability = state.ability;
-    const before = state.target ? await fromUuid(state.target) : null;
-    if (Number(before?.actor?.system?.attributes?.hp?.value) > 0) {
-      ui.notifications.info(`${item.name}: ${before.name} still has Hit Points. By the rules the curse moves only once its target dropped to 0.`);
+    if (alive) ui.notifications.info(`${item.name}: ${before.name} still has Hit Points. By the rules the curse moves only once its target dropped to 0.`);
+  } else if (usage && state.ability && state.target && !alive && state.target !== docOf(token).uuid) {
+    step = "move";
+    ability = state.ability;
+    withoutCost(usage, dialog);
+    ui.notifications.info(`${item.name}: the curse moves to ${docOf(token).name}, no spell slot spent.`);
+  }
+  if (!ability) {
+    try {
+      ability = await askAbility(actor, item, token);
+    } catch (err) {
+      // Said out loud: the registry would only log it, and the slot would be gone for nothing.
+      console.error(`${MODULE_ID} | Hex: the question failed`, err);
+      ui.notifications.error(`${item.name}: the question for the ability failed (${err.message}). Nothing was spent.`);
+      return false;
     }
   }
-  ability ??= await askAbility(actor, item, token);
   if (!ability) return false;
   chosen.set(workflow, { step, ability, target: docOf(token).uuid });
   // Midi would apply every effect of the activity, one per ability. It fills this set
   // itself right before it does, so the empty answer has to stay.
   Object.defineProperty(workflow, "effectTargets", { configurable: true, enumerable: true, get: () => new Set(), set() {} });
+}
+
+/** Midi hands the same `usage` and `dialog` on to dnd5e: no slot, no new concentration, no slot dialog. */
+function withoutCost(usage, dialog) {
+  if (usage.consume === true || !usage.consume) usage.consume = {};
+  usage.consume.spellSlot = false;
+  usage.concentration = { ...(usage.concentration ?? {}), begin: false };
+  if (dialog) dialog.configure = false;
 }
 
 async function askAbility(actor, item, token) {

@@ -2601,12 +2601,12 @@ await test("Hex (Powerful): asks before the slot, one effect instead of six, 1d6
     docs.set(doc.uuid, doc);
     return { name, actor, document: doc };
   };
-  const goblin = tokenOf("Goblin"), ogre = tokenOf("Ogre");
+  const goblin = tokenOf("Goblin"), ogre = tokenOf("Ogre"), bear = tokenOf("Bear"), wolf = tokenOf("Wolf");
   const curses = (t) => [...t.actor.effects].filter(e => e.flags?.[MODULE_ID]?.automation === "warlockHex");
   const hook = async (name, ...args) => { const out = []; for (const fn of hooks.get(name) ?? []) out.push(await fn(...args)); return out; };
-  const cast = async (act, targets, castLevel = 1) => {
+  const cast = async (act, targets, castLevel = 1, usage = {}, dialog = {}) => {
     const workflow = { actor: warlock, activity: act, item: act.item, targets: new Set(targets), castData: { castLevel } };
-    const off = (await hook("midi-qol.preItemRollV2", { workflow })).includes(false);
+    const off = (await hook("midi-qol.preItemRollV2", { workflow, usage, dialog })).includes(false);
     if (off) return { workflow, off };
     workflow.effectTargets = workflow.targets;                 // Midi, right before it applies effects
     await hook("midi-qol.RollComplete", workflow);
@@ -2617,6 +2617,7 @@ await test("Hex (Powerful): asks before the slot, one effect instead of six, 1d6
   assert.equal(stepOf(move), "move");
   assert.equal(stepOf(activity("damage", false)), null, "the item's damage button is left alone");
   assert.equal(stepOf(activity("utility", true, { ...item, identifier: "hex", flags: { "chris-premades": { info: {} } } })), null, "CPR's Hex is CPR's");
+  assert.equal(stepOf(activity("utility", true, { ...item, flags: { "chris-premades": {} } })), "cast", "nobody else has Hex (Powerful): leftover flags do not switch it off");
   assert.deepEqual([1, 2, 3, 4, 5, 9].map(hoursOf), [1, 4, 8, 8, 24, 24]);
 
   assert.equal((await cast(place, [])).off, true, "no target: called off");
@@ -2668,6 +2669,23 @@ await test("Hex (Powerful): asks before the slot, one effect instead of six, 1d6
   assert.equal(conc.duration.seconds, 8 * 3600, "moving it does not reset the time");
   assert.deepEqual(damage(warlock, [ogre]), [["1d6", "necrotic"]]);
 
+  // One button (this module's item): with the cursed creature down, casting it moves the curse for free.
+  ogre.actor.system.attributes.hp.value = 0;
+  const free = { usage: {}, dialog: {} };
+  await cast(place, [bear], 1, free.usage, free.dialog);
+  assert.equal(dialogs.length, 0, "no question");
+  assert.deepEqual([free.usage.consume.spellSlot, free.usage.concentration.begin, free.dialog.configure], [false, false, false]);
+  assert.equal(curses(ogre).length, 0);
+  assert.equal(curses(bear)[0].flags[MODULE_ID].ability, "con");
+  assert.equal(conc.duration.seconds, 8 * 3600, "the concentration runs on");
+  // While it still stands, casting is a new cast: asked, and paid for.
+  const paid = {};
+  dialogAnswer = "str";
+  await cast(place, [wolf], 1, paid);
+  assert.equal(dialogs.length, 1);
+  assert.deepEqual(paid, {});
+  assert.equal(curses(wolf)[0].flags[MODULE_ID].ability, "str");
+
   // Plain Hex: checks only, unless the warlock has Eldritch Hex. Foundry 14 keeps changes under system.
   const fields = CONFIG.ActiveEffect.documentClass.schema.fields;
   CONFIG.ActiveEffect.documentClass.schema.fields = { duration: { fields: { value: {}, units: {} } } };
@@ -2699,6 +2717,7 @@ await test("Medkit: registers itself with CPR 2, and offers Hex (Powerful)", asy
   assert.deepEqual(calls, [["name", MODULE_ID], ["module", MODULE_ID]]);
   const text = fs.readFileSync("packs/_source/ta-class-features/hex-powerful.yml", "utf8");
   assert.match(text, /^  identifier: great-old-one-hex$/m);
+  assert.equal(text.match(/^ {6}_id: /gm).length, 1, "one activity: casting it opens no list to choose from");
   const { premade } = await import(pathToFileURL(path.resolve("scripts/lib/conflicts.mjs")).href);
   assert.equal(premade({ flags: { cat: { automation: { source: MODULE_ID } }, [MODULE_ID]: { medkit: true } } }), false, "applied by the Medkit it is still ours");
 });

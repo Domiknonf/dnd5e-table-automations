@@ -63,6 +63,9 @@ an automation and the helpers in `scripts/lib/`.
 - CPR 2's Medkit is the module `cat` (repo covens-automation-toolkit). It lists only registered sources: lib/medkit.mjs
   registers this module at `catReady` (0.31.0, read in its source, not live). An automation without a compendium
   item shows "No automation registered" there, which the owner reads as missing: ship an item for each.
+- The owner wants OWN compendium items, not automations on top of the Player's Handbook's (2026-12-23): its
+  Hex asks curse / damage / save on every cast. One activity per item, so using it opens no choice; what
+  else the item can do follows from the situation (Hex: target at 0 HP, the cast moves the curse for free).
 - Froghemoth: Shock Susceptibility works end to end in the owner's world (0.2.1).
 
 ## Puzzle board (0.23.0; keys 0.24.0; treasure and masks 0.26.0)
