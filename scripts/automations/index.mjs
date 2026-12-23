@@ -27,6 +27,7 @@ import spellScorchingRay from "./spell-scorching-ray.mjs";
 import spellMirrorImage from "./spell-mirror-image.mjs";
 import spellInvisibility from "./spell-invisibility.mjs";
 import warlockRepellingBlast from "./warlock-repelling-blast.mjs";
+import warlockHex from "./warlock-hex.mjs";
 import humanResourceful from "./human-resourceful.mjs";
 import heroicInspiration from "./heroic-inspiration.mjs";
 import invisibleAttacks from "./invisible-attacks.mjs";
@@ -56,6 +57,7 @@ export default [
   darkOnesBlessing,
   warlockEldritchBlast,
   warlockRepellingBlast,
+  warlockHex,
   spellScorchingRay,
   spellMirrorImage,
   spellInvisibility,

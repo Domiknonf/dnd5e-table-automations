@@ -26,3 +26,20 @@ export function effectFrom(actor, moduleId, automationId) {
   return [...(actor?.effects ?? [])]
     .find(effect => effect.flags?.[moduleId]?.automation === automationId) ?? null;
 }
+
+const effectFields = () => CONFIG.ActiveEffect?.documentClass?.schema?.fields ?? {};
+
+/**
+ * An effect's changes, `[key, kind, value]` each, where this Foundry keeps them: on the
+ * effect itself (13), or under its `system` with a named type (14; dnd5e 6.0.6's own Hex
+ * is written that way). Spread it into the effect's data.
+ */
+export function withChanges(list) {
+  if ("changes" in effectFields()) return { changes: list.map(([key, kind, value]) => change(key, kind, value)) };
+  return { system: { changes: list.map(([key, type, value]) => ({ key, type, value })) } };
+}
+
+/** So many seconds, as this Foundry writes a duration: `seconds` (13) or `value` + `units` (14). */
+export function lasting(seconds) {
+  return "value" in (effectFields().duration?.fields ?? {}) ? { value: seconds, units: "seconds" } : { seconds };
+}
