@@ -2594,7 +2594,7 @@ await test("Hex (Powerful): asks before the slot, one effect instead of six, 1d6
   warlock.items = [item];
   docs.set(warlock.uuid, warlock); docs.set(item.uuid, item);
   const activity = (type, concentration, of = item) => ({ type, item: of, actor: warlock, duration: { concentration } });
-  const place = activity("utility", true), move = activity("utility", false);
+  const place = { ...activity("utility", true), effects: [{ _id: "str" }, { _id: "dex" }] }, own = { ...place, effects: [] }, move = activity("utility", false);
   const tokenOf = (name) => {
     const actor = makeActor({ name, feature: false });
     const doc = { uuid: `Scene.s.Token.${name}`, name, actor };
@@ -2604,11 +2604,18 @@ await test("Hex (Powerful): asks before the slot, one effect instead of six, 1d6
   const goblin = tokenOf("Goblin"), ogre = tokenOf("Ogre"), bear = tokenOf("Bear"), wolf = tokenOf("Wolf");
   const curses = (t) => [...t.actor.effects].filter(e => e.flags?.[MODULE_ID]?.automation === "warlockHex");
   const hook = async (name, ...args) => { const out = []; for (const fn of hooks.get(name) ?? []) out.push(await fn(...args)); return out; };
+  // Midi 14.6.9+ keeps its targets in a set of its own and reads it through `documents` (tokenDocumentSet.ts).
+  class DocumentSet extends Set { get documents() { return [...this]; } }
+  const midiApplied = [];
   const cast = async (act, targets, castLevel = 1, usage = {}, dialog = {}) => {
     const workflow = { actor: warlock, activity: act, item: act.item, targets: new Set(targets), castData: { castLevel } };
     const off = (await hook("midi-qol.preItemRollV2", { workflow, usage, dialog })).includes(false);
     if (off) return { workflow, off };
-    workflow.effectTargets = workflow.targets;                 // Midi, right before it applies effects
+    workflow.targets = new DocumentSet(targets);
+    workflow.effectTargets = new DocumentSet();                // Midi 14.6.15, effectsSelectTargets
+    workflow.effectTargets = workflow.targets;
+    workflow.effectTargets = new DocumentSet(workflow.effectTargets.documents);
+    if (workflow.effectTargets.documents.length && act.effects?.length) midiApplied.push(...act.effects);
     await hook("midi-qol.RollComplete", workflow);
     return { workflow, off };
   };
@@ -2633,7 +2640,9 @@ await test("Hex (Powerful): asks before the slot, one effect instead of six, 1d6
   dialogAnswer = "con";
   const { workflow } = await cast(place, [goblin], 3);
   assert.match(dialogs[0].content, /checks and saving throws/);
-  assert.equal(workflow.effectTargets.size, 0, "Midi's six effects stay off");
+  assert.equal(workflow.effectTargets.size, 0);
+  assert.deepEqual(midiApplied, [], "Midi's six effects stay off");
+  assert.equal(curses(goblin)[0].flags.dnd5e.isTemporary, true, "an icon on the token on Foundry 13");
   assert.equal(curses(goblin).length, 1);
   const [hexed] = curses(goblin);
   assert.deepEqual(hexed.changes.map(c => [c.key, c.mode, c.value]), [
@@ -2672,12 +2681,46 @@ await test("Hex (Powerful): asks before the slot, one effect instead of six, 1d6
   // One button (this module's item): with the cursed creature down, casting it moves the curse for free.
   ogre.actor.system.attributes.hp.value = 0;
   const free = { usage: {}, dialog: {} };
-  await cast(place, [bear], 1, free.usage, free.dialog);
+  await cast(own, [bear], 1, free.usage, free.dialog);
   assert.equal(dialogs.length, 0, "no question");
   assert.deepEqual([free.usage.consume.spellSlot, free.usage.concentration.begin, free.dialog.configure], [false, false, false]);
   assert.equal(curses(ogre).length, 0);
   assert.equal(curses(bear)[0].flags[MODULE_ID].ability, "con");
   assert.equal(conc.duration.seconds, 8 * 3600, "the concentration runs on");
+  // A cast whose effect cannot be created says so.
+  const create = wolf.actor.createEmbeddedDocuments, errors = [], consoleError = console.error;
+  globalThis.ui.notifications.error = (m) => errors.push(m);
+  console.error = () => {};
+  wolf.actor.createEmbeddedDocuments = async () => { throw new Error("no"); };
+  dialogAnswer = "str";
+  await cast(own, [wolf]);
+  assert.match(errors[0], /no curse was placed/);
+  wolf.actor.createEmbeddedDocuments = create;
+  console.error = consoleError;
+  globalThis.ui.notifications.error = () => {};
+  dialogs.length = 0;
+  // Midi's workflow ends with an error: no RollComplete, the curse comes anyway.
+  const timer = globalThis.setTimeout, warn = console.warn;
+  const waiting = [];
+  globalThis.setTimeout = (fn, ms, ...rest) => (ms === 6000 ? waiting.push(fn) : timer(fn, ms, ...rest));
+  console.warn = () => {};
+  const stuck = { actor: warlock, activity: own, item, targets: new DocumentSet([wolf]) };
+  await hook("midi-qol.preItemRollV2", { workflow: stuck, usage: {}, dialog: {} });
+  await hook("dnd5e.postUseActivity", own, { workflow: stuck });
+  const before = curses(wolf).length;
+  for (const fn of waiting) await fn();
+  globalThis.setTimeout = timer;
+  console.warn = warn;
+  assert.deepEqual([before, curses(wolf).length], [0, 1]);
+
+  // On the map: a rune and a sound, only from entries Sequencer's database has.
+  const { firstEntry, SOUNDS, RUNES } = await import(pathToFileURL(path.resolve("scripts/automations/warlock-hex.mjs")).href);
+  const savedSequencer = globalThis.Sequencer;
+  globalThis.Sequencer = { Database: { entryExists: (key) => key === "psfx.impacts.magicaleffects.necrotic" } };
+  assert.equal(firstEntry(SOUNDS), "psfx.impacts.magicaleffects.necrotic", "the free PSFX has no enchantment rune");
+  assert.equal(firstEntry(RUNES), null, "no JB2A: no rune");
+  globalThis.Sequencer = savedSequencer;
+  dialogs.length = 0;
   // While it still stands, casting is a new cast: asked, and paid for.
   const paid = {};
   dialogAnswer = "str";

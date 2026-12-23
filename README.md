@@ -272,6 +272,9 @@ to use on every cast.
   The curse moves with the same ability, without a question or a spell slot. While the old
   target still has Hit Points, casting is a new cast and costs a slot. (The Player's Handbook
   item's *Curse New Creature* moves it as well.)
+- **On the map**: the effect's icon on the token and, with Sequencer and JB2A, a rune under it
+  while the curse lasts; with PSFX a sound when it lands. Only entries those modules really
+  have are played, the free versions included.
 - **How long**: it ends with the caster's concentration, which lasts 1 hour, 4 with a
   level 2 slot, 8 with level 3-4, 24 with level 5+.
 - Needs Midi QoL with hit checking on, and a GM online. A plain Hex that carries
