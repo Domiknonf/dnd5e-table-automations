@@ -39,7 +39,7 @@ export function premadeSource(item) {
 }
 
 /** The actions this module's "Actions" item takes (general-actions.mjs). */
-export const ACTION_KINDS = ["dash", "disengage", "dodge", "hide", "help", "search", "ready"];
+export const ACTION_KINDS = ["dodge", "disengage", "dash", "stabilize", "hide"];
 export const ACTIONS_ITEM = "general-actions";
 
 /** CPR's or Gambit's own item for one of these actions ("Disengage"), which "Actions" replaces. */
