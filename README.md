@@ -9,7 +9,7 @@ Made to be played together with
 which it requires: what an automation takes away from a creature (a reaction,
 Multiattack) shows up on the HUD's bar.
 
-**Foundry v13–v14** · **dnd5e 5.x–6.x** · requires the HUD **1.24.0+** · MIT · `0.30.0`
+**Foundry v13–v14** · **dnd5e 5.x–6.x** · requires the HUD **1.24.0+** · MIT · `0.31.0`
 
 ## Compatibility
 
@@ -255,8 +255,10 @@ duplicate is gone; the last one ends the spell. An attacker that is **Blinded** 
 > hit it with an attack roll. Also, choose one ability when you cast the spell. The target
 > has Disadvantage on ability checks made with the chosen ability.
 
-For *Hex* (`hex`) and the Great Old One's **Hex (Powerful)** (`great-old-one-hex`), as they
-come from the compendium - nothing to swap in the Medkit:
+Use this module's own **Hex (Powerful)** (Medkit, or the compendium *Features & Spells*): it has
+a single activity, so casting it opens no list to choose from. The Player's Handbook's *Hex*
+(`hex`) and *Hex (Powerful)* (`great-old-one-hex`) work too, but ask which of their activities
+to use on every cast.
 
 - **The cast** asks for the ability first; closing the question calls the cast off before
   a slot is spent. The target gets one effect, *Hexed (Strength)*, with Disadvantage on
@@ -266,12 +268,14 @@ come from the compendium - nothing to swap in the Medkit:
 - **The damage**: every attack roll of the caster that hits the cursed creature gets
   **1d6 Necrotic** as its own damage part, doubled on a critical hit. Every beam of
   Eldritch Blast counts. The item's own *Bonus Hex Damage* button is not needed.
-- **Moving it**: *Curse New Creature* takes the curse, with the same ability, to the
-  creature targeted. If the old target still has Hit Points it says so, and moves anyway.
+- **Moving it**: once the cursed creature is at 0 Hit Points, cast the spell at the next one.
+  The curse moves with the same ability, without a question or a spell slot. While the old
+  target still has Hit Points, casting is a new cast and costs a slot. (The Player's Handbook
+  item's *Curse New Creature* moves it as well.)
 - **How long**: it ends with the caster's concentration, which lasts 1 hour, 4 with a
   level 2 slot, 8 with level 3-4, 24 with level 5+.
-- Needs Midi QoL with hit checking on, and a GM online. A Hex that carries CPR's or
-  Gambit's automation is left to it.
+- Needs Midi QoL with hit checking on, and a GM online. A plain Hex that carries
+  CPR's or Gambit's automation is left to it.
 
 ### Warlock: Repelling Blast
 
@@ -803,7 +807,8 @@ identifier works with them. The compendium is there so that a premade that gets 
 way (a Flurry of Blows that rolls its two attacks by itself uses up both free strikes)
 can be swapped back from the Medkit.
 
-To offer it there, in Cauldron of Plentiful Resources (CPR) 1.5:
+With CPR 2 (Foundry 14) nothing has to be set up: the module registers itself with the
+Medkit, which lists **Table Automations** as a source. In CPR 1.5:
 *Configure Settings → Cauldron of Plentiful Resources → Compendium → Additional
 Compendiums*, add `dnd5e-table-automations.ta-class-features`, and give it the
 priority you want against CPR, Gambit's Premades and the rest (a lower number wins).

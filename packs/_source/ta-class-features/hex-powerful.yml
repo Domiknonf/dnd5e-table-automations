@@ -1,0 +1,136 @@
+name: Hex (Powerful)
+system:
+  description:
+    value: >-
+      <p>A curse on one creature you can see within range. While the spell
+      lasts, each of your attack rolls that hits the creature deals 1d6 extra
+      Necrotic damage. You name an ability when casting: the creature has
+      Disadvantage on ability checks and, through your patron, on saving throws
+      with it.</p><p>Once the creature is at 0 Hit Points, a Bonus Action on a
+      later turn moves the curse to another one.</p><p><strong>Higher-Level
+      Slot.</strong> Concentration lasts up to 4 hours with a level 2 slot, 8
+      hours with level 3-4 and 24 hours with level 5 or higher.</p><p><em>Table
+      Automations: casting it asks for the ability, puts the curse on the target
+      and adds the damage to your hits by itself. Once the target is at 0 Hit
+      Points, cast it at the next one: the curse moves without a slot (Midi
+      QoL).</em></p>
+    chat: ''
+  source:
+    custom: Table Automations
+    rules: '2024'
+    license: ''
+    book: ''
+  activation:
+    type: bonus
+    condition: ''
+    value: null
+  duration:
+    value: '1'
+    units: hour
+  target:
+    affects:
+      choice: false
+      count: '1'
+      type: creature
+      special: ''
+    template:
+      units: ''
+      contiguous: false
+      type: ''
+  range:
+    value: '90'
+    units: ft
+    special: ''
+  uses:
+    max: ''
+    recovery: []
+    spent: 0
+  level: 1
+  school: enc
+  properties:
+    - vocal
+    - somatic
+    - material
+    - concentration
+  materials:
+    value: the petrified eye of a newt
+    consumed: false
+    cost: 0
+    supply: 0
+  preparation:
+    mode: always
+    prepared: false
+  activities:
+    taHexPlaceCurse1:
+      _id: taHexPlaceCurse1
+      type: utility
+      name: Place Curse
+      activation:
+        type: bonus
+        value: null
+        override: false
+        condition: ''
+      consumption:
+        targets: []
+        scaling:
+          allowed: false
+          max: ''
+        spellSlot: true
+      description:
+        chatFlavor: ''
+      duration:
+        units: inst
+        concentration: false
+        override: false
+      effects: []
+      range:
+        override: false
+      target:
+        prompt: true
+        template:
+          contiguous: false
+          units: ft
+        affects:
+          choice: false
+        override: false
+      roll:
+        formula: ''
+        name: ''
+        prompt: false
+        visible: false
+      uses:
+        spent: 0
+        recovery: []
+        max: ''
+      sort: 0
+  identifier: great-old-one-hex
+_id: taWarlockHexGoo1
+type: spell
+img: icons/magic/symbols/star-yellow.webp
+effects: []
+folder: null
+sort: 3500000
+ownership:
+  default: 0
+flags:
+  dnd5e:
+    riders:
+      activity: []
+      effect: []
+  cat:
+    automation:
+      version: 0.31.0
+  dnd5e-table-automations:
+    medkit: true
+    automation: warlockHex
+    version: 0.31.0
+_stats:
+  duplicateSource: null
+  coreVersion: '13.344'
+  systemId: dnd5e
+  systemVersion: 4.4.0
+  createdTime: 1766484000000
+  modifiedTime: 1766484000000
+  lastModifiedBy: dnd5ebuilder0000
+  exportSource: null
+_key: '!items!taWarlockHexGoo1'
