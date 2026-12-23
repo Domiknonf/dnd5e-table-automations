@@ -15,10 +15,17 @@ import { untilEndOfTurn } from "../lib/next-turn.mjs";
  * ("Action Surge (1/Rest)", as older imports call it). Only in a running encounter -
  * outside one there is nothing to count. The Magic-action exception is the player's
  * to keep: the HUD only knows that an action is an action.
+ *
+ * At a GM's login, copies whose uses dnd5e cannot work out ("references to missing data:
+ * @scale.action-surge.uses", 0 uses on 5.x) get a formula it can.
  */
 
 const ID = "fighterActionSurge";
 const IDENTIFIER = "action-surge";
+/** One use, two from level 17. By class level alone, so every dnd5e version can work it out. */
+const USES = "1 + floor(@classes.fighter.levels / 17)";
+/** What this module's copy asked for up to 0.29.2: a kind of scale value only dnd5e 6 knows. */
+const OLD_USES = "@scale.action-surge.uses";
 const FALLBACK_IMG = "icons/magic/time/clock-stopwatch-white-blue.webp";
 
 export default {
@@ -33,6 +40,7 @@ export default {
       if (!actor?.isOwner) return;
       return surge(actor, activity.item);
     });
+    ctx.on("ready", () => game.user.isGM ? repairUses() : null);
   },
 
   api: {
@@ -49,6 +57,24 @@ export function isActionSurge(item) {
   if (!item) return false;
   if (item.identifier === IDENTIFIER) return true;
   return (item.name ?? "").trim().toLowerCase().replace(/\s*\([^)]*\)\s*$/, "") === "action surge";
+}
+
+/** This module's copies, and anyone's whose old formula finds nothing (dnd5e 6.1's own does). */
+async function repairUses() {
+  const done = [];
+  for (const actor of game.actors ?? []) {
+    const broken = [...(actor.items ?? [])].filter(i => isActionSurge(i) && i._source?.system?.uses?.max === OLD_USES
+      && (i.flags?.[MODULE_ID]?.medkit || actor.system?.scale?.[IDENTIFIER]?.uses == null));
+    if (!broken.length) continue;
+    try {
+      await actor.updateEmbeddedDocuments("Item", broken.map(i => ({ _id: i.id, "system.uses.max": USES })));
+      done.push(actor.name);
+    } catch (err) {
+      console.error(`${MODULE_ID} | repairing Action Surge of ${actor.name} failed`, err);
+      ui.notifications.error(`Action Surge of ${actor.name} could not be repaired: ${err.message}`, { permanent: true });
+    }
+  }
+  if (done.length) ui.notifications.info(`Action Surge: uses repaired for ${done.join(", ")}.`);
 }
 
 /**

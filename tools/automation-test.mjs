@@ -10,6 +10,7 @@
  * part is the "TODO verify live" in lib/damage-taken.mjs.
  */
 import assert from "node:assert/strict";
+import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 
@@ -2540,6 +2541,41 @@ await test("Replacements: the index never asks for a path under one that is inde
     assert.equal((await replacementFor({ type: "feat" }, "dnd5e", "wild-shape"))?.id, "new", "2024 first");
   }
   delete game.packs;
+});
+
+await test("Action Surge: uses that every dnd5e version can work out, old copies repaired at login", async () => {
+  // Only scale values the classes have in 5.3, 6.0 and 6.1 alike (live, 0.29.2: a warning on the sheet, 0 uses).
+  const dir = "packs/_source/ta-class-features";
+  for (const file of fs.readdirSync(dir).filter(f => f.endsWith(".yml"))) {
+    const text = fs.readFileSync(path.join(dir, file), "utf8");
+    for (const [, ref] of text.matchAll(/@scale\.([\w.-]+)/g)) assert.ok(["monk.focus", "monk.die"].includes(ref), `${file}: @scale.${ref}`);
+  }
+  const uses = fs.readFileSync(path.join(dir, "action-surge.yml"), "utf8").match(/max: (1 \+ .*)/)[1];
+  const at = (level) => new Function("floor", `return ${uses.replace("@classes.fighter.levels", level)}`)(Math.floor);
+  assert.deepEqual([2, 16, 17, 20].map(at), [1, 1, 2, 2]);
+
+  const fighter = (name, { max = "@scale.action-surge.uses", ours = true, scale = {} } = {}) => {
+    const log = [];
+    return { name, log, system: { scale },
+      items: [{ id: "as", identifier: "action-surge", name: "Action Surge", flags: ours ? { [MODULE_ID]: { medkit: true } } : {}, _source: { system: { uses: { max } } } }],
+      async updateEmbeddedDocuments(type, list) { log.push(...list); } };
+  };
+  const fixed = [{ _id: "as", "system.uses.max": uses }];
+  const works = { "action-surge": { uses: { value: 1 } } };
+  game.actors = [fighter("ours"), fighter("flags lost", { ours: false }), fighter("dnd5e 6.1's own", { ours: false, scale: works }),
+    fighter("SRD 5.3", { max: "@scale.fighter.action-surge", ours: false })];
+  const isGM = game.user.isGM;
+  const { default: automation } = await import(pathToFileURL(path.resolve("scripts/automations/fighter-action-surge.mjs")).href);
+  const listeners = {};
+  automation.register({ on: (hook, fn) => { listeners[hook] = fn; } });
+  game.user.isGM = false;
+  await listeners.ready();
+  assert.deepEqual(game.actors.map(a => a.log), [[], [], [], []], "a player repairs nothing");
+  game.user.isGM = true;
+  await listeners.ready();
+  assert.deepEqual(game.actors.map(a => a.log), [fixed, fixed, [], []]);
+  game.user.isGM = isGM;
+  delete game.actors;
 });
 
 console.log(`\n${passed} passed`);

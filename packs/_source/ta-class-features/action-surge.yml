@@ -17,7 +17,7 @@ system:
     page: ''
     license: CC-BY-4.0
   uses:
-    max: '@scale.action-surge.uses'
+    max: 1 + floor(@classes.fighter.levels / 17)
     spent: 0
     recovery:
     - period: sr
@@ -103,32 +103,14 @@ system:
         requireMagic: false
   enchant: {}
   identifier: action-surge
-  advancement:
-    x1gr4ONIHZo6bjX8:
-      _id: x1gr4ONIHZo6bjX8
-      type: ScaleValue
-      configuration:
-        identifier: uses
-        type: usage
-        distance:
-          units: ''
-        scale:
-          '2':
-            value: 1
-            period: sr
-          '17':
-            value: 2
-      value: {}
-      hint: ''
-      name: Action Surge Uses
-      flags: {}
+  advancement: {}
   crewed: false
 effects: []
 flags:
   dnd5e-table-automations:
     medkit: true
     automation: fighterActionSurge
-    version: 0.3.0
+    version: 0.29.3
 _stats:
   duplicateSource: null
   coreVersion: '14.369'
