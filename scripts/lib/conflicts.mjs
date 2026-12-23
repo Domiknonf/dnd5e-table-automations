@@ -201,7 +201,9 @@ export async function replacementFor(item, from, identifier = identifierOf(item)
   const packs = from === "dnd5e" ? officialPacks() : [game.packs?.get(PACK_ID)].filter(Boolean);
   const candidates = [];
   for (const pack of packs) {
-    const index = await pack.getIndex({ fields: ["system.identifier", "system.source.rules", "type"] });
+    // The whole source, never "system.source.rules": dnd5e 6 indexes "system.source" already, and
+    // Foundry's server cannot take a path together with one under it (live, 0.29.1).
+    const index = await pack.getIndex({ fields: ["system.identifier", "system.source", "type"] });
     for (const entry of index) {
       if (entry.type !== item.type) continue;
       if ((entry.system?.identifier || slug(entry.name)) !== identifier) continue;

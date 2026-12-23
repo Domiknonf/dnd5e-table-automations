@@ -50,6 +50,9 @@ an automation and the helpers in `scripts/lib/`.
   only for the active GM and only for flagged copies, silently) and a Dash survived replaceAll():
   never rely on flags or on being the active GM alone, and say in a notification what was done. The owner does not want CPR's own action items; CPR re-adds them on token
   placement while its setting `addActions` is not 0. A friend's world runs Foundry 14 / dnd5e 6.0.6 with Midi QoL.
+- `pack.getIndex({ fields })`: ask for `system.source`, never `system.source.rules`. dnd5e 6 indexes
+  the parent already, and the server throws "Cannot use 'in' operator to search for 'rules' in 1"
+  (live, 0.29.1 on dnd5e 6). The pack then fails for everyone until the world is reloaded.
 - Froghemoth: Shock Susceptibility works end to end in the owner's world (0.2.1).
 
 ## Puzzle board (0.23.0; keys 0.24.0; treasure and masks 0.26.0)
