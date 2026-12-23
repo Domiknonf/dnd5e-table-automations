@@ -1,0 +1,116 @@
+_id: taMonkDeflectAtt
+name: Deflect Attacks
+type: feat
+img: icons/skills/ranged/arrow-flying-white-blue.webp
+system:
+  description:
+    value: >-
+      <p>When an attack roll hits you and its damage includes Bludgeoning,
+      Piercing, or Slashing damage, you can take a Reaction to reduce the
+      attack's total damage against you. The reduction equals 1d10 plus your
+      Dexterity modifier and Monk level.</p><p>If you reduce the damage to 0,
+      you can expend 1 Focus Point to redirect some of the attack's force. If
+      you do so, choose a creature you can see within 5 feet of yourself if the
+      attack was a melee attack or a creature you can see within 60 feet of
+      yourself that isn't behind Total Cover if the attack was a ranged attack.
+      That creature must succeed on a Dexterity saving throw or take damage
+      equal to two rolls of your Martial Arts die plus your Dexterity modifier.
+      The damage is the same type dealt by the attack.</p><p><em>Table
+      Automations: nothing to click. When you are hit you are asked, the damage
+      is reduced before it is applied, and at 0 you are offered the redirect
+      (Midi QoL).</em></p>
+    chat: ''
+  source:
+    custom: ''
+    rules: '2024'
+    revision: 1
+    license: CC-BY-4.0
+    book: SRD 5.2
+  uses:
+    max: ''
+    spent: 0
+    recovery: []
+  type:
+    value: class
+    subtype: ''
+  prerequisites:
+    level: 3
+    repeatable: false
+  properties: []
+  requirements: Monk
+  activities:
+    taDeflectReduce1:
+      type: utility
+      _id: taDeflectReduce1
+      name: Deflect Attacks
+      activation:
+        type: reaction
+        value: 1
+        override: false
+        condition: An attack roll hits you and its damage includes Bludgeoning, Piercing, or Slashing damage
+      consumption:
+        scaling:
+          allowed: false
+          max: ''
+        spellSlot: true
+        targets: []
+      description:
+        chatFlavor: ''
+      duration:
+        units: inst
+        concentration: false
+        override: false
+      effects: []
+      range:
+        override: false
+        units: self
+        special: ''
+      target:
+        template:
+          contiguous: false
+          units: ft
+          type: ''
+        affects:
+          choice: false
+          count: ''
+          type: self
+          special: ''
+        override: false
+        prompt: false
+      roll:
+        formula: ''
+        name: ''
+        prompt: false
+        visible: false
+      uses:
+        spent: 0
+        recovery: []
+        max: ''
+      sort: 0
+  enchant: {}
+  identifier: deflect-attacks
+effects: []
+flags:
+  cat:
+    automation:
+      version: 0.32.0
+  dnd5e-table-automations:
+    medkit: true
+    automation: monkDeflectAttacks
+    version: 0.32.0
+  midi-qol:
+    reactionCondition: 'false'
+_stats:
+  duplicateSource: null
+  coreVersion: '13.351'
+  systemId: dnd5e
+  systemVersion: 5.3.0
+  createdTime: 1797900000000
+  modifiedTime: 1797900000000
+  lastModifiedBy: dnd5ebuilder0000
+  exportSource: null
+sort: 2050000
+ownership:
+  default: 0
+_key: '!items!taMonkDeflectAtt'
+folder: null

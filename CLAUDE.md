@@ -74,6 +74,14 @@ an automation and the helpers in `scripts/lib/`.
 - The owner wants OWN compendium items, not automations on top of the Player's Handbook's (2026-12-23): its
   Hex asks curse / damage / save on every cast. One activity per item, so using it opens no choice; what
   else the item can do follows from the situation (Hex: target at 0 HP, the cast moves the curse for free).
+- 0.32.0, checked against source, not live yet: own items for Hex, Invisibility, Symbiotic Entity, Fungal
+  Infestation, Wild Companion, Deflect Attacks. Midi awaits `midi-qol.preTargetDamageApplication` (13 and 14)
+  between working damage out and applying it: change `ditem.damageDetail` AND hpDamage/newHP/tempDamage
+  (lib/reduce-damage.mjs), Midi recomputes from the detail. To ask before dnd5e takes the price, set
+  `dialog.applicationClass = { create }` in preUseActivity: dnd5e awaits it; throwing cancels the use.
+- CPR 1.5's Medkit shows an item as "Available" when `flags.chris-premades.info.source` is missing (or names a
+  compendium and is not up to date). lib/medkit.mjs writes it. The owner does not want our items, nor Wild
+  Shape / Wild Companion, listed there (2026-12-23). Never put a version there: it is compared as a timestamp.
 - Froghemoth: Shock Susceptibility works end to end in the owner's world (0.2.1).
 
 ## Puzzle board (0.23.0; keys 0.24.0; treasure and masks 0.26.0)

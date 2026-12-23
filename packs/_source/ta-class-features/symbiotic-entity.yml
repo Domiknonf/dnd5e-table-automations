@@ -1,0 +1,113 @@
+_id: taSporesSymbiot1
+name: Symbiotic Entity
+type: feat
+img: icons/magic/nature/leaf-armor-scale-green.webp
+system:
+  description:
+    value: >-
+      <p>As an action you spend a use of Wild Shape to wake your spores instead
+      of changing shape. You gain 4 Temporary Hit Points per druid level. For 10
+      minutes your Halo of Spores rolls its damage die twice, and your melee
+      weapon attacks deal 1d6 extra Necrotic damage on a hit.</p><p>It ends
+      early when those Temporary Hit Points are gone or when you use Wild Shape
+      again.</p><p><em>Table Automations: the use, the Temporary Hit Points,
+      both damage bonuses and the end run by themselves.</em></p>
+    chat: ''
+  source:
+    custom: ''
+    rules: '2014'
+    revision: 1
+    license: ''
+    book: Tasha's Cauldron of Everything
+  uses:
+    max: ''
+    spent: 0
+    recovery: []
+  type:
+    value: class
+    subtype: ''
+  prerequisites:
+    level: 2
+    repeatable: false
+  properties: []
+  requirements: Druid (Circle of Spores)
+  activities:
+    taSymbioticUse01:
+      type: utility
+      _id: taSymbioticUse01
+      name: Symbiotic Entity
+      activation:
+        type: action
+        value: 1
+        override: false
+        condition: ''
+      consumption:
+        scaling:
+          allowed: false
+          max: ''
+        spellSlot: true
+        targets:
+          - type: itemUses
+            value: '1'
+            target: feat:wild-shape
+            scaling:
+              mode: ''
+              formula: ''
+      description:
+        chatFlavor: ''
+      duration:
+        units: inst
+        concentration: false
+        override: false
+      effects: []
+      range:
+        override: false
+        units: self
+        special: ''
+      target:
+        template:
+          contiguous: false
+          units: ft
+          type: ''
+        affects:
+          choice: false
+          count: ''
+          type: self
+          special: ''
+        override: false
+        prompt: false
+      roll:
+        formula: ''
+        name: ''
+        prompt: false
+        visible: false
+      uses:
+        spent: 0
+        recovery: []
+        max: ''
+      sort: 0
+  enchant: {}
+  identifier: symbiotic-entity
+effects: []
+flags:
+  cat:
+    automation:
+      version: 0.32.0
+  dnd5e-table-automations:
+    medkit: true
+    automation: symbioticEntity
+    version: 0.32.0
+_stats:
+  duplicateSource: null
+  coreVersion: '13.351'
+  systemId: dnd5e
+  systemVersion: 5.3.0
+  createdTime: 1797900000000
+  modifiedTime: 1797900000000
+  lastModifiedBy: dnd5ebuilder0000
+  exportSource: null
+sort: 4010000
+ownership:
+  default: 0
+_key: '!items!taSporesSymbiot1'
+folder: null
