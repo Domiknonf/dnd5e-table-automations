@@ -101,8 +101,8 @@ so who carries treasure lives in a client setting of the GM's browser; `changeBo
 send each user only their own view by `User#query`. Nothing secret may go into the state or its
 events. What a mask shows is only drawn on the looker's screen. They are played through macros on scene regions (`region(place, event)`, PLACES), as the
 owner asked (2026-12-22): Execute Macro runs on ONE client, picked by the macro's permission and
-not by who moved the token, hence the hand-over by query. The sayings at the masks, on
-Wongo's statue and the voice are readable German; buttons stay English.
+not by who moved the token, hence the hand-over by query. The sayings at the masks and on
+Wongo's statue are Old Omuan until the GM switches them to German (0.35.0), the voice is German; buttons stay English.
 
 Nangnang (0.34.0, the view works live and the owner loves it): regions `nangnang-*` show an EYE, never a window by themselves; the owner wants
 players to walk about and click it. `lib/puzzle-room.mjs` turns one wide picture (100 degrees, rendered with Blender after
@@ -112,6 +112,13 @@ The view turns by one step per frame (`turnHead`): a CSS transition on it was st
 picture stood still until the mouse did (live, 0.34.0; measured: 175 of 180 frames). Nothing in it may be animated inside the
 SVG either, that paints the whole picture every frame. Escape closes what is in front, one thing at a time (owner, 0.34.1).
 What is `gone` is public, who took it is not. Bags live in the shrine, never on the character sheet.
+
+Wongo (0.35.0, not live yet; the owner asked for the same as Nangnang): regions `lion`, `boar`, `zebra`, `vulture` and
+`wongo-statue`. The FACES look into the chamber at the statue; in the corridor one sees the hollow BACK with open eyes (the
+owner, 2026-12-24; the book says the same). The words are carved in the pictures, Old Omuan in `base` and German in a cut-out over it
+(`german`), so a changed saying needs a new render. The GM switches them (`translated` in the state, kept by a reset). Only the look
+through the eyes is the move that counts for the curse. Pouring and taking the cube always ask first (`confirmMask`, in
+`requestMove`, so in every window). The cube appears on the statue's HEAD. Which mask hangs in which corridor is an assumption (left to right: lion, boar, zebra, vulture).
 
 The window measures itself against the screen on every change of size (`fit()`, 0.33.1) and never
 trusts what it set before: the board was cut off until somebody resized it (live, 0.33.0), as

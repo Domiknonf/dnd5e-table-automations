@@ -732,18 +732,26 @@ it back for them.
 game.modules.get("dnd5e-table-automations").api.puzzleBoard.open("wongoMasks");
 ```
 
-This is the statue, for everyone to see. The masks are four regions on the scene: **`lion`**,
-**`boar`**, **`zebra`** and **`vulture`**. Whoever steps into one looks through that mask, on
-their own screen only: on which hand or foot the light falls, and below it what is carved
-there. The view closes when they step out.
+This is the statue, and the GM's controls. The players walk about on the scene, whose regions
+(see *Regions* below) are **`lion`**, **`boar`**, **`zebra`** and **`vulture`**, the four
+corridors behind the masks, and **`wongo-statue`**, the statue. As in Nangnang's shrine, whoever
+steps into one gets an **eye** on their screen, and a click on it shows the place as they see it.
 
-1. **Pour water** (drag it, or click it and then a hand or foot). In a wrong place it turns
-   into 1d3 steam mephits, six at most until a **Reset**; the GM places the tokens.
-2. In the right one the cube appears, and only the one who poured reads what the voice says.
-   Taking the cube brings the curse, and the GM's window lists who last looked through which
-   mask. **Nobody takes it: the su-monsters come** is the GM's button for the other way.
+1. In a corridor one stands behind the mask: its hollow back with the open eyes, and its saying
+   carved below. A click on the mask looks **through its eyes** at the statue, on which light
+   falls that nobody else sees. The GM's window lists who last looked through which mask.
+2. The sayings are in Old Omuan, which nobody can read, until the GM switches them to German with
+   **Inscriptions in German**, one by one or all, for everyone who stands there. The words are
+   part of the pictures. The one at the statue's base works the same way.
+3. At the statue one clicks a hand or a foot to **pour water** into it. A question comes first. In a
+   wrong place it turns into 1d3 steam mephits, six at most until a **Reset**; the GM places the
+   tokens. The round button walks around the statue, where the other two masks are.
+4. In the right one the cube appears on the statue's head, and only the one who poured reads what
+   the voice says. A click on the cube, and another question, takes it and brings the curse. **Nobody takes it: the
+   su-monsters come** is the GM's button for the other way.
 
-The GM shows the inscription on the statue's base once somebody has searched for it.
+**Show to all players** puts the statue on everyone's screen, wherever they are; one can pour and
+take the cube there as well.
 
 ### Regions
 

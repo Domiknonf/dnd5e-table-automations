@@ -72,13 +72,21 @@ function lay(state, secret) {
  * `last` is the last mask each creature has looked through, `{ [creature id]: { name, mask } }`
  * (for the curse). What one sees there is drawn on their own screen only and never put in here.
  * `phase`: "statue", then with the water in the right place "cube", then perhaps "children"
- * (the su-monsters have come), and `solved` once somebody has taken the cube.
+ * (the su-monsters have come), and `solved` once somebody has taken the cube. `translated` are the
+ * places whose inscription Orvex has read out: they show it in German (masks by id, and "statue").
  */
 export const LIMBS = { rightHand: "right hand", leftHand: "left hand", rightFoot: "right foot", leftFoot: "left foot" };
 
 export const freshMasks = (def, old) =>
-  ({ last: {}, phase: "statue", steam: 0, pourer: null, cursed: false, inscription: old?.inscription ?? false });
+  ({ last: {}, phase: "statue", steam: 0, pourer: null, cursed: false, translated: old?.translated ?? [] });
 export const masksFit = (def, state) => typeof state.phase === "string" && !!state.last;
+/** Is the cube on the statue's head? */
+export const cubeThere = (state) => state.phase !== "statue" && !state.solved;
+/** Which pictures of a room show, one over the other. A state from before 0.35.0 has no `translated`. */
+export const maskLooks = (state, room) =>
+  ["base", ...(state.translated?.includes(room) ? ["german"] : []), ...(cubeThere(state) ? ["cube"] : [])];
+/** Can this spot be used now? */
+export const maskSpot = (state, spot) => (spot.pour ? state.phase === "statue" && !state.solved : spot.take ? cubeThere(state) : true);
 
 /**
  * `{ look: mask id, who }` is a creature looking through a mask, `{ piece: "water", slot: limb }`

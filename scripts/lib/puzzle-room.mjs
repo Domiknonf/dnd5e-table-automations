@@ -1,5 +1,6 @@
 import { esc } from "./choice-dialog.mjs";
 import { gold, total } from "./puzzle-loot.mjs";
+import { drawVoice, voiceHTML } from "./puzzle-masks.mjs";
 import { playSound } from "./puzzle-sounds.mjs";
 import { itemsHTML } from "./puzzle-treasure.mjs";
 
@@ -8,12 +9,18 @@ import { itemsHTML } from "./puzzle-treasure.mjs";
  * wall of a room, which turns with the mouse. Its spots can be clicked, as in a point and click
  * game. What a room is made of is data (`rooms` of a puzzle in lib/puzzles.mjs):
  *
- * - `images`: the same view as `base`, `lit` and `solved` (the state decides which one shows).
+ * - `images`: the view as `base`, and what lies over it when the state says so (`looks` of its
+ *   kind in the puzzle board): other pictures of the same view, or cut-outs of one.
  * - `angle` (of the puzzle): how many degrees across the pictures were taken with. The turning
  *   is only true to perspective with the right one.
  * - `spots`: `{ id, name, areas, at }` with outlines and the middle of the marker in percent of
  *   the picture, and what a click does: `opens` a place of the puzzle board, `closer` shows a
- *   picture large, `move` is a move of the puzzle.
+ *   picture large, `move` is a move of the puzzle, `shows` one of the `scenes`; `pour` (a limb)
+ *   and `take` are Wongo's.
+ * - `scenes`: other views from the same place, `{ images, spots }`, with `eyes` if it is through
+ *   the eyes of a mask, and `move` if being there counts as one. `around` names the button that
+ *   goes to the only one and back.
+ * - `title` of the window, if not the puzzle's.
  */
 
 const WIDTH = 1200;                  // of the view, 16:9
@@ -41,6 +48,17 @@ export function roomGeometry(angle) {
 
 export const ROOM_CSS = `
 .ta-pr-view { position: relative; width: ${WIDTH}px; height: ${HEIGHT}px; overflow: clip; border-radius: 4px; background: #0b0a07; perspective: ${DISTANCE.toFixed(2)}px; box-shadow: 0 0 0 3px #0b0a07; }
+.ta-pr-wall[hidden], .ta-pr-spot[hidden], .ta-pr-mark[hidden] { display: none !important; }
+.ta-pr-eyes { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; will-change: transform; animation: ta-pr-eyes .6s ease-out; }
+.ta-pr-eyes[hidden] { display: none; }
+@keyframes ta-pr-eyes { from { opacity: 0; transform: scale(1.5); } }
+.ta-pz button.ta-pr-turn, .ta-pz button.ta-pr-leave { position: absolute; right: 18px; display: grid; place-items: center; padding: 0; border-radius: 50%; color: #ffe2a0; background: rgba(20,15,8,.72); border: 2px solid #8a6b36; }
+.ta-pz button.ta-pr-turn { bottom: 16px; width: 72px; height: 72px; font-size: 32px; }
+.ta-pz button.ta-pr-leave { top: 14px; width: 48px; height: 48px; font-size: 24px; }
+.ta-pz button.ta-pr-turn[hidden], .ta-pz button.ta-pr-leave[hidden] { display: none; }
+.ta-pz button.ta-pr-turn:hover, .ta-pz button.ta-pr-leave:hover { background: rgba(60,44,20,.85); }
+.ta-pr-wall .ta-pm-steam { position: absolute; width: 190px; height: 240px; margin: -190px 0 0 -95px; }
+.ta-pr-view .ta-pm-voice { bottom: 84px; width: 560px; margin-left: -280px; font-size: 22px; }
 .ta-pr-wall { position: absolute; left: 50%; top: 50%; will-change: transform; }
 .ta-pz .ta-pr-wall img { position: absolute; inset: 0; width: 100% !important; height: 100% !important; max-width: none; margin: 0; border: none !important; opacity: 0; visibility: hidden; transition: opacity 1.4s, visibility 1.4s; pointer-events: none; }
 .ta-pz .ta-pr-wall img.on { opacity: 1; visibility: visible; }
@@ -86,11 +104,18 @@ const spotHTML = ({ id, name, areas }) => `
  * The markers are elements of their own, not part of the drawing: a pulse inside the SVG has the
  * browser paint the whole picture anew for every frame.
  */
-const markHTML = ({ at: [x, y] }) => `<i class="ta-pr-mark" style="left:${x}%;top:${y}%"></i>`;
+const markHTML = ({ id, at: [x, y] }) => `<i class="ta-pr-mark" data-mark="${esc(id)}" style="left:${x}%;top:${y}%"></i>`;
+const steamHTML = ({ pour, at: [x, y] }) => `<i class="ta-pm-steam" data-steam="${pour}" style="left:${x}%;top:${y}%"></i>`;
+/** The inside of a mask in front of one's face: two holes that meet over the nose. */
+const EYES = "M30 340C26 170 170 40 390 34C480 32 540 48 600 48C660 48 720 32 810 34C1030 40 1174 170 1170 340C1166 520 990 622 830 606C716 594 668 500 600 474C532 500 484 594 370 606C210 622 34 520 30 340Z";
+const eyesSVG = `<svg class="ta-pr-eyes" viewBox="0 0 ${WIDTH} ${HEIGHT}" aria-hidden="true" hidden>
+  <path d="M0 0H${WIDTH}V${HEIGHT}H0Z${EYES}" fill="#14110b" fill-rule="evenodd"/>
+  ${[[46, 0.35], [26, 0.45], [10, 0.7]].map(([w, o]) => `<path d="${EYES}" fill="none" stroke="#0d0b07" stroke-width="${w}" opacity="${o}"/>`).join("")}
+  <path d="${EYES}" fill="none" stroke="#5a5038" stroke-width="3" opacity=".8"/></svg>`;
 
 /**
- * The view for one creature. `board` has `who`, `open(place)` and `openBag()` besides what every
- * puzzle window works with.
+ * The view for one creature. `board` has `who`, `open(place)`, `openBag()`, `looks(state)` (which
+ * pictures show), `can(spot, state)` and `near(event)` (is it noticed here?) besides what every puzzle window works with.
  */
 export const defineRoomView = (Base, board) => class RoomView extends Base {
   static DEFAULT_OPTIONS = {
@@ -99,27 +124,38 @@ export const defineRoomView = (Base, board) => class RoomView extends Base {
   };
 
   get gmBar() { return false; }
+  get title() { return board.room.title ?? super.title; }
   boardWidth() { return WIDTH + 24; }
+  /** The scene one is looking at: "main", or one of the room's `scenes`. */
+  scene = "main";
 
-  boardHTML({ angle, bag }) {
+  boardHTML(def) {
+    const { angle, bag } = def;
     const { room } = board;
+    this.scene = "main";
     this.turn = roomGeometry(angle);
     const { width, height } = this.turn;
+    const wall = ([id, { images, spots }]) => `
+      <div class="ta-pr-wall" data-scene="${id}" ${id === "main" ? "" : "hidden"} style="width:${width.toFixed(1)}px;height:${height.toFixed(1)}px;margin:${(-height / 2).toFixed(1)}px 0 0 ${(-width / 2).toFixed(1)}px">
+        ${Object.entries(images).map(([look, src]) => `<img src="${esc(src)}" alt="" data-look="${look}" draggable="false">`).join("")}
+        <svg viewBox="0 0 100 ${100 * RATIO}">${spots.map(spotHTML).join("")}</svg>
+        ${spots.map(markHTML).join("")}${spots.filter(s => s.pour).map(steamHTML).join("")}
+      </div>`;
     return `<div class="ta-pr-view">
-      <div class="ta-pr-wall" style="width:${width.toFixed(1)}px;height:${height.toFixed(1)}px;margin:${(-height / 2).toFixed(1)}px 0 0 ${(-width / 2).toFixed(1)}px">
-        ${Object.entries(room.images).map(([id, src]) => `<img src="${esc(src)}" alt="" data-look="${id}" draggable="false">`).join("")}
-        <svg viewBox="0 0 100 ${100 * RATIO}">${room.spots.map(spotHTML).join("")}</svg>
-        ${room.spots.map(markHTML).join("")}
-      </div>
+      ${Object.entries({ main: room, ...room.scenes }).map(wall).join("")}
+      ${eyesSVG}
       <div class="ta-pr-said" aria-live="polite"></div>
-      <button type="button" class="ta-pr-bag" data-do="bag" title="Your bag" aria-label="Your bag"><img src="${esc(bag)}" alt=""><span class="ta-pr-count" hidden></span></button>
+      ${room.spots.some(s => s.pour) ? voiceHTML(def) : ""}
+      ${bag ? `<button type="button" class="ta-pr-bag" data-do="bag" title="Your bag" aria-label="Your bag"><img src="${esc(bag)}" alt=""><span class="ta-pr-count" hidden></span></button>` : ""}
+      ${room.around ? `<button type="button" class="ta-pr-turn" data-do="around" title="${esc(room.around)}" aria-label="${esc(room.around)}"><i class="fa-solid fa-rotate" aria-hidden="true"></i></button>` : ""}
+      <button type="button" class="ta-pr-leave" data-do="leave" aria-label="Back" hidden>&times;</button>
       <div class="ta-pr-close" data-do="back"><img alt="" draggable="false"><button type="button" data-do="back" aria-label="Back">&times;</button></div>
     </div>`;
   }
 
   built(root) {
     const view = root.querySelector(".ta-pr-view");
-    this.wall = root.querySelector(".ta-pr-wall");
+    this.wall = root.querySelector(`[data-scene="main"]`);
     // The mouse only says where to look. Turning there is one step per frame (turnHead), not a CSS
     // transition: every move of the mouse started that anew, and the picture hardly moved (live, 0.34.0).
     view.addEventListener("pointermove", (event) => {
@@ -160,15 +196,30 @@ export const defineRoomView = (Base, board) => class RoomView extends Base {
   }
 
   draw(state, fresh) {
-    const now = state.solved ? "solved" : state.lit ? "lit" : "base";
-    for (const img of this.root.querySelectorAll("[data-look]")) img.classList.toggle("on", img.dataset.look === now || img.dataset.look === "base");
-    const count = this.root.querySelector(".ta-pr-count");
-    const has = board.secret()[board.who.id]?.pieces.length ?? 0;
-    count.hidden = !has;
-    count.textContent = has;
+    const { root } = this;
+    const looks = board.looks(state);
+    for (const img of root.querySelectorAll("[data-look]")) img.classList.toggle("on", looks.includes(img.dataset.look));
+    for (const spot of board.room.spots) {
+      const hidden = !board.can(spot, state);
+      for (const part of root.querySelectorAll(`[data-scene="main"] :is([data-spot="${spot.id}"], [data-mark="${spot.id}"])`)) part.toggleAttribute("hidden", hidden);
+    }
+    const count = root.querySelector(".ta-pr-count");
+    if (count) {
+      const has = board.secret()[board.who.id]?.pieces.length ?? 0;
+      count.hidden = !has;
+      count.textContent = has;
+    }
+    drawVoice(root, state);
+    if (fresh?.kind === "steam") {
+      const steam = root.querySelector(`[data-steam="${fresh.slot}"]`);
+      steam?.classList.remove("steam");
+      void steam?.offsetWidth;                       // starts the animation again
+      steam?.classList.add("steam");
+    }
+    if (!fresh || !board.near(fresh)) return;
     const said = board.said(fresh);
     if (said) this.say(said);
-    const sound = { lit: "hum", shut: "place", solved: "unlock" }[fresh?.kind];
+    const sound = board.sounds[fresh.kind];
     if (sound && !board.heard()) playSound(sound);
   }
 
@@ -180,20 +231,42 @@ export const defineRoomView = (Base, board) => class RoomView extends Base {
     this.saying = setTimeout(() => line.classList.remove("on"), 5000);
   }
 
-  /** Puts away what is shown large. False if nothing is. */
+  /** Puts away what is shown large, or goes back to where one stood. False if there is nothing of either. */
   back() {
     const closer = this.root?.querySelector(".ta-pr-close.on");
     closer?.classList.remove("on");
-    return !!closer;
+    if (closer) return true;
+    if (!this.root || this.scene === "main") return false;
+    this.go("main");
+    return true;
+  }
+
+  /** Looks at another scene of this place. */
+  go(scene) {
+    const { root } = this;
+    this.scene = scene;
+    const { eyes, move } = board.room.scenes?.[scene] ?? {};
+    for (const wall of root.querySelectorAll(".ta-pr-wall")) wall.hidden = wall.dataset.scene !== scene;
+    this.wall = root.querySelector(`[data-scene="${scene}"]`);
+    // An <svg> has no `hidden` of its own.
+    root.querySelector(".ta-pr-eyes").toggleAttribute("hidden", !eyes);
+    root.querySelector(".ta-pr-leave").hidden = scene === "main" || !!board.room.around;
+    this.aim(this.eye);
+    if (move) board.move(move);
   }
 
   action(button) {
     const closer = this.root.querySelector(".ta-pr-close");
     const what = button.dataset.do;
     if (what === "back") return this.back();
+    if (what === "leave") return this.go("main");
+    if (what === "around") return this.go(this.scene === "main" ? Object.keys(board.room.scenes)[0] : "main");
     if (what === "bag") return board.openBag();
     const spot = board.room.spots.find(s => s.id === button.dataset.spot);
     if (spot?.opens) return board.open(spot.opens);
+    if (spot?.shows) return this.go(spot.shows);
+    if (spot?.pour) return board.move({ piece: "water", slot: spot.pour });
+    if (spot?.take) return board.move({ take: true });
     if (spot?.move) return board.move(spot.move);
     if (!spot?.closer) return;
     closer.querySelector("img").src = spot.closer;

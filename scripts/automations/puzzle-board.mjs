@@ -2,14 +2,14 @@ import { MODULE_ID } from "../const.mjs";
 import { esc } from "../lib/choice-dialog.mjs";
 import { PUZZLES } from "../lib/puzzles.mjs";
 import { applyKeyMove, applyMove, freshKeys, freshSlots, keysFit } from "../lib/puzzle-rules.mjs";
-import { applyMaskMove, applyTreasureMove, audience, freshMasks, freshTreasure, masksFit, treasureFits, treasureView } from "../lib/puzzle-shrine-rules.mjs";
+import { applyMaskMove, applyTreasureMove, audience, freshMasks, freshTreasure, maskLooks, masksFit, maskSpot, treasureFits, treasureView } from "../lib/puzzle-shrine-rules.mjs";
 import { definePuzzleWindow, ensurePuzzleStyles, FRAME_CSS } from "../lib/puzzle-window.mjs";
 import { CUBE_CSS, defineCubeWindow } from "../lib/puzzle-cubes.mjs";
 import { KEY_CSS, defineKeyWindow } from "../lib/puzzle-keys.mjs";
 import { TREASURE_CSS, defineTreasureView, defineTreasureWindow, doorNotice } from "../lib/puzzle-treasure.mjs";
 import { LOOT_CSS, defineLootView, gold } from "../lib/puzzle-loot.mjs";
 import { ROOM_CSS, defineBagView, defineRoomView, drawEye, drawPouch } from "../lib/puzzle-room.mjs";
-import { MASK_CSS, defineMaskView, defineMaskWindow } from "../lib/puzzle-masks.mjs";
+import { confirmMask, MASK_CSS, MASK_SOUNDS, defineMaskWindow, maskNotice } from "../lib/puzzle-masks.mjs";
 
 /**
  * Puzzle board: a window every player sees at once, with pieces to move about in it.
@@ -42,19 +42,30 @@ const VIEW_QUERY = `${MODULE_ID}.puzzleBoardView`;
 const SHOW_QUERY = `${MODULE_ID}.puzzleBoardShow`;
 const QUERY_TIMEOUT = 10_000;
 
-/** How a puzzle starts, whether a stored state still fits it, what a move makes of it, and its window. */
+/**
+ * How a puzzle starts, whether a stored state still fits it, what a move makes of it, and its
+ * window. For the views from inside: which pictures show, which spots can be used, what is told
+ * of an event and which sound it makes. `confirm` asks whoever moves before a move that counts.
+ */
 const KINDS = {
   cubes: { fresh: freshSlots, fits: () => true, move: (state, def, what) => applyMove(state, def.rule, what), define: defineCubeWindow },
   keys: { fresh: freshKeys, fits: keysFit, move: applyKeyMove, define: defineKeyWindow },
-  masks: { fresh: freshMasks, fits: masksFit, onScene: true, move: applyMaskMove, define: defineMaskWindow },
+  masks: { fresh: freshMasks, fits: masksFit, onScene: true, move: applyMaskMove, define: defineMaskWindow,
+    confirm: confirmMask, looks: maskLooks, can: maskSpot,
+    // Behind the masks one notices nothing of the statue, but the portcullises slam there too.
+    near: ({ kind }, room) => room === "statue" || kind === "children", said: (event, state) => maskNotice(state), sounds: MASK_SOUNDS },
   // `move` gets the secret as well and returns what changed of the two: { state, secret }.
-  treasure: { fresh: freshTreasure, fits: treasureFits, onScene: true, move: applyTreasureMove, view: treasureView, define: defineTreasureWindow }
+  treasure: { fresh: freshTreasure, fits: treasureFits, onScene: true, move: applyTreasureMove, view: treasureView, define: defineTreasureWindow,
+    looks: (state) => ["base", ...(state.solved ? ["solved"] : state.lit ? ["lit"] : [])],
+    said: (event, state) => (["shut", "solved"].includes(event.kind) ? doorNotice(state) : ""),
+    sounds: { lit: "hum", shut: "place", solved: "unlock" } }
 };
 
 /** What a region's macro can stand for: `api.puzzleBoard.region(place, event)`. */
-const mask = (id) => ({ puzzle: "wongoMasks", mask: id, define: defineMaskView });
+const wongo = (room) => ({ puzzle: "wongoMasks", room, define: defineRoomView });
 const PLACES = {
-  lion: mask("lion"), boar: mask("boar"), zebra: mask("zebra"), vulture: mask("vulture"),
+  // Wongo's shrine: the corridors behind the four masks, and the statue.
+  lion: wongo("lion"), boar: wongo("boar"), zebra: wongo("zebra"), vulture: wongo("vulture"), "wongo-statue": wongo("statue"),
   door: { puzzle: CARRIED, move: { door: true } },
   // Nangnang's shrine as one sees it from each of its parts: "nangnang-hall", "nangnang-west", ...
   ...Object.fromEntries(Object.keys(PUZZLES[CARRIED].rooms).map(room => [`nangnang-${room}`, { puzzle: CARRIED, room, define: defineRoomView }]))
@@ -234,7 +245,7 @@ function learn({ id, view: known }) {
 /** CONFIG.queries handler on the active GM's client, and the GM's own moves. */
 function move({ id, ...request }) {
   if (!PUZZLES[id]) return null;
-  if (request.ask) return viewOf(id, game.users.get(request.user));
+  if (request.ask) return kindOf(PUZZLES[id]).view && viewOf(id, game.users.get(request.user));
   const kind = kindOf(PUZZLES[id]);
   if (kind.onScene) {
     return changeBoth((state, secret) => {
@@ -252,6 +263,7 @@ function move({ id, ...request }) {
 
 /** Any client: ask for a move, `{ piece, slot }` or what else the kind knows. */
 async function requestMove(what, id = read().id) {
+  if (await kindOf(PUZZLES[id]).confirm?.(what) === false) return null;
   const request = { ...what, id, by: game.user.name, user: game.user.id };
   if (game.user.isActiveGM) return move(request);
   const gm = game.users.activeGM;
@@ -342,8 +354,8 @@ const ask = (id) => requestMove({ ask: true }, id).then(known => known && learn(
 /** Whoever carries something has the bag on the screen, wherever they go. The GM sees all bags in the door's window. */
 function syncPouch() {
   if (game.user.isGM) return;
-  // Inside the shrine the view has a bag of its own.
-  const count = view && PLACES[view.place].room ? 0 : myBags().reduce((sum, b) => sum + b.pieces.length, 0);
+  // Inside Nangnang's shrine the view has a bag of its own.
+  const count = view && PUZZLES[PLACES[view.place].puzzle].bag ? 0 : myBags().reduce((sum, b) => sum + b.pieces.length, 0);
   if (count) addStyles();
   drawPouch({
     count, img: PUZZLES[CARRIED].bag, open: openBag,
@@ -451,7 +463,7 @@ function enterRegion(name, event) {
 
 /** On the screen of the one it is for. Also the CONFIG.queries handler for that. */
 async function showPlace({ place, who, eye: first, leave }) {
-  const { puzzle: id, mask: maskId, room, move: what } = PLACES[place] ?? {};
+  const { puzzle: id, room, move: what } = PLACES[place] ?? {};
   if (!id) return false;
   if (what) return leave ? false : requestMove({ ...what, who }, id);
   const isHere = (at) => at?.place === place && at.who.id === who.id;
@@ -471,9 +483,8 @@ async function showPlace({ place, who, eye: first, leave }) {
     await view?.app.close({ animate: false });
     const board = placeBoard(place, who);
     view = { place, who, app: new (PLACES[place].define(definePuzzleWindow(board), board))() };
-    if (maskId) requestMove({ look: maskId, who }, id);
     // What this creature has already, after a reload too.
-    else if (!game.user.isActiveGM) ask(id);
+    if (kindOf(PUZZLES[id]).view && !game.user.isActiveGM) ask(id);
   }
   drawEye(null);                                     // it is back once the view is closed
   syncPouch();
@@ -488,13 +499,14 @@ function showEye(at) {
 }
 
 function placeBoard(place, who) {
-  const { puzzle: id, mask: maskId, room } = PLACES[place];
+  const { puzzle: id, room } = PLACES[place];
+  const { looks, can, near, said, sounds } = kindOf(PUZZLES[id]);
   addStyles();
   const board = {
     who, corner: room, room: PUZZLES[id].rooms?.[room],
     puzzle: () => defOf(id), secret: () => knownOf(id),
-    read: () => (room ? stateOf(id) : {}),
-    mask: PUZZLES[id].pieces.find(p => p.id === maskId),
+    read: () => stateOf(id),
+    looks: (state) => looks(state, room), can: (spot, state) => can?.(state, spot) ?? true, near: (event) => near?.(event, room) ?? true, sounds,
     async move(request) {
       const moved = await requestMove({ ...request, who }, id);
       if (moved === false && request.slot === "bag" && !stateOf(id).solved) ui.notifications.info("Somebody was faster.");
@@ -506,8 +518,8 @@ function placeBoard(place, who) {
       inner ??= new (defineTreasureView(definePuzzleWindow(board), board))();
       await show(inner);
     },
-    /** What to tell of an event at the door, and whether the shared window makes its sound already. */
-    said: (event) => (["shut", "solved"].includes(event?.kind) ? doorNotice(stateOf(id)) : ""),
+    /** What to tell of an event here, and whether the shared window makes its sound already. */
+    said: (event) => said(event, stateOf(id)),
     heard: () => !!app && read().id === id,
     closed(which) {
       if (inner === which) inner = null;

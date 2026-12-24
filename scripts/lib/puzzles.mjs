@@ -22,7 +22,7 @@ import { MODULE_ID } from "../const.mjs";
  *
  * Masks: through each of the `pieces` (the masks) one sees light fall on one `limb` of the
  * statue. Water poured on `rule.right` brings the cube, on any other up to `rule.steam`
- * steam mephits in all.
+ * steam mephits in all. `rooms` are the corridors behind the masks, by mask, and `statue`.
  */
 const photo = (name) => `modules/${MODULE_ID}/assets/puzzles/${name}.webp`;
 const art = (name) => `modules/${MODULE_ID}/assets/puzzles/${name}.svg`;
@@ -34,6 +34,15 @@ const treasure = (id, name, corner, value) => ({ id, name, corner, value, img: a
 const corner = (name, image, at, area) => ({
   name, images: { base: photo(image) }, spots: [{ id: "treasure", name: "Treasure", opens: "treasure", at, areas: [area] }]
 });
+/** One of Wongo's viewing corridors: the hollow back of a mask, its saying below it, and the look through its eyes. */
+const corridor = (mask) => ({
+  title: `Behind the ${mask} mask`,
+  images: { base: photo(`wongo-${mask}`), german: photo(`wongo-${mask}-german`) },
+  spots: [{ id: "mask", name: "Look through the mask", shows: "through", at: [50, 57], areas: [[[38.8, 17.5], [61.2, 17.5], [61.2, 62], [38.8, 62]]] }],
+  scenes: { through: { images: { base: photo(`wongo-through-${mask}`) }, spots: [], eyes: true, move: { look: mask } } }
+});
+/** A cupped hand or foot of the statue, around `[x, y]` in its picture. */
+const limb = (id, name, [x, y]) => ({ id, name, pour: id, at: [x, y], areas: [[[x - 4.6, y - 7.5], [x + 4.6, y - 7.5], [x + 4.6, y + 5], [x + 2.5, y + 8], [x - 2.5, y + 8], [x - 4.6, y + 5]]] });
 const cube = (id, name) => ({ id, name, img: art(id) });
 
 export const PUZZLES = {
@@ -139,8 +148,9 @@ export const PUZZLES = {
     }
   },
 
-  // Chapter 3, area 12B/12C. Left and right are the statue's own. What is carved here is in
-  // the table's own German and readable, as the owner asked: it is the puzzle itself.
+  // Chapter 3, area 12B/12C. Left and right are the statue's own. What is carved there is part
+  // of the pictures, once in Old Omuan and once in the table's own German: `translated` of the
+  // state says which one shows. The texts below are what the pictures were made from.
   wongoMasks: {
     kind: "masks",
     title: "Shrine of Wongo",
@@ -153,6 +163,22 @@ export const PUZZLES = {
       { id: "vulture", name: "Vulture", limb: "leftHand", inscription: "Einer von den anderen hat keine Freunde." }
     ],
     rule: { right: "leftHand", steam: 6 },
+    angle: 100,
+    rooms: {
+      lion: corridor("lion"), boar: corridor("boar"), zebra: corridor("zebra"), vulture: corridor("vulture"),
+      statue: {
+        title: "Wongo's statue",
+        images: { base: photo("wongo-statue"), german: photo("wongo-statue-german"), cube: photo("wongo-statue-cube") },
+        spots: [
+          limb("rightHand", "The statue's right hand", [37.2, 34]), limb("leftHand", "The statue's left hand", [62.8, 34]),
+          limb("rightFoot", "The statue's right foot", [38, 58]), limb("leftFoot", "The statue's left foot", [62, 58]),
+          { id: "cube", name: "The cube", take: true, at: [50, 18], areas: [[[47, 12], [53, 12], [53, 23], [47, 23]]] }
+        ],
+        // The masks of the boar and the zebra hang where one has the back to them.
+        around: "Walk around the statue",
+        scenes: { behind: { images: { base: photo("wongo-behind"), cube: photo("wongo-behind-cube") }, spots: [] } }
+      }
+    },
     text: {
       gm: "The vulture is Wongo's friend: water into the statue's left hand (on the right, seen from the front).",
       inscription: "Wongos Freund weiß, wohin das Wasser gehört.",

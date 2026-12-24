@@ -2204,7 +2204,8 @@ await test("Puzzle rooms: every corner with treasure can be clicked, and its fil
   const corners = Object.entries(def.rooms).filter(([, room]) => room.spots.some(s => s.opens === "treasure")).map(([id]) => id);
   assert.equal(corners.length, 7);
   assert.deepEqual([...new Set(def.pieces.map(p => p.corner))].sort(), [...corners].sort());
-  const files = [def.bag, ...def.pieces.map(p => p.img), ...Object.values(def.rooms).flatMap(r => [...Object.values(r.images), ...r.spots.map(s => s.closer).filter(Boolean)])];
+  const filesOf = (r) => [...Object.values(r.images), ...r.spots.map(s => s.closer).filter(Boolean), ...Object.values(r.scenes ?? {}).flatMap(filesOf)];
+  const files = [def.bag, ...def.pieces.map(p => p.img), ...[def, PUZZLES.wongoMasks].flatMap(d => Object.values(d.rooms).flatMap(filesOf))];
   for (const file of files) assert.ok(existsSync(new URL(`../${file.replace(/^.*?assets/, "assets")}`, import.meta.url)), file);
 });
 
@@ -2237,6 +2238,44 @@ await test("Puzzle masks: water, steam, the voice and the curse", async () => {
   assert.deepEqual([go(s, { take: true }).solved, go(s, { take: true }).cursed], [true, true]);
   const fought = go({ ...s, phase: "children" }, { take: true });
   assert.deepEqual([fought.solved, fought.cursed], [true, false], "no curse once the su-monsters came");
+});
+
+await test("Puzzle masks: the rooms, their inscriptions, and what can be done there", async () => {
+  const { PUZZLES } = await import("../scripts/lib/puzzles.mjs");
+  const { freshMasks, LIMBS, maskLooks, masksFit, maskSpot } = await import("../scripts/lib/puzzle-shrine-rules.mjs");
+  const { confirmMask } = await import("../scripts/lib/puzzle-masks.mjs");
+  const def = PUZZLES.wongoMasks;
+  for (const { id } of def.pieces) {
+    const { spots, scenes } = def.rooms[id];
+    assert.deepEqual(scenes[spots[0].shows].move, { look: id }, "only looking through the eyes counts for the curse");
+  }
+  const { spots } = def.rooms.statue;
+  assert.deepEqual(spots.filter(s => s.pour).map(s => s.pour).sort(), Object.keys(LIMBS).sort());
+  const x = (id) => spots.find(s => s.id === id).at[0];
+  assert.ok(x("leftHand") > 50 && x("rightHand") < 50 && x("leftFoot") > 50 && x("rightFoot") < 50, "left and right are the statue's own");
+
+  const old = { last: {}, phase: "statue", steam: 0, pourer: null, cursed: false, inscription: true, solved: false };
+  assert.ok(masksFit(def, old), "a state from before 0.35.0 still counts");
+  assert.deepEqual(maskLooks(old, "lion"), ["base"]);
+  const state = { ...freshMasks(def, { translated: ["lion"] }), solved: false };
+  assert.deepEqual([maskLooks(state, "lion"), maskLooks(state, "boar")], [["base", "german"], ["base"]], "kept by a reset, one at a time");
+  const can = (now) => spots.filter(s => maskSpot(now, s)).map(s => s.id);
+  assert.deepEqual(can(state), ["rightHand", "leftHand", "rightFoot", "leftFoot"]);
+  assert.deepEqual([can({ ...state, phase: "cube" }), maskLooks({ ...state, phase: "cube" }, "statue")], [["cube"], ["base", "cube"]]);
+  assert.deepEqual([can({ ...state, phase: "children" }), can({ ...state, phase: "cube", solved: true })], [["cube"], []]);
+
+  const kept = globalThis.foundry.applications;
+  const asked = [];
+  let answer = null;
+  globalThis.foundry.applications = { api: { DialogV2: { confirm: async ({ content }) => { asked.push(content); return answer; } } } };
+  try {
+    assert.equal(await confirmMask({ look: "lion" }), true);
+    assert.equal(asked.length, 0, "looking needs no question");
+    assert.equal(await confirmMask({ piece: "water", slot: "leftHand" }), false, "closed without an answer");
+    assert.match(asked[0], /left hand[\s\S]*on the right/);
+    answer = true;
+    assert.deepEqual([await confirmMask({ piece: "water", slot: "rightFoot" }), await confirmMask({ take: true })], [true, true]);
+  } finally { globalThis.foundry.applications = kept; }
 });
 
 await test("Puzzle regions: a window for the one who moved the token, or whose token the GM moved", async () => {
